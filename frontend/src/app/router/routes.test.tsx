@@ -1,15 +1,41 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '../providers/AppProviders'
 import { routes } from './routes'
 
 describe('application routes', () => {
+  beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined) })
+
+  it('keeps unfinished shopping features disabled without a fake cart count', () => {
+    const router = createMemoryRouter(routes)
+    render(<AppProviders><RouterProvider router={router} /></AppProviders>)
+    const header = within(screen.getByRole('banner'))
+    for (const name of [/Каталог/, /Профиль/, /Корзина/]) {
+      expect(header.getByRole('button', { name })).toBeDisabled()
+    }
+    expect(header.getByRole('searchbox')).toBeDisabled()
+    expect(header.getByRole('button', { name: /Корзина/ })).not.toHaveTextContent('0')
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument()
+  })
+
+  it('opens pickup information and focuses the new page content', async () => {
+    const router = createMemoryRouter(routes)
+    render(<AppProviders><RouterProvider router={router} /></AppProviders>)
+    const navigation = within(screen.getByRole('navigation', { name: 'Основная навигация' }))
+    await userEvent.click(navigation.getByRole('link', { name: 'Как получить заказ' }))
+    expect(router.state.location.pathname).toBe('/pickup')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Как получить заказ' })).toBeVisible()
+    expect(screen.getByRole('main')).toHaveFocus()
+    expect(within(screen.getByRole('main')).getByText(/Оплачивать онлайн не нужно/)).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Основная навигация' })).getByRole('link', { name: 'Как получить заказ' })).toHaveAttribute('aria-current', 'page')
+  })
   it('opens the home page', async () => {
     const router = createMemoryRouter(routes, { initialEntries: ['/'] })
     render(<AppProviders><RouterProvider router={router} /></AppProviders>)
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Новые вкусы.')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ближе к Азии.')
   })
 
   it('shows 404 and returns home through client navigation', async () => {
@@ -17,7 +43,7 @@ describe('application routes', () => {
     render(<AppProviders><RouterProvider router={router} /></AppProviders>)
     expect(await screen.findByRole('heading', { name: 'Страница не найдена' })).toBeVisible()
     await userEvent.click(screen.getByRole('link', { name: 'На главную' }))
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Новые вкусы.')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ближе к Азии.')
     expect(router.state.location.pathname).toBe('/')
   })
 
