@@ -163,7 +163,7 @@ NEW → ASSEMBLING → READY → COMPLETED
 
 ## Статус проекта
 
-Проект находится на стадии проектирования. В репозитории есть архитектурная документация, структура каталогов и шаблон переменных окружения. Приложение и конфигурация запуска пока отсутствуют.
+Реализовано основание frontend: React-приложение, маршрутизация, API client, тесты и сборка. Инструкция запуска — в [frontend README](frontend/README.md). Каталог, оформление заказа и backend находятся в плане разработки.
 
 ### MVP
 
@@ -187,6 +187,7 @@ NEW → ASSEMBLING → READY → COMPLETED
 
 * [Архитектура](docs/architecture.md)
 * [План разработки](docs/roadmap.md)
+* [Эпики frontend](docs/frontend-epics.md)
 * [Структура репозитория](docs/repository-structure.md)
 * [Backend](backend/README.md)
 * [Frontend](frontend/README.md)
