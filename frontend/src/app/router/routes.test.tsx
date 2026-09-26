@@ -12,10 +12,11 @@ describe('application routes', () => {
     const router = createMemoryRouter(routes)
     render(<AppProviders><RouterProvider router={router} /></AppProviders>)
     const header = within(screen.getByRole('banner'))
-    for (const name of [/Каталог/, /Профиль/, /Корзина/]) {
+    expect(header.getByRole('link', { name: 'Каталог' })).toHaveAttribute('href', '/catalog')
+    for (const name of [/Профиль/, /Корзина/]) {
       expect(header.getByRole('button', { name })).toBeDisabled()
     }
-    expect(header.getByRole('searchbox')).toBeDisabled()
+    expect(header.getByRole('searchbox')).toBeEnabled()
     expect(header.getByRole('button', { name: /Корзина/ })).not.toHaveTextContent('0')
     expect(screen.getAllByRole('main')).toHaveLength(1)
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()

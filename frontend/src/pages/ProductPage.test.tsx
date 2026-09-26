@@ -1,0 +1,140 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '../app/router/routes'
+import { fixtureProductDetail, productFixtures } from '../shared/api/testing/products'
+
+function setup(slug: string, state?: unknown) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } } })
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: `/products/${slug}`, state }] })
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  return router
+}
+
+describe('product page', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const slug = new URL(input.toString()).pathname.split('/').at(-1)!
+      const detail = fixtureProductDetail(slug)
+      return detail ? Response.json(detail) : Response.json({ error: { code: 'NOT_FOUND', message: 'private detail' } }, { status: 404 })
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('loads a direct product URL, shows breadcrumbs, and uses a shared missing-image placeholder', async () => {
+    const source = productFixtures[0]!
+    const detail = fixtureProductDetail(source.slug)!
+    setup(source.slug, { catalogUrl: '/catalog/cleansing?country=JP' })
+    expect(await screen.findByRole('heading', { level: 1, name: source.name })).toBeVisible()
+    expect(vi.mocked(fetch).mock.calls[0]?.[0].toString()).toContain(`/api/v1/products/${source.slug}`)
+    expect(screen.getByRole('link', { name: /К результатам/ })).toHaveAttribute('href', '/catalog/cleansing?country=JP')
+    expect(screen.getByRole('link', { name: detail.category.name })).toHaveAttribute('href', `/catalog/${detail.category.slug}`)
+    const image = screen.getByRole('img', { name: detail.images[0]!.alt })
+    expect(image).toHaveAttribute('src', detail.images[0]!.url)
+    fireEvent.error(image)
+    expect(screen.getByRole('img', { name: `Изображение товара «${source.name}» недоступно` })).toHaveAttribute('src', '/images/product-placeholder.svg')
+    expect(screen.queryByRole('button', { name: /Показать изображение/ })).not.toBeInTheDocument()
+  })
+
+  it('shows one sale unit with its price, article, availability, and quantity', async () => {
+    const source = productFixtures[1]!
+    const detail = fixtureProductDetail(source.slug)!
+    setup(source.slug)
+    await screen.findByRole('heading', { level: 1, name: source.name })
+    expect(screen.queryByRole('group', { name: 'Вариант товара' })).not.toBeInTheDocument()
+    const quantity = screen.getByLabelText('Количество')
+    await userEvent.click(screen.getByRole('button', { name: 'Увеличить количество' }))
+    expect(quantity).toHaveValue(2)
+    expect(screen.getByLabelText(new RegExp(`Цена ${Number(detail.sku.price).toLocaleString('ru-RU')}`))).toBeVisible()
+    expect(within(screen.getByText('Артикул').closest('div')!).getByText(detail.sku.sku)).toBeVisible()
+    expect(screen.queryByText('Упаковка')).not.toBeInTheDocument()
+    expect(screen.getByText('В наличии')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Аллергены' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Добавить в корзину' })).toBeDisabled()
+  })
+
+  it('disables quantity for an inactive product', async () => {
+    const source = productFixtures[4]!
+    setup(source.slug)
+    await screen.findByRole('heading', { level: 1, name: source.name })
+    expect(screen.getByLabelText('Количество')).toBeDisabled()
+    expect(screen.getByText('Товар недоступен')).toBeVisible()
+  })
+
+  it('disables quantity for an active product that is out of stock', async () => {
+    const source = productFixtures[0]!
+    expect(source.active).toBe(true)
+    expect(source.available).toBe(false)
+    setup(source.slug)
+    await screen.findByRole('heading', { level: 1, name: source.name })
+    expect(screen.getByLabelText('Количество')).toBeDisabled()
+    expect(screen.getByText('Нет в наличии')).toBeVisible()
+  })
+
+  it('shows a safe missing-product state for an unknown slug', async () => {
+    setup('unknown-product')
+    expect(await screen.findByRole('heading', { name: 'Товар не найден' })).toBeVisible()
+    expect(screen.queryByText('private detail')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'В каталог' })).toHaveAttribute('href', '/catalog')
+  })
+
+  it('rejects an invalid slug without sending a request', async () => {
+    setup('Invalid_slug')
+    expect(await screen.findByRole('heading', { name: 'Товар не найден' })).toBeVisible()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('announces loading and cancels the request when leaving the product', async () => {
+    const source = productFixtures[1]!
+    let signal: AbortSignal | null | undefined
+    vi.mocked(fetch).mockImplementation((_input, init) => {
+      signal = init?.signal
+      return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+    })
+    const router = setup(source.slug)
+    expect(screen.getByRole('status')).toHaveTextContent('Загружаем товар')
+    await waitFor(() => expect(signal).toBeDefined())
+    await act(async () => { await router.navigate('/') })
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('shows a safe error and retries the same product', async () => {
+    const source = productFixtures[1]!
+    let fail = true
+    vi.mocked(fetch).mockImplementation(async () => fail
+      ? Response.json({ error: { code: 'UNAVAILABLE', message: 'private server detail' } }, { status: 503 })
+      : Response.json(fixtureProductDetail(source.slug)))
+    setup(source.slug)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить товар')
+    expect(screen.queryByText('private server detail')).not.toBeInTheDocument()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByRole('heading', { level: 1, name: source.name })).toBeVisible()
+  })
+
+  it('aborts an obsolete product request and ignores its late response', async () => {
+    const oldProduct = productFixtures[1]!
+    const currentProduct = productFixtures[2]!
+    let oldSignal: AbortSignal | null | undefined
+    let finishOld: ((response: Response) => void) | undefined
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const slug = new URL(input.toString()).pathname.split('/').at(-1)!
+      if (slug === oldProduct.slug) {
+        oldSignal = init?.signal
+        return new Promise<Response>((resolve) => { finishOld = resolve })
+      }
+      return Response.json(fixtureProductDetail(slug))
+    })
+    const router = setup(oldProduct.slug)
+    await waitFor(() => expect(finishOld).toBeDefined())
+    await act(async () => { await router.navigate(`/products/${currentProduct.slug}`) })
+    expect(await screen.findByRole('heading', { level: 1, name: currentProduct.name })).toBeVisible()
+    expect(oldSignal?.aborted).toBe(true)
+    await act(async () => { finishOld?.(Response.json(fixtureProductDetail(oldProduct.slug))) })
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(currentProduct.name)
+    expect(screen.queryByRole('heading', { level: 1, name: oldProduct.name })).not.toBeInTheDocument()
+  })
+})

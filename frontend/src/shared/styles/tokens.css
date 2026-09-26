@@ -2,19 +2,19 @@
   color-scheme: light;
 
   /* Semantic colors */
-  --color-background: #f6f4eb;
+  --color-background: #f3f4f5;
   --color-surface: #ffffff;
-  --color-surface-muted: #e9eee7;
-  --color-text: #244b38;
-  --color-text-muted: #526154;
-  --color-brand: #244b38;
-  --color-brand-hover: #183625;
-  --color-brand-active: #10271b;
+  --color-surface-muted: #e3e6e8;
+  --color-text: #343840;
+  --color-text-muted: #59625d;
+  --color-brand: #2d7a59;
+  --color-brand-hover: #225e45;
+  --color-brand-active: #184734;
   --color-on-brand: #ffffff;
-  --color-accent: #ba4c31;
-  --color-border: #d7ddd2;
-  --color-control-border: #778476;
-  --color-focus: #244b38;
+  --color-accent: #984048;
+  --color-border: #b9c0c4;
+  --color-control-border: #707880;
+  --color-focus: #2d7a59;
   --color-focus-gap: #ffffff;
 
   /* Typography: native Cyrillic-capable fonts, no external font requests */
