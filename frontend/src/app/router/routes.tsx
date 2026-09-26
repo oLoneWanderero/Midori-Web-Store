@@ -5,6 +5,8 @@ import { RouteErrorPage } from '../../pages/RouteErrorPage'
 import { StoreLayout } from '../layout/StoreLayout'
 import { PickupPage } from '../../pages/PickupPage'
 import { LoadingState } from '../../shared/ui'
+import { CatalogPage } from '../../pages/CatalogPage'
+import { ProductPage } from '../../pages/ProductPage'
 
 export const routes: RouteObject[] = [
   {
@@ -14,6 +16,9 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/pickup', element: <PickupPage /> },
+      { path: '/catalog', element: <CatalogPage /> },
+      { path: '/catalog/:categorySlug', element: <CatalogPage /> },
+      { path: '/products/:productSlug', element: <ProductPage /> },
       ...(import.meta.env.DEV ? [{ path: '/dev/ui', lazy: async () => ({ Component: (await import('../../pages/UiPreviewPage')).UiPreviewPage }) }] : []),
       { path: '*', element: <NotFoundPage /> },
     ],

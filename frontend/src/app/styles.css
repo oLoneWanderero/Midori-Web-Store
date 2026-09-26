@@ -10,14 +10,13 @@
 
 .welcome { display: flex; flex-direction: column; }
 .wordmark {
-  text-decoration: none;
   display: inline-block;
-  font-size: 2.25rem;
-  font-weight: var(--font-weight-brand);
-  line-height: var(--line-height-tight);
-  letter-spacing: var(--letter-spacing-heading);
+  width: 18rem;
+  aspect-ratio: 3.6;
+  flex-shrink: 0;
+  background: url('/images/brand/midori-store-logo.png') center 42% / 113% auto no-repeat;
+  mix-blend-mode: multiply;
 }
-.wordmark span { color: var(--color-accent); }
 .welcome__body { margin-block: auto; padding-block: var(--section-space); }
 .eyebrow {
   font-size: var(--font-size-xs);

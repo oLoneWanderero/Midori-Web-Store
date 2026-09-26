@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" role="img" aria-labelledby="title description">
+  <title id="title">Изображение недоступно</title>
+  <desc id="description">Нейтральная заглушка для товара без фотографии</desc>
+  <rect width="720" height="720" fill="#e3e6e8"/>
+  <rect x="242" y="198" width="236" height="236" rx="28" fill="#ffffff" stroke="#707880" stroke-width="8"/>
+  <circle cx="310" cy="274" r="24" fill="#984048"/>
+  <path d="M266 390l72-76 52 49 34-34 30 61H266z" fill="#2d7a59"/>
+  <text x="360" y="494" fill="#59625d" font-family="Segoe UI, system-ui, sans-serif" font-size="28" text-anchor="middle">Изображение недоступно</text>
+</svg>

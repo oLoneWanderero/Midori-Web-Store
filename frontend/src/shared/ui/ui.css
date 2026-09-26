@@ -17,7 +17,7 @@
 .ui-field__hint { color: var(--color-text-muted); }
 .ui-field__error { color: var(--color-accent); }
 .ui-modal { padding: 0; border: 0; color: var(--color-text); background: var(--color-background); overscroll-behavior: contain; }
-.ui-modal::backdrop { background: rgb(16 39 27 / 45%); }
+.ui-modal::backdrop { background: rgb(52 56 64 / 45%); }
 .ui-modal--dialog { width: min(32rem, calc(100% - var(--space-8))); max-width: none; max-height: calc(100dvh - var(--space-8)); border-radius: var(--radius-md); }
 .ui-modal--drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(24rem, 100%); max-width: 100%; height: 100dvh; max-height: 100dvh; }
 .ui-modal__panel { padding: var(--space-6); }
@@ -33,3 +33,7 @@
 .ui-state--error { border-left: 3px solid var(--color-accent); }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ui-spinner { animation: none; } }
+.breadcrumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); list-style: none; padding: 0; margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.breadcrumbs li { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-min-size); min-width: 0; overflow-wrap: anywhere; }
+.breadcrumbs li + li::before { content: '/'; color: var(--color-control-border); }
+.breadcrumbs a { padding-block: var(--space-2); }
