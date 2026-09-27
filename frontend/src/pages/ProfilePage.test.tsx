@@ -1,0 +1,137 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '../app/router/routes'
+import { cartQueryKey } from '../entities/cart/model'
+import { createFixtureTransport } from '../shared/api/testing/transport'
+import { privateQueryKey } from '../shared/api/query-scopes'
+
+function setup(client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
+  const router = createMemoryRouter(routes, { initialEntries: ['/profile'] })
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  return router
+}
+
+describe('profile page', () => {
+  beforeEach(() => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    document.cookie = 'csrf_token=; Max-Age=0; Path=/'
+    document.cookie = 'fixture_session=; Max-Age=0; Path=/'
+    vi.unstubAllGlobals()
+  })
+
+  it('redirects a guest to login and keeps checkout without an account available', async () => {
+    const transport = createFixtureTransport()
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init)))
+    const router = setup()
+
+    const main = within(await screen.findByRole('main'))
+    expect(await main.findByRole('heading', { level: 1, name: 'Вход' })).toBeVisible()
+    expect(main.getByText('Войдите, чтобы открыть эту страницу.')).toBeVisible()
+    expect(main.getByRole('link', { name: 'Продолжить без аккаунта' })).toHaveAttribute('href', '/catalog')
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.state).toMatchObject({ returnTo: '/profile', reason: 'required' })
+  })
+
+  it('restores the current user and points the header to the profile', async () => {
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const transport = createFixtureTransport()
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init)))
+    setup()
+
+    const main = within(await screen.findByRole('main'))
+    expect(await main.findByRole('heading', { level: 1, name: 'Профиль' })).toBeVisible()
+    expect(main.getByText('Анна Соколова')).toBeVisible()
+    expect(main.getByText('customer@example.com')).toBeVisible()
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Профиль' })).toHaveAttribute('href', '/profile')
+  })
+
+  it.each([
+    ['Выйти', '/auth/logout'],
+    ['Выйти на всех устройствах', '/auth/logout-all'],
+  ])('ends the session through “%s” and removes private data', async (buttonName, endpoint) => {
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const transport = createFixtureTransport()
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    const router = setup(client)
+
+    const main = within(await screen.findByRole('main'))
+    expect(await main.findByText('customer@example.com')).toBeVisible()
+    client.setQueryData([...privateQueryKey, 'orders'], { owner: 'customer@example.com' })
+    client.setQueryData(['catalog', 'categories'], { public: true })
+    client.setQueryData(cartQueryKey, {
+      items: [{ sku_id: 21, product_slug: 'facial-cleansing-gel-mori-2', name: 'Гель для умывания Mori', image_url: null, quantity: 2, unit_price: '255.00', line_total: '510.00', available: true }],
+      total_quantity: 2,
+      total: '510.00',
+      currency: 'RUB',
+    })
+    await userEvent.click(main.getByRole('button', { name: buttonName }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Вход' })).toBeVisible()
+    expect(screen.getByText('Вы вышли из аккаунта.')).toBeVisible()
+    expect(screen.queryByText('customer@example.com')).not.toBeInTheDocument()
+    expect(document.cookie).not.toContain('fixture_session=customer')
+    expect(document.cookie).toContain('csrf_token=fixture-csrf-token-rotated')
+    expect(client.getQueryData([...privateQueryKey, 'orders'])).toBeUndefined()
+    expect(client.getQueryData(['catalog', 'categories'])).toEqual({ public: true })
+    await waitFor(() => expect(client.getQueryData(cartQueryKey)).toMatchObject({ items: [], total_quantity: 0, total: '0.00' }))
+    const call = fetchMock.mock.calls.find(([input]) => input.toString().endsWith(endpoint))
+    expect(new Headers(call?.[1]?.headers).get('X-CSRF-Token')).toBe('fixture-csrf-token')
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Профиль' })).toHaveAttribute('href', '/login')
+  })
+
+  it('reconciles the account after a logout response is lost', async () => {
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const transport = createFixtureTransport()
+    let loseResponse = true
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await transport(input, init)
+      if (input.toString().endsWith('/auth/logout') && loseResponse) {
+        loseResponse = false
+        throw new TypeError('Connection lost after request')
+      }
+      return response
+    }))
+    const router = setup()
+
+    const main = within(await screen.findByRole('main'))
+    expect(await main.findByText('customer@example.com')).toBeVisible()
+    await userEvent.click(main.getByRole('button', { name: 'Выйти' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Вход' })).toBeVisible()
+    expect(screen.queryByText('customer@example.com')).not.toBeInTheDocument()
+  })
+
+  it('warns when the guest cart cannot be loaded after a confirmed logout', async () => {
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const transport = createFixtureTransport()
+    let loggedOut = false
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = input.toString()
+      if (loggedOut && path.endsWith('/cart') && (init?.method ?? 'GET') === 'GET') {
+        return Response.json({ error: { code: 'UNAVAILABLE', message: 'Внутренняя ошибка корзины.' } }, { status: 503 })
+      }
+      const response = await transport(input, init)
+      if (path.endsWith('/auth/logout') && response.ok) loggedOut = true
+      return response
+    }))
+    setup()
+
+    const main = within(await screen.findByRole('main'))
+    expect(await main.findByText('customer@example.com')).toBeVisible()
+    await userEvent.click(main.getByRole('button', { name: 'Выйти' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось обновить гостевую корзину.')
+    expect(screen.queryByText('Внутренняя ошибка корзины.')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Откройте корзину' })).toHaveAttribute('href', '/cart')
+  })
+})

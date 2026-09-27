@@ -95,7 +95,9 @@ describe('product page', () => {
     const source = productFixtures[1]!
     let signal: AbortSignal | null | undefined
     vi.mocked(fetch).mockImplementation((input, init) => {
-      if (new URL(input.toString()).pathname.endsWith('/cart')) return Promise.resolve(Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }))
+      const path = new URL(input.toString()).pathname
+      if (path.endsWith('/cart')) return Promise.resolve(Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }))
+      if (path.endsWith('/auth/me')) return Promise.resolve(Response.json({ error: { code: 'AUTH_REQUIRED' } }, { status: 401 }))
       signal = init?.signal
       return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
     })

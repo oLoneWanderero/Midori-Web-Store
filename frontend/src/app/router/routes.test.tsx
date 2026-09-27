@@ -17,7 +17,7 @@ describe('application routes', () => {
     render(<AppProviders><RouterProvider router={router} /></AppProviders>)
     const header = within(screen.getByRole('banner'))
     expect(header.getByRole('link', { name: 'Каталог' })).toHaveAttribute('href', '/catalog')
-    expect(header.getByRole('button', { name: /Профиль/ })).toBeDisabled()
+    expect(header.getByRole('link', { name: 'Профиль' })).toHaveAttribute('href', '/login')
     expect(header.getByRole('link', { name: 'Корзина' })).toHaveAttribute('href', '/cart')
     expect(header.getByRole('searchbox')).toBeEnabled()
     expect(header.getByRole('link', { name: 'Корзина' })).not.toHaveTextContent('0')
