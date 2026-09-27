@@ -10,7 +10,7 @@ import { filterFixture, fixtureProductDetail, fixtureProductPage } from '../../s
 function fixtureResponse(input: RequestInfo | URL) {
   const url = new URL(input.toString())
   const slug = url.pathname.match(/\/products\/([^/]+)$/)?.[1]
-  return Response.json(url.pathname.endsWith('/categories') ? categoryFixture : url.pathname.endsWith('/filters') ? filterFixture : slug ? fixtureProductDetail(slug) : fixtureProductPage(url.searchParams))
+  return Response.json(url.pathname.endsWith('/cart') ? { items: [], total_quantity: 0, total: '0.00', currency: 'RUB' } : url.pathname.endsWith('/categories') ? categoryFixture : url.pathname.endsWith('/filters') ? filterFixture : slug ? fixtureProductDetail(slug) : fixtureProductPage(url.searchParams))
 }
 function setup(path = '/catalog') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } } })

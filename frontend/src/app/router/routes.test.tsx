@@ -1,23 +1,26 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '../providers/AppProviders'
 import { routes } from './routes'
 
 describe('application routes', () => {
-  beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined) })
+  beforeEach(() => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })))
+  })
+  afterEach(() => vi.unstubAllGlobals())
 
-  it('keeps unfinished shopping features disabled without a fake cart count', () => {
+  it('links to the cart without showing a fake zero count', () => {
     const router = createMemoryRouter(routes)
     render(<AppProviders><RouterProvider router={router} /></AppProviders>)
     const header = within(screen.getByRole('banner'))
     expect(header.getByRole('link', { name: 'Каталог' })).toHaveAttribute('href', '/catalog')
-    for (const name of [/Профиль/, /Корзина/]) {
-      expect(header.getByRole('button', { name })).toBeDisabled()
-    }
+    expect(header.getByRole('button', { name: /Профиль/ })).toBeDisabled()
+    expect(header.getByRole('link', { name: 'Корзина' })).toHaveAttribute('href', '/cart')
     expect(header.getByRole('searchbox')).toBeEnabled()
-    expect(header.getByRole('button', { name: /Корзина/ })).not.toHaveTextContent('0')
+    expect(header.getByRole('link', { name: 'Корзина' })).not.toHaveTextContent('0')
     expect(screen.getAllByRole('main')).toHaveLength(1)
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()
   })

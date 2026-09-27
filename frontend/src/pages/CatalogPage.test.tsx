@@ -19,7 +19,7 @@ describe('catalog navigation', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
     vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL) => {
       const url = new URL(input.toString())
-      return Promise.resolve(Response.json(url.pathname.endsWith('/categories') ? categoryFixture : url.pathname.endsWith('/filters') ? filterFixture : fixtureProductPage(url.searchParams)))
+      return Promise.resolve(Response.json(url.pathname.endsWith('/cart') ? { items: [], total_quantity: 0, total: '0.00', currency: 'RUB' } : url.pathname.endsWith('/categories') ? categoryFixture : url.pathname.endsWith('/filters') ? filterFixture : fixtureProductPage(url.searchParams)))
     }))
   })
   afterEach(() => vi.unstubAllGlobals())
@@ -27,7 +27,7 @@ describe('catalog navigation', () => {
   it('loads through the API client and navigates down and back through ancestors', async () => {
     const router = renderCatalog('/catalog/cleansing')
     expect(await screen.findByRole('heading', { level: 1, name: 'Очищение' })).toBeVisible()
-    const fetchCall = vi.mocked(fetch).mock.calls[0]
+    const fetchCall = vi.mocked(fetch).mock.calls.find(([input]) => input.toString().endsWith('/categories'))
     expect(fetchCall?.[0].toString()).toContain('/api/v1/categories')
     expect(fetchCall?.[1]).toMatchObject({ credentials: 'include', method: 'GET', signal: expect.any(AbortSignal) })
     const crumbs = within(screen.getByRole('navigation', { name: 'Хлебные крошки' }))
@@ -56,14 +56,25 @@ describe('catalog navigation', () => {
   })
 
   it('shows an empty category list without claiming that products are absent', async () => {
-    vi.mocked(fetch).mockResolvedValue(Response.json({ items: [] }))
+    vi.mocked(fetch).mockImplementation(async (input) => new URL(input.toString()).pathname.endsWith('/cart')
+      ? Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+      : Response.json({ items: [] }))
     renderCatalog()
     expect(await screen.findByRole('heading', { name: 'В каталоге нет разделов' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: /товаров нет/i })).not.toBeInTheDocument()
   })
 
   it('shows an error rather than a missing category and supports retry', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: { code: 'UNAVAILABLE', message: 'private server detail' } }, { status: 503 }))
+    let failCategories = true
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = new URL(input.toString())
+      if (url.pathname.endsWith('/cart')) return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+      if (url.pathname.endsWith('/categories') && failCategories) {
+        failCategories = false
+        return Response.json({ error: { code: 'UNAVAILABLE', message: 'private server detail' } }, { status: 503 })
+      }
+      return Response.json(url.pathname.endsWith('/categories') ? categoryFixture : url.pathname.endsWith('/filters') ? filterFixture : fixtureProductPage(url.searchParams))
+    })
     renderCatalog('/catalog/care')
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить каталог')
     expect(screen.queryByText('private server detail')).not.toBeInTheDocument()
@@ -74,7 +85,8 @@ describe('catalog navigation', () => {
 
   it('announces loading and cancels the request when leaving the catalog', async () => {
     let signal: AbortSignal | null | undefined
-    vi.mocked(fetch).mockImplementation((_input, init) => {
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (new URL(input.toString()).pathname.endsWith('/cart')) return Promise.resolve(Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }))
       signal = init?.signal
       return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
     })

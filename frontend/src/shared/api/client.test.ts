@@ -26,10 +26,86 @@ describe('API client', () => {
     expect(transport.mock.calls[0]![1]?.body).toBe('{"sku_id":1,"quantity":2}')
   })
 
-  it('does not send a mutation without CSRF', async () => {
-    const transport = vi.fn<typeof fetch>()
+  it('prepares a guest session before the first mutation and reuses its CSRF token', async () => {
+    let token: string | undefined
+    const transport = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const path = new URL(input.toString()).pathname
+      if (path.endsWith('/auth/csrf')) {
+        expect(init?.method).toBe('GET')
+        expect(init?.credentials).toBe('include')
+        token = 'guest-csrf-token'
+        return new Response(null, { status: 204 })
+      }
+      expect(new Headers(init?.headers).get('X-CSRF-Token')).toBe(token)
+      return new Response(null, { status: 204 })
+    })
+    const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => token })
+    await client.request('/cart/items', { method: 'POST', body: { sku_id: 1, quantity: 2 } })
+    await client.request('/cart', { method: 'DELETE' })
+    expect(transport.mock.calls.map(([input]) => new URL(input.toString()).pathname)).toEqual([
+      '/api/v1/auth/csrf',
+      '/api/v1/cart/items',
+      '/api/v1/cart',
+    ])
+  })
+
+  it('shares one session request between concurrent first mutations', async () => {
+    let token: string | undefined
+    let finishSession: (() => void) | undefined
+    const transport = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const path = new URL(input.toString()).pathname
+      if (path.endsWith('/auth/csrf')) {
+        return new Promise<Response>((resolve) => {
+          finishSession = () => {
+            token = 'shared-csrf-token'
+            resolve(new Response(null, { status: 204 }))
+          }
+        })
+      }
+      return new Response(null, { status: 204 })
+    })
+    const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => token })
+    const add = client.request('/cart/items', { method: 'POST', body: { sku_id: 1, quantity: 1 } })
+    const clear = client.request('/cart', { method: 'DELETE' })
+    await vi.waitFor(() => expect(finishSession).toBeDefined())
+    expect(transport).toHaveBeenCalledTimes(1)
+    finishSession?.()
+    await Promise.all([add, clear])
+    expect(transport.mock.calls.filter(([input]) => new URL(input.toString()).pathname.endsWith('/auth/csrf'))).toHaveLength(1)
+  })
+
+  it('does not send a mutation when session setup returns no CSRF token', async () => {
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
     const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => undefined })
     await expect(client.request('/orders', { method: 'POST' })).rejects.toMatchObject({ code: 'CSRF_REQUIRED' })
+    expect(transport).toHaveBeenCalledTimes(1)
+    expect(new URL(transport.mock.calls[0]![0].toString()).pathname).toBe('/api/v1/auth/csrf')
+  })
+
+  it('allows session setup to be retried after an error', async () => {
+    let token: string | undefined
+    let attempts = 0
+    const transport = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+      const path = new URL(input.toString()).pathname
+      if (path.endsWith('/auth/csrf')) {
+        attempts += 1
+        if (attempts === 1) return Response.json({ error: { code: 'UNAVAILABLE', message: 'Попробуйте ещё раз.' } }, { status: 503 })
+        token = 'retry-csrf-token'
+      }
+      return new Response(null, { status: 204 })
+    })
+    const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => token })
+    await expect(client.request('/cart/items', { method: 'POST' })).rejects.toMatchObject({ status: 503 })
+    await expect(client.request('/cart/items', { method: 'POST' })).resolves.toBeUndefined()
+    expect(attempts).toBe(2)
+  })
+
+  it('does not prepare a session for an already cancelled mutation', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const transport = vi.fn<typeof fetch>()
+    const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => undefined })
+    await expect(client.request('/cart/items', { method: 'POST', signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' })
     expect(transport).not.toHaveBeenCalled()
   })
 

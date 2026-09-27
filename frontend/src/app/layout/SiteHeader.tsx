@@ -4,6 +4,7 @@ import { Brand } from './Brand'
 import { Icon } from './Icon'
 import { Button, Drawer } from '../../shared/ui'
 import { SearchForm } from '../../features/catalog/SearchForm'
+import { CartLink } from '../../features/cart/CartLink'
 
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -30,7 +31,7 @@ export function SiteHeader() {
         <SearchForm key={query} initialQuery={query} />
         <div className="header-actions">
           <Button variant="ghost" className="header-action profile-action" disabled><Icon name="user" /><span>Профиль</span></Button>
-          <Button variant="ghost" className="header-action" disabled><Icon name="bag" /><span>Корзина</span></Button>
+          <CartLink className="header-action" leading={<Icon name="bag" />} />
           <Button variant="ghost" className="menu-trigger icon-button" aria-label="Открыть меню" aria-expanded={menuOpen} aria-controls="mobile-navigation" onClick={() => setMenuOpen(true)}><Icon name="menu" /></Button>
         </div>
       </div>
@@ -44,7 +45,7 @@ export function SiteHeader() {
             <NavLink to="/catalog" onClick={() => setMenuOpen(false)}>Каталог <Icon name="arrow" /></NavLink>
             <NavLink to="/pickup" onClick={() => setMenuOpen(false)}>Как получить заказ <Icon name="arrow" /></NavLink>
             <button type="button" disabled>Профиль</button>
-            <button type="button" disabled>Корзина</button>
+            <CartLink trailing={<Icon name="arrow" />} onClick={() => setMenuOpen(false)} />
           </nav>
       </Drawer>
     </header>
