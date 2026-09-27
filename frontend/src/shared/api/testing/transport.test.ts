@@ -9,6 +9,7 @@ describe('catalog fixture transport', () => {
   afterEach(() => {
     vi.useRealTimers()
     document.cookie = 'csrf_token=; Max-Age=0; Path=/'
+    document.cookie = 'fixture_session=; Max-Age=0; Path=/'
   })
 
   it('keeps categories and filters available in the error scenario', async () => {
@@ -82,11 +83,11 @@ describe('catalog fixture transport', () => {
 
   it('restores the fixture cart when the application transport is recreated', async () => {
     vi.useFakeTimers()
-    let storedValue: string | null = null
+    const storedValues = new Map<string, string>()
     const storage = {
-      getItem: vi.fn(() => storedValue),
-      setItem: vi.fn((_key: string, value: string) => { storedValue = value }),
-      removeItem: vi.fn(() => { storedValue = null }),
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { storedValues.set(key, value) }),
+      removeItem: vi.fn((key: string) => { storedValues.delete(key) }),
     }
     const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
     const firstTransport = createFixtureTransport('success', storage)
@@ -97,5 +98,76 @@ describe('catalog fixture transport', () => {
     const reloadedTransport = createFixtureTransport('success', storage)
     const restored = await settle(reloadedTransport(new URL('http://localhost/api/v1/cart')))
     expect(await json(restored)).toMatchObject({ total_quantity: 2, total: '510.00', items: [{ sku_id: 21, quantity: 2 }] })
+  })
+
+  it('restores and ends a session while rotating CSRF after each session change', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const initialCsrf = 'fixture-csrf-token'
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': initialCsrf }
+    const loggedIn = await settle(transport(new URL('http://localhost/api/v1/auth/login'), { method: 'POST', headers, body: JSON.stringify({ email: 'customer@example.com', password: 'Midori123' }) }))
+    expect(loggedIn.status).toBe(200)
+    expect(await json(loggedIn)).toMatchObject({ cart: { items: [], total_quantity: 0 }, cart_merge: { guest_item_count: 0 } })
+    expect(document.cookie).toContain('fixture_session=customer')
+    expect(document.cookie).toContain('csrf_token=fixture-csrf-token-rotated')
+
+    const restoredTransport = createFixtureTransport()
+    const currentUser = await settle(restoredTransport(new URL('http://localhost/api/v1/auth/me')))
+    expect(await json(currentUser)).toMatchObject({ name: 'Анна Соколова', role: 'CUSTOMER' })
+
+    const staleCsrf = await settle(restoredTransport(new URL('http://localhost/api/v1/auth/logout'), { method: 'POST', headers }))
+    expect(staleCsrf.status).toBe(403)
+    const rotatedHeaders = { 'X-CSRF-Token': 'fixture-csrf-token-rotated' }
+    const loggedOut = await settle(restoredTransport(new URL('http://localhost/api/v1/auth/logout-all'), { method: 'POST', headers: rotatedHeaders }))
+    expect(loggedOut.status).toBe(204)
+    expect(document.cookie).not.toContain('fixture_session=customer')
+    expect(document.cookie).toContain('csrf_token=fixture-csrf-token-rotated-rotated')
+    expect((await settle(restoredTransport(new URL('http://localhost/api/v1/auth/me')))).status).toBe(401)
+  })
+
+  it('merges the guest cart into the account and starts a fresh guest cart after logout', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const request = (path: string, token: string, body?: unknown) => transport(new URL(`http://localhost/api/v1${path}`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+
+    await settle(request('/cart/items', 'fixture-csrf-token', { sku_id: 21, quantity: 2 }))
+    const firstLogin = await settle(request('/auth/login', 'fixture-csrf-token', { email: 'customer@example.com', password: 'Midori123' }))
+    expect(await json(firstLogin)).toMatchObject({
+      cart: { total_quantity: 2, items: [{ sku_id: 21, quantity: 2 }] },
+      cart_merge: { guest_item_count: 1, merged_item_count: 1, adjusted_item_count: 0, removed_item_count: 0 },
+    })
+
+    await settle(request('/cart/items', 'fixture-csrf-token-rotated', { sku_id: 21, quantity: 2 }))
+    await settle(request('/auth/logout', 'fixture-csrf-token-rotated'))
+    expect(await json(await settle(transport(new URL('http://localhost/api/v1/cart'))))).toMatchObject({ total_quantity: 0 })
+
+    await settle(request('/cart/items', 'fixture-csrf-token-rotated-rotated', { sku_id: 21, quantity: 2 }))
+    const secondLogin = await settle(request('/auth/login', 'fixture-csrf-token-rotated-rotated', { email: 'customer@example.com', password: 'Midori123' }))
+    expect(await json(secondLogin)).toMatchObject({
+      cart: { total_quantity: 5, items: [{ sku_id: 21, quantity: 5 }] },
+      cart_merge: { guest_item_count: 1, merged_item_count: 0, adjusted_item_count: 1, removed_item_count: 0 },
+    })
+  })
+
+  it('validates protected login and registration requests', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    const denied = await settle(transport(new URL('http://localhost/api/v1/auth/login'), { method: 'POST', headers, body: JSON.stringify({ email: 'customer@example.com', password: 'incorrect' }) }))
+    expect(await json(denied)).toMatchObject({ error: { code: 'INVALID_CREDENTIALS' } })
+    const duplicate = await settle(transport(new URL('http://localhost/api/v1/auth/register'), { method: 'POST', headers, body: JSON.stringify({ name: 'Анна', email: 'customer@example.com', password: 'password1' }) }))
+    expect(await json(duplicate)).toMatchObject({ error: { code: 'EMAIL_ALREADY_REGISTERED', details: { fields: { email: 'ALREADY_REGISTERED' } } } })
+    const created = await settle(transport(new URL('http://localhost/api/v1/auth/register'), { method: 'POST', headers, body: JSON.stringify({ name: 'Анна', email: 'anna@example.com', password: 'password1' }) }))
+    expect(created.status).toBe(201)
   })
 })

@@ -1,0 +1,62 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { Link, Navigate, useLocation } from 'react-router'
+import { currentUserQuery } from '../entities/user/model'
+import { applyAuthError } from '../features/auth/AuthFormError'
+import { register as registerAccount, registerSchema } from '../features/auth/model'
+import type { RegisterValues } from '../features/auth/model'
+import { readLoginNavigationState } from '../features/auth/navigation'
+import { Button, Input, LoadingState } from '../shared/ui'
+import './auth.css'
+
+export function RegisterPage() {
+  const currentUser = useQuery(currentUserQuery)
+  const location = useLocation()
+  const navigation = readLoginNavigationState(location.state)
+  const mutation = useMutation({ mutationFn: registerAccount })
+  const { register, handleSubmit, setError, clearErrors, formState: { errors } } = useForm<RegisterValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: { name: '', email: '', password: '', passwordConfirm: '' },
+  })
+
+  const submit = handleSubmit(async (values) => {
+    clearErrors('root')
+    mutation.reset()
+    try {
+      await mutation.mutateAsync(values)
+    } catch (error) {
+      applyAuthError(error, setError, ['name', 'email', 'password'])
+    }
+  })
+
+  if (currentUser.isPending) return <div className="container auth-page"><LoadingState label="Проверяем сеанс…" /></div>
+  if (currentUser.data && !currentUser.isError) return <Navigate to={navigation.returnTo} replace />
+
+  if (mutation.isSuccess) {
+    return <div className="container auth-page"><section className="auth-card auth-card--success" aria-labelledby="register-success-title">
+      <p className="eyebrow">АККАУНТ</p>
+      <h1 id="register-success-title">Аккаунт создан</h1>
+      <p>Используйте указанную почту и пароль для входа.</p>
+      <Link className="ui-button ui-button--primary auth-card__action" to="/login" state={navigation}>Войти</Link>
+    </section></div>
+  }
+
+  return <div className="container auth-page"><section className="auth-card" aria-labelledby="register-title">
+    <div className="auth-card__heading">
+      <p className="eyebrow">АККАУНТ</p>
+      <h1 id="register-title">Регистрация</h1>
+      <p>Создайте аккаунт для доступа к профилю и истории заказов.</p>
+    </div>
+    <form className="auth-form" noValidate onSubmit={(event) => { void submit(event) }}>
+      <Input label="Имя" type="text" autoComplete="name" error={errors.name?.message} {...register('name')} />
+      <Input label="Электронная почта" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} error={errors.email?.message} {...register('email')} />
+      <Input label="Пароль" type="password" autoComplete="new-password" hint="Не менее 8 символов." error={errors.password?.message} {...register('password')} />
+      <Input label="Повторите пароль" type="password" autoComplete="new-password" error={errors.passwordConfirm?.message} {...register('passwordConfirm')} />
+      {errors.root?.server?.message && <p className="auth-form__error" role="alert">{errors.root.server.message}</p>}
+      <Button className="auth-form__submit" type="submit" loading={mutation.isPending}>Создать аккаунт</Button>
+    </form>
+    <p className="auth-card__switch">Уже есть аккаунт? <Link to="/login" state={navigation}>Войти</Link></p>
+    <p className="auth-card__guest">Заказ можно оформить без регистрации. <Link to="/catalog">Перейти в каталог</Link></p>
+  </section></div>
+}

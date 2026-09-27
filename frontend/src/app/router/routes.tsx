@@ -8,6 +8,7 @@ import { LoadingState } from '../../shared/ui'
 import { CatalogPage } from '../../pages/CatalogPage'
 import { ProductPage } from '../../pages/ProductPage'
 import { CartPage } from '../../pages/CartPage'
+import { AccessGate } from '../../features/auth/AccessGate'
 
 export const routes: RouteObject[] = [
   {
@@ -21,6 +22,20 @@ export const routes: RouteObject[] = [
       { path: '/catalog/:categorySlug', element: <CatalogPage /> },
       { path: '/products/:productSlug', element: <ProductPage /> },
       { path: '/cart', element: <CartPage /> },
+      { path: '/login', lazy: async () => ({ Component: (await import('../../pages/LoginPage')).LoginPage }) },
+      { path: '/register', lazy: async () => ({ Component: (await import('../../pages/RegisterPage')).RegisterPage }) },
+      {
+        element: <AccessGate />,
+        children: [{ path: '/profile', lazy: async () => ({ Component: (await import('../../pages/ProfilePage')).ProfilePage }) }],
+      },
+      {
+        element: <AccessGate roles={['STAFF', 'ADMIN']} />,
+        children: [{ path: '/staff', lazy: async () => ({ Component: (await import('../../pages/RoleLandingPage')).StaffHomePage }) }],
+      },
+      {
+        element: <AccessGate roles={['ADMIN']} />,
+        children: [{ path: '/admin', lazy: async () => ({ Component: (await import('../../pages/RoleLandingPage')).AdminHomePage }) }],
+      },
       ...(import.meta.env.DEV ? [{ path: '/dev/ui', lazy: async () => ({ Component: (await import('../../pages/UiPreviewPage')).UiPreviewPage }) }] : []),
       { path: '*', element: <NotFoundPage /> },
     ],

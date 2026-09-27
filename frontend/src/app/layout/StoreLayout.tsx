@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { CartMergeNotice } from '../../features/auth/CartMergeNotice'
 import { SiteHeader } from './SiteHeader'
 import { SiteFooter } from './SiteFooter'
 
@@ -20,6 +21,7 @@ export function StoreLayout() {
     <div className="store-layout">
       <a className="skip-link" href="#main-content">К содержимому</a>
       <SiteHeader key={pathname} />
+      <CartMergeNotice />
       <main id="main-content" className="store-main" ref={mainRef} tabIndex={-1}><Outlet /></main>
       <SiteFooter />
     </div>
