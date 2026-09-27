@@ -6,7 +6,10 @@ async function json(response: Response) {
 }
 
 describe('catalog fixture transport', () => {
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    document.cookie = 'csrf_token=; Max-Age=0; Path=/'
+  })
 
   it('keeps categories and filters available in the error scenario', async () => {
     vi.useFakeTimers()
@@ -46,6 +49,53 @@ describe('catalog fixture transport', () => {
   it('rejects unsupported methods and endpoints without forwarding them', async () => {
     const transport = createFixtureTransport()
     expect((await transport(new URL('http://localhost/api/v1/orders'))).status).toBe(501)
-    expect((await transport(new URL('http://localhost/api/v1/products'), { method: 'POST' })).status).toBe(501)
+    expect((await transport(new URL('http://localhost/api/v1/products'), { method: 'POST' })).status).toBe(405)
+  })
+
+  it('keeps cart state across protected cart requests', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    const added = await settle(transport(new URL('http://localhost/api/v1/cart/items'), { method: 'POST', headers, body: JSON.stringify({ sku_id: 21, quantity: 2 }) }))
+    expect(await json(added)).toMatchObject({ total_quantity: 2, total: '510.00', currency: 'RUB', items: [{ sku_id: 21, quantity: 2, unit_price: '255.00', line_total: '510.00', available: true }] })
+    const updated = await settle(transport(new URL('http://localhost/api/v1/cart/items/21'), { method: 'PATCH', headers, body: JSON.stringify({ quantity: 3 }) }))
+    expect(await json(updated)).toMatchObject({ total_quantity: 3, total: '765.00', items: [{ quantity: 3, line_total: '765.00' }] })
+    const cleared = await settle(transport(new URL('http://localhost/api/v1/cart'), { method: 'DELETE', headers }))
+    expect(await json(cleared)).toEqual({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+  })
+
+  it('returns a conflict without changing the last accepted quantity', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    await settle(transport(new URL('http://localhost/api/v1/cart/items'), { method: 'POST', headers, body: JSON.stringify({ sku_id: 21, quantity: 5 }) }))
+    const conflict = await settle(transport(new URL('http://localhost/api/v1/cart/items/21'), { method: 'PATCH', headers, body: JSON.stringify({ quantity: 6 }) }))
+    expect(conflict.status).toBe(409)
+    expect(await json(conflict)).toMatchObject({ error: { code: 'QUANTITY_CONFLICT' } })
+    const current = await settle(transport(new URL('http://localhost/api/v1/cart')))
+    expect(await json(current)).toMatchObject({ total_quantity: 5, total: '1275.00', items: [{ quantity: 5 }] })
+  })
+
+  it('restores the fixture cart when the application transport is recreated', async () => {
+    vi.useFakeTimers()
+    let storedValue: string | null = null
+    const storage = {
+      getItem: vi.fn(() => storedValue),
+      setItem: vi.fn((_key: string, value: string) => { storedValue = value }),
+      removeItem: vi.fn(() => { storedValue = null }),
+    }
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    const firstTransport = createFixtureTransport('success', storage)
+    await settle(firstTransport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    await settle(firstTransport(new URL('http://localhost/api/v1/cart/items'), { method: 'POST', headers, body: JSON.stringify({ sku_id: 21, quantity: 2 }) }))
+
+    const reloadedTransport = createFixtureTransport('success', storage)
+    const restored = await settle(reloadedTransport(new URL('http://localhost/api/v1/cart')))
+    expect(await json(restored)).toMatchObject({ total_quantity: 2, total: '510.00', items: [{ sku_id: 21, quantity: 2 }] })
   })
 })
