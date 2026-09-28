@@ -49,7 +49,8 @@ describe('catalog fixture transport', () => {
 
   it('rejects unsupported methods and endpoints without forwarding them', async () => {
     const transport = createFixtureTransport()
-    expect((await transport(new URL('http://localhost/api/v1/orders'))).status).toBe(501)
+    expect((await transport(new URL('http://localhost/api/v1/unknown'))).status).toBe(501)
+    expect((await transport(new URL('http://localhost/api/v1/orders'))).status).toBe(405)
     expect((await transport(new URL('http://localhost/api/v1/products'), { method: 'POST' })).status).toBe(405)
   })
 
@@ -65,6 +66,73 @@ describe('catalog fixture transport', () => {
     expect(await json(updated)).toMatchObject({ total_quantity: 3, total: '765.00', items: [{ quantity: 3, line_total: '765.00' }] })
     const cleared = await settle(transport(new URL('http://localhost/api/v1/cart'), { method: 'DELETE', headers }))
     expect(await json(cleared)).toEqual({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+  })
+
+  it('previews the authoritative cart only with a valid CSRF token', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    await settle(transport(new URL('http://localhost/api/v1/cart/items'), { method: 'POST', headers, body: JSON.stringify({ sku_id: 21, quantity: 2 }) }))
+
+    const denied = await settle(transport(new URL('http://localhost/api/v1/checkout/preview'), { method: 'POST', headers: { 'X-CSRF-Token': 'invalid' } }))
+    expect(denied.status).toBe(403)
+    const preview = await settle(transport(new URL('http://localhost/api/v1/checkout/preview'), { method: 'POST', headers }))
+    expect(await json(preview)).toMatchObject({ total_quantity: 2, total: '510.00', items: [{ sku_id: 21, quantity: 2, unit_price: '255.00', available: true }] })
+  })
+
+  it('returns the same order for an identical request key and rejects a changed body', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    await settle(transport(new URL('http://localhost/api/v1/cart/items'), { method: 'POST', headers, body: JSON.stringify({ sku_id: 21, quantity: 2 }) }))
+    const body = {
+      client_request_id: '10000000-0000-4000-8000-000000000001',
+      customer_name: 'Анна Соколова',
+      phone: '+7 914 123-45-67',
+      email: null,
+      comment: null,
+      payment_method: 'PAY_ON_PICKUP',
+      items: [{ sku_id: 21, quantity: 2 }],
+    }
+    const first = await settle(transport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify(body) }))
+    expect(first.status).toBe(201)
+    const created = await json(first)
+    const repeated = await settle(transport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify(body) }))
+    expect(await json(repeated)).toEqual(created)
+    const cart = await settle(transport(new URL('http://localhost/api/v1/cart')))
+    expect(await json(cart)).toMatchObject({ items: [], total_quantity: 0, total: '0.00' })
+    const conflict = await settle(transport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify({ ...body, comment: 'Другой комментарий' }) }))
+    expect(conflict.status).toBe(409)
+    expect(await json(conflict)).toMatchObject({ error: { code: 'IDEMPOTENCY_CONFLICT' } })
+  })
+
+  it('validates order contacts and the current cart before creation', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    await settle(transport(new URL('http://localhost/api/v1/cart/items'), { method: 'POST', headers, body: JSON.stringify({ sku_id: 21, quantity: 2 }) }))
+    const body = {
+      client_request_id: '10000000-0000-4000-8000-000000000001',
+      customer_name: 'Анна Соколова',
+      phone: '+7 914 123-45-67',
+      email: null,
+      comment: null,
+      payment_method: 'PAY_ON_PICKUP',
+      items: [{ sku_id: 21, quantity: 2 }],
+    }
+    const invalid = await settle(transport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify({ ...body, phone: '12' }) }))
+    expect(invalid.status).toBe(422)
+    expect(await json(invalid)).toMatchObject({ error: { code: 'VALIDATION_ERROR', details: { fields: { phone: 'INVALID' } } } })
+
+    const changed = await settle(transport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify({ ...body, client_request_id: '20000000-0000-4000-8000-000000000002', items: [{ sku_id: 21, quantity: 1 }] }) }))
+    expect(changed.status).toBe(409)
+    expect(await json(changed)).toMatchObject({ error: { code: 'CART_CHANGED' } })
   })
 
   it('returns a conflict without changing the last accepted quantity', async () => {

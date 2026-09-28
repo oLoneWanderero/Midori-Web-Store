@@ -7,6 +7,7 @@ import { routes } from '../app/router/routes'
 import { cartQueryKey } from '../entities/cart/model'
 import { createFixtureTransport } from '../shared/api/testing/transport'
 import { privateQueryKey } from '../shared/api/query-scopes'
+import { checkoutAttemptStorageKey } from '../shared/lib/checkout-attempt-storage'
 
 function setup(client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
   const router = createMemoryRouter(routes, { initialEntries: ['/profile'] })
@@ -16,10 +17,12 @@ function setup(client = new QueryClient({ defaultOptions: { queries: { retry: fa
 
 describe('profile page', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
+    sessionStorage.clear()
     document.cookie = 'csrf_token=; Max-Age=0; Path=/'
     document.cookie = 'fixture_session=; Max-Age=0; Path=/'
     vi.unstubAllGlobals()
@@ -55,6 +58,7 @@ describe('profile page', () => {
     ['Выйти', '/auth/logout'],
     ['Выйти на всех устройствах', '/auth/logout-all'],
   ])('ends the session through “%s” and removes private data', async (buttonName, endpoint) => {
+    sessionStorage.setItem(checkoutAttemptStorageKey, '{"pending":true}')
     document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
     const transport = createFixtureTransport()
     const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
@@ -86,6 +90,7 @@ describe('profile page', () => {
     const call = fetchMock.mock.calls.find(([input]) => input.toString().endsWith(endpoint))
     expect(new Headers(call?.[1]?.headers).get('X-CSRF-Token')).toBe('fixture-csrf-token')
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Профиль' })).toHaveAttribute('href', '/login')
+    expect(sessionStorage.getItem(checkoutAttemptStorageKey)).toBeNull()
   })
 
   it('reconciles the account after a logout response is lost', async () => {

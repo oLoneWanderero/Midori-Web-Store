@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Button, Dialog, Drawer, EmptyState, ErrorState, Input, LoadingState, Select } from '../shared/ui'
+import { Button, Dialog, Drawer, EmptyState, ErrorState, Input, LoadingState, Select, Textarea } from '../shared/ui'
 import './ui-preview.css'
 
 export function UiPreviewPage() {
@@ -20,6 +20,7 @@ export function UiPreviewPage() {
       <section><h2>Поля формы</h2>
         <form className="ui-preview__stack" onSubmit={(event) => { event.preventDefault(); setSubmitted(true); if (!name.trim()) nameRef.current?.focus() }} noValidate>
           <Input ref={nameRef} label="Имя" value={name} onChange={(event) => { setName(event.target.value); setSubmitted(false) }} autoComplete="given-name" required hint="Как к вам обращаться" error={submitted && !name.trim() ? 'Введите имя' : undefined} />
+          <Textarea label="Комментарий" rows={4} hint="Необязательное поле" />
           <Select label="Сортировка" defaultValue="name"><option value="name">По названию</option><option value="price">По цене</option></Select>
           <Input label="Недоступное поле" disabled value="Пример значения" />
           <Button type="submit">Проверить форму</Button>
