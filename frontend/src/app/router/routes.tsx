@@ -36,7 +36,10 @@ export const routes: RouteObject[] = [
       },
       {
         element: <AccessGate roles={['STAFF', 'ADMIN']} />,
-        children: [{ path: '/staff', lazy: async () => ({ Component: (await import('../../pages/StaffOrdersPage')).StaffOrdersPage }) }],
+        children: [
+          { path: '/staff', lazy: async () => ({ Component: (await import('../../pages/StaffOrdersPage')).StaffOrdersPage }) },
+          { path: '/staff/orders/:orderId', lazy: async () => ({ Component: (await import('../../pages/StaffOrderPage')).StaffOrderPage }) },
+        ],
       },
       {
         element: <AccessGate roles={['ADMIN']} />,

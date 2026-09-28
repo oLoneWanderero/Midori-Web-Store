@@ -53,7 +53,7 @@ export function StaffOrdersPage() {
           return <article className="staff-order-row" key={order.id}>
             <div className="staff-order-row__identity">
               <p className="eyebrow">ЗАКАЗ №{order.id}</p>
-              <h2>{formatOrderDateTime(order.created_at)}</h2>
+              <h2><Link to={`/staff/orders/${order.id}`}>{formatOrderDateTime(order.created_at)}</Link></h2>
             </div>
             <dl className="staff-order-row__facts">
               <div><dt>Товаров</dt><dd>{order.total_quantity} шт.</dd></div>
@@ -61,6 +61,7 @@ export function StaffOrdersPage() {
               <div><dt>Резерв до</dt><dd>{order.reserved_until ? formatOrderDateTime(order.reserved_until) : 'Не действует'}</dd></div>
             </dl>
             <div className={`staff-order-row__status staff-order-row__status--${order.status.toLowerCase()}`}><span>Статус</span><strong>{status.label}</strong></div>
+            <Link className="staff-order-row__link" to={`/staff/orders/${order.id}`}>Подробнее</Link>
           </article>
         })}
       </section>

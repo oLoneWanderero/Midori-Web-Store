@@ -1,0 +1,113 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { routes } from '../app/router/routes'
+import { createFixtureTransport } from '../shared/api/testing/transport'
+
+function setup(path = '/staff/orders/218', transport = createFixtureTransport()) {
+  const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
+  vi.stubGlobal('fetch', fetchMock)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  return { router, fetchMock }
+}
+
+describe('staff order details', () => {
+  beforeEach(() => {
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    document.cookie = 'fixture_session=; Max-Age=0; Path=/'
+    document.cookie = 'csrf_token=; Max-Age=0; Path=/'
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('shows positions, contacts, reservation and chronological history', async () => {
+    setup()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Заказ №218' })).toBeVisible()
+    expect(screen.getAllByText('Готов к получению')[0]).toBeVisible()
+    expect(screen.getByText('Заказ собран и ожидает покупателя.')).toBeVisible()
+
+    const items = within(screen.getByRole('region', { name: 'Состав заказа' }))
+    expect(items.getByText('Витамин C Aki')).toBeVisible()
+    expect(items.getByText(/Артикул MID-218 · SKU 1218/)).toBeVisible()
+    expect(items.getByText(/700,00.*₽/)).toBeVisible()
+
+    const details = within(screen.getByRole('complementary', { name: 'Сведения о заказе' }))
+    expect(details.getByRole('link', { name: '+7 (914) 123-45-67' })).toHaveAttribute('href', 'tel:+79141234567')
+    expect(details.getByRole('link', { name: 'customer218@example.com' })).toHaveAttribute('href', 'mailto:customer218@example.com')
+    expect(details.getByText('50000000-0000-4000-8000-000000000218')).toBeVisible()
+
+    const history = within(screen.getByRole('region', { name: 'История заказа' }))
+    expect(history.getAllByRole('listitem')).toHaveLength(3)
+    expect(history.getByText('Покупатель: Максим Орлов')).toBeVisible()
+    expect(history.getAllByText('Сотрудник: Ирина Морозова')).toHaveLength(2)
+    expect(history.getAllByRole('time')).toHaveLength(3)
+    expect(history.getAllByRole('listitem')[2]).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('opens details from the staff queue', async () => {
+    const { router } = setup('/staff')
+    const queue = within(await screen.findByRole('region', { name: 'Заказы магазина' }))
+    await userEvent.click(queue.getAllByRole('link', { name: 'Подробнее' })[0]!)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Заказ №220' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/staff/orders/220')
+    expect(screen.getByText('Позвоните перед выдачей')).toBeVisible()
+    expect(screen.getByText('Не указана')).toBeVisible()
+  })
+
+  it('uses one safe not-found state for unknown and malformed identifiers', async () => {
+    const { router, fetchMock } = setup('/staff/orders/999')
+    expect(await screen.findByRole('heading', { name: 'Заказ не найден' })).toBeVisible()
+    const detailCalls = () => fetchMock.mock.calls.filter(([input]) => /\/staff\/orders\/\d+$/.test(new URL(input.toString()).pathname))
+    expect(detailCalls()).toHaveLength(1)
+
+    await router.navigate('/staff/orders/not-an-id')
+    expect(await screen.findByRole('heading', { name: 'Заказ не найден' })).toBeVisible()
+    expect(detailCalls()).toHaveLength(1)
+  })
+
+  it('keeps service errors private and retries the detail', async () => {
+    const fixture = createFixtureTransport()
+    let fails = true
+    setup('/staff/orders/218', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      if (path.endsWith('/staff/orders/218') && fails) return Response.json({ error: { code: 'UNAVAILABLE', message: 'private database detail' } }, { status: 503 })
+      return fixture(input, init)
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить заказ')
+    expect(screen.queryByText('private database detail')).not.toBeInTheDocument()
+    fails = false
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Заказ №218' })).toBeVisible()
+  })
+
+  it('reloads the current status and history after returning to the order', async () => {
+    const fixture = createFixtureTransport()
+    let detailReads = 0
+    const { router } = setup('/staff/orders/218', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      const response = await fixture(input, init)
+      if (!path.endsWith('/staff/orders/218')) return response
+      detailReads += 1
+      if (detailReads === 1) return response
+      const value = await response.json() as { history: unknown[] }
+      return Response.json({ ...value, status: 'COMPLETED', reserved_until: null, history: [...value.history, { id: 2189, status: 'COMPLETED', created_at: '2026-09-26T08:15:00Z', actor_type: 'STAFF', actor_name: 'Ирина Морозова' }] })
+    })
+    expect((await screen.findAllByText('Готов к получению'))[0]).toBeVisible()
+    await router.navigate('/staff')
+    expect(await screen.findByRole('heading', { name: 'Заказы магазина' })).toBeVisible()
+    await router.navigate('/staff/orders/218')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Заказ №218' })).toBeVisible()
+    const history = within(await screen.findByRole('region', { name: 'История заказа' }))
+    expect(await history.findByText('Получен')).toBeVisible()
+    expect(history.getAllByRole('listitem')).toHaveLength(4)
+    expect(detailReads).toBe(2)
+  })
+})

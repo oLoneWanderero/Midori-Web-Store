@@ -17,7 +17,18 @@ type FixturePublicOrder = {
 type FixtureCreatedOrder = { canonicalBody: string; publicId: string }
 type FixtureRole = 'CUSTOMER' | 'STAFF' | 'ADMIN'
 type FixtureProfile = { id: number; name: string; email: string; role: FixtureRole }
-type FixtureStaffOrder = Pick<FixturePublicOrder, 'public_id' | 'status' | 'created_at' | 'reserved_until' | 'total_quantity' | 'total' | 'currency'> & { id: number }
+type FixtureOrderStatus = FixturePublicOrder['status']
+type FixtureStaffOrder = Omit<FixturePublicOrder, 'items'> & {
+  id: number
+  customer_name: string
+  phone: string
+  email: string | null
+  comment: string | null
+  payment_method: 'PAY_ON_PICKUP'
+  fulfillment_method: 'PICKUP'
+  items: (FixturePublicOrder['items'][number] & { sku_id: number; article: string })[]
+  history: { id: number; status: FixtureOrderStatus; created_at: string; actor_type: 'CUSTOMER' | 'STAFF' | 'SYSTEM'; actor_name: string | null }[]
+}
 type FixtureAccountOrder = FixturePublicOrder & {
   id: number
   customer_name: string
@@ -52,15 +63,37 @@ const seededStaffOrders: FixtureStaffOrder[] = staffOrderStatuses.map((status, i
   const id = 220 - index
   const createdAt = new Date(Date.UTC(2026, 8, 28 - index, 2 + (index % 5), 15))
   const activeReservation = status === 'NEW' || status === 'ASSEMBLING' || status === 'READY'
+  const quantity = (index % 4) + 1
+  const unitPrice = 450 + index * 125
+  const transitionStatuses: FixtureOrderStatus[] = status === 'NEW' ? ['NEW']
+    : status === 'ASSEMBLING' ? ['NEW', 'ASSEMBLING']
+      : status === 'READY' ? ['NEW', 'ASSEMBLING', 'READY']
+        : status === 'COMPLETED' ? ['NEW', 'ASSEMBLING', 'READY', 'COMPLETED']
+          : ['NEW', status]
+  const customerName = index % 3 === 0 ? 'Анна Соколова' : index % 3 === 1 ? 'Елена Ким' : 'Максим Орлов'
   return {
     id,
     public_id: `50000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
     status,
     created_at: createdAt.toISOString(),
     reserved_until: activeReservation ? new Date(createdAt.getTime() + 48 * 60 * 60 * 1000).toISOString() : null,
-    total_quantity: (index % 4) + 1,
-    total: `${450 + index * 125}.00`,
+    items: [{ sku_id: 1000 + id, article: `MID-${id}`, name: index % 2 === 0 ? 'Витамин C Aki' : 'Гель для умывания Mori', quantity, unit_price: `${unitPrice}.00`, line_total: `${unitPrice * quantity}.00` }],
+    total_quantity: quantity,
+    total: `${unitPrice * quantity}.00`,
     currency: 'RUB',
+    customer_name: customerName,
+    phone: index % 2 === 0 ? '+7 (914) 123-45-67' : '+7 (999) 555-20-20',
+    email: index % 4 === 0 ? null : `customer${id}@example.com`,
+    comment: index % 3 === 0 ? 'Позвоните перед выдачей' : null,
+    payment_method: 'PAY_ON_PICKUP',
+    fulfillment_method: 'PICKUP',
+    history: transitionStatuses.map((historyStatus, historyIndex) => ({
+      id: id * 10 + historyIndex,
+      status: historyStatus,
+      created_at: new Date(createdAt.getTime() + historyIndex * 60 * 60 * 1000).toISOString(),
+      actor_type: historyIndex === 0 ? 'CUSTOMER' : historyStatus === 'EXPIRED' ? 'SYSTEM' : 'STAFF',
+      actor_name: historyIndex === 0 ? customerName : historyStatus === 'EXPIRED' ? null : 'Ирина Морозова',
+    })),
   }
 })
 
@@ -354,13 +387,14 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     const accountOrderCancelMatch = url.pathname.match(/\/me\/orders\/(\d+)\/cancel$/)
     const accountOrderMatch = url.pathname.match(/\/me\/orders\/(\d+)$/)
     const staffOrdersRoot = url.pathname.endsWith('/staff/orders')
+    const staffOrderMatch = url.pathname.match(/\/staff\/orders\/(\d+)$/)
     const checkoutPreview = url.pathname.endsWith('/checkout/preview')
     const orders = !staffOrdersRoot && url.pathname.endsWith('/orders')
     const publicOrderMatch = url.pathname.match(/\/orders\/public\/([^/]+)$/)
     const cartRoot = url.pathname.endsWith('/cart')
     const cartItems = url.pathname.endsWith('/cart/items')
     const cartItemMatch = url.pathname.match(/\/cart\/items\/(\d+)$/)
-    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !staffOrdersRoot && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
+    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !staffOrdersRoot && !staffOrderMatch && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
       return Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'Тестовый ответ не задан.' } }, { status: 501 })
     }
     const signal = init?.signal
@@ -443,12 +477,16 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       const items = sorted.slice((page - 1) * pageSize, page * pageSize).map(({ id, public_id, status, created_at, reserved_until, total_quantity, total, currency }) => ({ id, public_id, status, created_at, reserved_until, total_quantity, total, currency }))
       return Response.json({ items, total: sorted.length, page, page_size: pageSize })
     }
-    if (staffOrdersRoot) {
+    if (staffOrdersRoot || staffOrderMatch) {
       const staff = sessionProfile()
       if (!staff) return error('AUTH_REQUIRED', 'Требуется вход.', 401)
       if (staff.role !== 'STAFF' && staff.role !== 'ADMIN') return error('FORBIDDEN', 'Недостаточно прав.', 403)
       if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       if (scenario === 'error') return error('UNAVAILABLE', 'Список заказов временно недоступен.', 503)
+      if (staffOrderMatch) {
+        const order = scenario === 'empty' ? undefined : seededStaffOrders.find((item) => item.id === Number(staffOrderMatch[1]))
+        return order ? Response.json(order) : error('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
+      }
       const page = Number(url.searchParams.get('page') ?? '1')
       const pageSize = Number(url.searchParams.get('page_size') ?? '10')
       const status = url.searchParams.get('status')
@@ -457,7 +495,7 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
         return error('VALIDATION_ERROR', 'Некорректные параметры списка.', 422)
       }
       const filtered = scenario === 'empty' ? [] : seededStaffOrders.filter((order) => status === null || order.status === status)
-      const items = filtered.slice((page - 1) * pageSize, page * pageSize)
+      const items = filtered.slice((page - 1) * pageSize, page * pageSize).map(({ id, public_id, status: orderStatus, created_at, reserved_until, total_quantity, total, currency }) => ({ id, public_id, status: orderStatus, created_at, reserved_until, total_quantity, total, currency }))
       return Response.json({ items, total: filtered.length, page, page_size: pageSize })
     }
     if (authMe) {

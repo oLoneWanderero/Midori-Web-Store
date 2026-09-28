@@ -376,10 +376,12 @@ describe('catalog fixture transport', () => {
     expect(customer.status).toBe(403)
 
     document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
-    const first = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10')))) as { items: { id: number }[]; total: number }
+    const first = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10')))) as { items: { id: number; customer_name?: string; history?: unknown[] }[]; total: number }
     expect(first.total).toBe(13)
     expect(first.items).toHaveLength(10)
     expect(first.items[0]?.id).toBe(220)
+    expect(first.items[0]).not.toHaveProperty('customer_name')
+    expect(first.items[0]).not.toHaveProperty('history')
 
     const ready = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10&status=READY')))) as { items: { status: string }[]; total: number }
     expect(ready.total).toBe(3)
@@ -389,6 +391,29 @@ describe('catalog fixture transport', () => {
     const second = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=2&page_size=10')))) as { items: unknown[]; page: number }
     expect(second).toMatchObject({ page: 2 })
     expect(second.items).toHaveLength(3)
+  })
+
+  it('returns staff order details and protects them from customer sessions', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    expect((await settle(transport(new URL('http://localhost/api/v1/staff/orders/218')))).status).toBe(403)
+
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const response = await settle(transport(new URL('http://localhost/api/v1/staff/orders/218')))
+    expect(response.status).toBe(200)
+    expect(await json(response)).toMatchObject({
+      id: 218,
+      status: 'READY',
+      customer_name: 'Максим Орлов',
+      phone: '+7 (914) 123-45-67',
+      items: [{ sku_id: 1218, article: 'MID-218', quantity: 3 }],
+      history: [{ status: 'NEW', actor_type: 'CUSTOMER' }, { status: 'ASSEMBLING', actor_type: 'STAFF' }, { status: 'READY', actor_type: 'STAFF' }],
+    })
+    expect((await settle(transport(new URL('http://localhost/api/v1/staff/orders/999')))).status).toBe(404)
+    expect((await settle(transport(new URL('http://localhost/api/v1/staff/orders/218'), { method: 'POST' }))).status).toBe(405)
   })
 
   it('creates staff and admin fixture sessions through the normal login flow', async () => {
