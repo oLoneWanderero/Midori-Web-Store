@@ -35,6 +35,13 @@ export async function getCurrentUser(signal?: AbortSignal): Promise<CurrentUser 
   }
 }
 
+export async function updateCurrentUser(values: { name: string; email: string }): Promise<CurrentUser> {
+  return parseCurrentUser(await api.request('/me', {
+    method: 'PATCH',
+    body: { name: values.name.trim(), email: values.email.trim().toLowerCase() },
+  }))
+}
+
 export const currentUserQueryKey = [...privateQueryKey, 'auth', 'me'] as const
 export const currentUserQuery = queryOptions({
   queryKey: currentUserQueryKey,

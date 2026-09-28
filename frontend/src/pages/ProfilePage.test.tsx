@@ -54,6 +54,56 @@ describe('profile page', () => {
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Профиль' })).toHaveAttribute('href', '/profile')
   })
 
+  it('edits profile contacts and updates the current-user cache', async () => {
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const transport = createFixtureTransport()
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
+    vi.stubGlobal('fetch', fetchMock)
+    setup()
+
+    const main = within(await screen.findByRole('main'))
+    expect(await main.findByText('customer@example.com')).toBeVisible()
+    await userEvent.click(main.getByRole('button', { name: 'Изменить' }))
+    await userEvent.clear(main.getByLabelText('Имя'))
+    await userEvent.type(main.getByLabelText('Имя'), 'Анна Новая')
+    await userEvent.clear(main.getByLabelText('Электронная почта'))
+    await userEvent.type(main.getByLabelText('Электронная почта'), 'ANNA.NEW@EXAMPLE.COM')
+    await userEvent.click(main.getByRole('button', { name: 'Сохранить' }))
+
+    expect(await main.findByRole('status')).toHaveTextContent('Данные профиля обновлены.')
+    expect(main.getByText('Анна Новая')).toBeVisible()
+    expect(main.getByText('anna.new@example.com')).toBeVisible()
+    const call = fetchMock.mock.calls.find(([input]) => new URL(input.toString()).pathname.endsWith('/me') && !new URL(input.toString()).pathname.endsWith('/auth/me'))
+    expect(call?.[1]?.method).toBe('PATCH')
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual({ name: 'Анна Новая', email: 'anna.new@example.com' })
+  })
+
+  it('keeps profile validation and server errors safe', async () => {
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const transport = createFixtureTransport()
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init)))
+    setup()
+
+    const main = within(await screen.findByRole('main'))
+    expect(await main.findByText('customer@example.com')).toBeVisible()
+    await userEvent.click(main.getByRole('button', { name: 'Изменить' }))
+    await userEvent.clear(main.getByLabelText('Имя'))
+    await userEvent.type(main.getByLabelText('Имя'), 'А')
+    await userEvent.clear(main.getByLabelText('Электронная почта'))
+    await userEvent.type(main.getByLabelText('Электронная почта'), 'invalid')
+    await userEvent.click(main.getByRole('button', { name: 'Сохранить' }))
+    expect(main.getByText('Введите имя длиной не менее 2 символов.')).toBeVisible()
+    expect(main.getByText('Введите корректную электронную почту.')).toBeVisible()
+
+    await userEvent.clear(main.getByLabelText('Имя'))
+    await userEvent.type(main.getByLabelText('Имя'), 'Анна Соколова')
+    await userEvent.clear(main.getByLabelText('Электронная почта'))
+    await userEvent.type(main.getByLabelText('Электронная почта'), 'used@example.com')
+    await userEvent.click(main.getByRole('button', { name: 'Сохранить' }))
+    expect(await main.findByText('Аккаунт с такой почтой уже существует.')).toBeVisible()
+    expect(screen.queryByText('Проверьте контактные данные.')).not.toBeInTheDocument()
+  })
+
   it.each([
     ['Выйти', '/auth/logout'],
     ['Выйти на всех устройствах', '/auth/logout-all'],

@@ -216,6 +216,50 @@ describe('catalog fixture transport', () => {
     expect(storedValues.get('midori:fixture-orders:v1')).not.toContain('canonicalBody')
   })
 
+  it('updates and restores profile contacts only for an authenticated session', async () => {
+    vi.useFakeTimers()
+    const storedValues = new Map<string, string>()
+    const storage = {
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { storedValues.set(key, value) }),
+      removeItem: vi.fn((key: string) => { storedValues.delete(key) }),
+    }
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    const transport = createFixtureTransport('success', storage)
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const updated = await settle(transport(new URL('http://localhost/api/v1/me'), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }, body: JSON.stringify({ name: 'Анна Новая', email: 'anna.new@example.com' }),
+    }))
+    expect(await json(updated)).toMatchObject({ name: 'Анна Новая', email: 'anna.new@example.com', role: 'CUSTOMER' })
+
+    const restored = createFixtureTransport('success', storage)
+    expect(await json(await settle(restored(new URL('http://localhost/api/v1/auth/me'))))).toMatchObject({ name: 'Анна Новая', email: 'anna.new@example.com' })
+    document.cookie = 'fixture_session=; Max-Age=0; Path=/'
+    expect((await settle(restored(new URL('http://localhost/api/v1/me/orders?page=1&page_size=10')))).status).toBe(401)
+  })
+
+  it('lists owned orders and adds an authenticated order to private history', async () => {
+    vi.useFakeTimers()
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    const initial = await json(await settle(transport(new URL('http://localhost/api/v1/me/orders?page=1&page_size=10')))) as { items: { id: number }[]; total: number }
+    expect(initial.total).toBe(2)
+    expect(await json(await settle(transport(new URL(`http://localhost/api/v1/me/orders/${initial.items[0]!.id}`))))).toMatchObject({ customer_name: 'Анна Соколова', phone: '+7 (914) 123-45-67' })
+
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    await settle(transport(new URL('http://localhost/api/v1/cart/items'), { method: 'POST', headers, body: JSON.stringify({ sku_id: 21, quantity: 1 }) }))
+    const created = await settle(transport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify({
+      client_request_id: '10000000-0000-4000-8000-000000000001', customer_name: 'Анна Новая', phone: '+7 999 000-00-00', email: 'anna@example.com', comment: null, payment_method: 'PAY_ON_PICKUP', items: [{ sku_id: 21, quantity: 1 }],
+    }) }))
+    expect(created.status).toBe(201)
+    const next = await json(await settle(transport(new URL('http://localhost/api/v1/me/orders?page=1&page_size=10')))) as { items: { id: number }[]; total: number }
+    expect(next.total).toBe(3)
+    expect(await json(await settle(transport(new URL(`http://localhost/api/v1/me/orders/${next.items[0]!.id}`))))).toMatchObject({ customer_name: 'Анна Новая', phone: '+7 999 000-00-00', total: '255.00' })
+  })
+
   it('restores and ends a session while rotating CSRF after each session change', async () => {
     vi.useFakeTimers()
     const transport = createFixtureTransport()

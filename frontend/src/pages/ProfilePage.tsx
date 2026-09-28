@@ -1,15 +1,72 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router'
-import { currentUserQuery, currentUserQueryKey, getCurrentUser } from '../entities/user/model'
+import { currentUserQuery, currentUserQueryKey, getCurrentUser, updateCurrentUser } from '../entities/user/model'
+import type { CurrentUser } from '../entities/user/model'
 import { logout, logoutAll } from '../features/auth/model'
 import { cancelSessionQueries, clearAuthenticatedSession, loadGuestCart, markSignedOutTransition } from '../features/auth/session-cache'
+import { presentProfileError, profileSchema } from '../features/profile/model'
+import type { ProfileField, ProfileValues } from '../features/profile/model'
 import { ApiError } from '../shared/api'
-import { Breadcrumbs, Button, EmptyState, ErrorState, LoadingState } from '../shared/ui'
+import { Breadcrumbs, Button, EmptyState, ErrorState, Input, LoadingState } from '../shared/ui'
 import './profile.css'
 
 function sessionError(error: unknown) {
   if (error instanceof ApiError && error.code === 'NETWORK_ERROR') return 'Не удалось подтвердить выход. Проверьте соединение: состояние аккаунта будет обновлено после ответа сервера.'
   return 'Не удалось завершить сеанс. Попробуйте ещё раз.'
+}
+
+function ProfileData({ user }: { user: CurrentUser }) {
+  const [editing, setEditing] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: updateCurrentUser,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(currentUserQueryKey, updated)
+      setEditing(false)
+      setSaved(true)
+    },
+  })
+  const { register, handleSubmit, reset, setError, clearErrors, formState: { errors } } = useForm<ProfileValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { name: user.name, email: user.email },
+  })
+
+  useEffect(() => { reset({ name: user.name, email: user.email }) }, [reset, user.email, user.name])
+
+  const submit = handleSubmit(async (values) => {
+    clearErrors()
+    mutation.reset()
+    try {
+      await mutation.mutateAsync(values)
+    } catch (error) {
+      const presented = presentProfileError(error)
+      for (const [field, message] of Object.entries(presented.fields) as [ProfileField, string][]) setError(field, { type: 'server', message })
+      if (presented.message) setError('root.server', { type: 'server', message: presented.message })
+    }
+  })
+
+  if (editing) return <section className="profile-card" aria-labelledby="profile-data-title">
+    <div className="profile-card__heading"><h2 id="profile-data-title">Контактные данные</h2></div>
+    <form className="profile-form" noValidate onSubmit={(event) => { void submit(event) }}>
+      <Input label="Имя" autoComplete="name" error={errors.name?.message} {...register('name')} />
+      <Input label="Электронная почта" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} error={errors.email?.message} {...register('email')} />
+      {errors.root?.server?.message && <p className="profile-form__error" role="alert">{errors.root.server.message}</p>}
+      <div className="profile-form__actions">
+        <Button type="submit" loading={mutation.isPending}>Сохранить</Button>
+        <Button variant="secondary" disabled={mutation.isPending} onClick={() => { reset({ name: user.name, email: user.email }); clearErrors(); mutation.reset(); setEditing(false) }}>Отмена</Button>
+      </div>
+    </form>
+  </section>
+
+  return <section className="profile-card" aria-labelledby="profile-data-title">
+    <div className="profile-card__heading"><h2 id="profile-data-title">Контактные данные</h2><Button variant="ghost" onClick={() => { setSaved(false); setEditing(true) }}>Изменить</Button></div>
+    {saved && <p className="profile-form__success" role="status">Данные профиля обновлены.</p>}
+    <dl><div><dt>Имя</dt><dd>{user.name}</dd></div><div><dt>Электронная почта</dt><dd>{user.email}</dd></div></dl>
+  </section>
 }
 
 export function ProfilePage() {
@@ -46,9 +103,10 @@ export function ProfilePage() {
   return <div className="container profile-page">
     <Breadcrumbs items={[{ label: 'Главная', to: '/' }, { label: 'Профиль' }]} />
     <div className="profile-page__heading"><p className="eyebrow">АККАУНТ</p><h1>Профиль</h1></div>
-    <section className="profile-card" aria-labelledby="profile-data-title">
-      <h2 id="profile-data-title">Данные аккаунта</h2>
-      <dl><div><dt>Имя</dt><dd>{currentUser.data.name}</dd></div><div><dt>Электронная почта</dt><dd>{currentUser.data.email}</dd></div></dl>
+    <ProfileData user={currentUser.data} />
+    <section className="profile-card profile-orders-link" aria-labelledby="profile-orders-title">
+      <div><h2 id="profile-orders-title">Заказы</h2><p>Просматривайте состав, сумму и актуальное состояние своих заказов.</p></div>
+      <Link className="ui-button ui-button--secondary" to="/profile/orders">История заказов</Link>
     </section>
     <section className="profile-card profile-sessions" aria-labelledby="profile-sessions-title">
       <div><h2 id="profile-sessions-title">Сеансы входа</h2><p>Можно завершить текущий сеанс или выйти из аккаунта на всех устройствах.</p></div>

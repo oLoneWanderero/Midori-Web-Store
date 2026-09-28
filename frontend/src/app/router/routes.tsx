@@ -28,7 +28,11 @@ export const routes: RouteObject[] = [
       { path: '/register', lazy: async () => ({ Component: (await import('../../pages/RegisterPage')).RegisterPage }) },
       {
         element: <AccessGate />,
-        children: [{ path: '/profile', lazy: async () => ({ Component: (await import('../../pages/ProfilePage')).ProfilePage }) }],
+        children: [
+          { path: '/profile', lazy: async () => ({ Component: (await import('../../pages/ProfilePage')).ProfilePage }) },
+          { path: '/profile/orders', lazy: async () => ({ Component: (await import('../../pages/ProfileOrdersPage')).ProfileOrdersPage }) },
+          { path: '/profile/orders/:orderId', lazy: async () => ({ Component: (await import('../../pages/ProfileOrderPage')).ProfileOrderPage }) },
+        ],
       },
       {
         element: <AccessGate roles={['STAFF', 'ADMIN']} />,

@@ -1,26 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { isPublicOrderId, publicOrderQuery } from '../entities/order/model'
-import type { OrderStatus, PublicOrder } from '../entities/order/model'
+import type { PublicOrder } from '../entities/order/model'
+import { formatOrderDateTime, formatOrderMoney, orderStatusPresentation } from '../entities/order/presentation'
 import { ApiError } from '../shared/api'
 import { Breadcrumbs, ErrorState, LoadingState } from '../shared/ui'
 import './order.css'
-
-const currency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 })
-const dateTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'short' })
-
-const statusPresentation: Record<OrderStatus, { label: string; description: string }> = {
-  NEW: { label: 'Принят', description: 'Магазин получил предварительный заказ.' },
-  ASSEMBLING: { label: 'Собирается', description: 'Сотрудник магазина собирает ваш заказ.' },
-  READY: { label: 'Готов к получению', description: 'Заказ собран и ожидает вас в магазине.' },
-  COMPLETED: { label: 'Получен', description: 'Заказ выдан в магазине.' },
-  CANCELLED: { label: 'Отменён', description: 'Заказ был отменён.' },
-  EXPIRED: { label: 'Срок резерва истёк', description: 'Заказ не был получен в срок.' },
-}
-
-function formatMoney(value: string) {
-  return currency.format(Number(value))
-}
 
 function OrderNotFound() {
   return <div className="container container--narrow message-page">
@@ -32,7 +17,7 @@ function OrderNotFound() {
 }
 
 function OrderDetails({ order }: { order: PublicOrder }) {
-  const status = statusPresentation[order.status]
+  const status = orderStatusPresentation[order.status]
   return <div className="container order-page">
     <Breadcrumbs items={[{ label: 'Главная', to: '/' }, { label: 'Заказ' }]} />
     <header className="order-heading">
@@ -49,19 +34,19 @@ function OrderDetails({ order }: { order: PublicOrder }) {
         <div className="order-card__heading"><h2 id="order-items-title">Состав заказа</h2><span>{order.total_quantity} шт.</span></div>
         <ul>
           {order.items.map((item, index) => <li key={`${item.name}-${index}`}>
-            <div><h3>{item.name}</h3><p>{item.quantity} шт. × {formatMoney(item.unit_price)}</p></div>
-            <strong>{formatMoney(item.line_total)}</strong>
+            <div><h3>{item.name}</h3><p>{item.quantity} шт. × {formatOrderMoney(item.unit_price)}</p></div>
+            <strong>{formatOrderMoney(item.line_total)}</strong>
           </li>)}
         </ul>
-        <div className="order-total"><span>Итого</span><strong>{formatMoney(order.total)}</strong></div>
+        <div className="order-total"><span>Итого</span><strong>{formatOrderMoney(order.total)}</strong></div>
       </section>
 
       <aside className="order-sidebar" aria-label="Информация о заказе">
         <section className="order-card" aria-labelledby="order-dates-title">
           <h2 id="order-dates-title">Даты</h2>
           <dl className="order-facts">
-            <div><dt>Оформлен</dt><dd><time dateTime={order.created_at}>{dateTime.format(new Date(order.created_at))}</time></dd></div>
-            <div><dt>Резерв до</dt><dd>{order.reserved_until ? <time dateTime={order.reserved_until}>{dateTime.format(new Date(order.reserved_until))}</time> : 'Не действует'}</dd></div>
+            <div><dt>Оформлен</dt><dd><time dateTime={order.created_at}>{formatOrderDateTime(order.created_at)}</time></dd></div>
+            <div><dt>Резерв до</dt><dd>{order.reserved_until ? <time dateTime={order.reserved_until}>{formatOrderDateTime(order.reserved_until)}</time> : 'Не действует'}</dd></div>
           </dl>
         </section>
         <section className="order-card" aria-labelledby="order-pickup-title">
