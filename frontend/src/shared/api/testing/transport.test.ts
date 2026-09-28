@@ -416,6 +416,40 @@ describe('catalog fixture transport', () => {
     expect((await settle(transport(new URL('http://localhost/api/v1/staff/orders/218'), { method: 'POST' }))).status).toBe(405)
   })
 
+  it('runs explicit staff order commands and enforces their transitions', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'X-CSRF-Token': 'fixture-csrf-token' }
+    const command = (id: number, name: string, options: RequestInit = {}) => transport(new URL(`http://localhost/api/v1/staff/orders/${id}/${name}`), { method: 'POST', headers, ...options })
+
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    expect((await settle(command(220, 'start-assembling'))).status).toBe(403)
+
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const assembling = await settle(command(220, 'start-assembling'))
+    expect(await json(assembling)).toMatchObject({ id: 220, status: 'ASSEMBLING', history: [{ status: 'NEW' }, { status: 'ASSEMBLING', actor_type: 'STAFF', actor_name: 'Ирина Морозова' }] })
+
+    const ready = await json(await settle(command(220, 'mark-ready'))) as { reserved_until: string; history: unknown[]; status: string }
+    expect(ready.status).toBe('READY')
+    expect(ready.reserved_until).toEqual(expect.any(String))
+    expect(ready.history).toHaveLength(3)
+
+    const completed = await json(await settle(command(220, 'complete'))) as { reserved_until: null; history: unknown[]; status: string }
+    expect(completed).toMatchObject({ status: 'COMPLETED', reserved_until: null })
+    expect(completed.history).toHaveLength(4)
+
+    const repeated = await settle(command(220, 'complete'))
+    expect(repeated.status).toBe(409)
+    expect(await json(repeated)).toMatchObject({ error: { code: 'ORDER_STATE_CONFLICT', details: { current_status: 'COMPLETED' } } })
+
+    const cancelled = await json(await settle(command(217, 'cancel'))) as { reserved_until: null; status: string }
+    expect(cancelled).toMatchObject({ status: 'CANCELLED', reserved_until: null })
+    expect((await settle(transport(new URL('http://localhost/api/v1/staff/orders/217')))).status).toBe(200)
+    expect((await settle(command(216, 'complete', { headers: { 'X-CSRF-Token': 'invalid' } }))).status).toBe(403)
+  })
+
   it('creates staff and admin fixture sessions through the normal login flow', async () => {
     vi.useFakeTimers()
     const transport = createFixtureTransport()

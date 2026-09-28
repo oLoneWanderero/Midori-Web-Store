@@ -4,6 +4,7 @@ import { formatOrderDateTime, formatOrderMoney, orderStatusPresentation } from '
 import { isStaffOrderId, staffOrderQuery } from '../entities/order/staff'
 import type { StaffOrder, StaffOrderHistoryEntry } from '../entities/order/staff'
 import { OrderSyncNotice } from '../features/orders/OrderSyncNotice'
+import { StaffOrderActions } from '../features/staff/StaffOrderActions'
 import { ApiError } from '../shared/api'
 import { Breadcrumbs, ErrorState, LoadingState } from '../shared/ui'
 import './staff-order.css'
@@ -63,6 +64,7 @@ function Details({ order, refetching, refetchFailed, onRetry }: { order: StaffOr
       </div>
 
       <aside className="staff-order-layout__side" aria-label="Сведения о заказе">
+        <StaffOrderActions order={order} />
         <section className="staff-order-card" aria-labelledby="staff-order-contacts-title"><h2 id="staff-order-contacts-title">Покупатель</h2><dl>
           <div><dt>Имя</dt><dd>{order.customer_name}</dd></div>
           <div><dt>Телефон</dt><dd><a href={`tel:${order.phone.replace(/[^+\d]/g, '')}`}>{order.phone}</a></dd></div>

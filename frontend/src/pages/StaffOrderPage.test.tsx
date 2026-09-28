@@ -110,4 +110,98 @@ describe('staff order details', () => {
     expect(history.getAllByRole('listitem')).toHaveLength(4)
     expect(detailReads).toBe(2)
   })
+
+  it('starts assembly directly and exposes the next valid command', async () => {
+    setup('/staff/orders/220')
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    expect(actions.getByRole('button', { name: 'Начать сборку' })).toBeVisible()
+    expect(actions.queryByRole('button', { name: 'Отметить готовым' })).not.toBeInTheDocument()
+
+    await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
+    expect(await actions.findByText('Сборка заказа начата.')).toBeVisible()
+    expect(actions.getByRole('button', { name: 'Отметить готовым' })).toBeVisible()
+    expect(actions.queryByRole('button', { name: 'Начать сборку' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'История заказа' })).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('marks an assembling order ready and refreshes its reservation', async () => {
+    setup('/staff/orders/219')
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    await userEvent.click(actions.getByRole('button', { name: 'Отметить готовым' }))
+    expect(await actions.findByText('Заказ отмечен готовым к получению. Срок резерва обновлён.')).toBeVisible()
+    expect(actions.getByRole('button', { name: 'Подтвердить выдачу' })).toBeVisible()
+    expect(screen.getAllByText('Готов к получению')[0]).toBeVisible()
+    expect(within(screen.getByRole('region', { name: 'История заказа' })).getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  it('confirms handoff in a dialog before completing an order', async () => {
+    setup('/staff/orders/218')
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    await userEvent.click(actions.getByRole('button', { name: 'Подтвердить выдачу' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Выдать заказ №218?' }))
+    expect(dialog.getByText(/покупатель получил и оплатил заказ/)).toBeVisible()
+    expect(dialog.getByRole('button', { name: 'Вернуться к заказу' })).toHaveFocus()
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Подтвердить выдачу' }))
+    expect(await actions.findByText('Выдача подтверждена. Заказ завершён.')).toBeVisible()
+    expect(screen.getAllByText('Получен')[0]).toBeVisible()
+    expect(actions.getByText('Для текущего статуса действий нет.')).toBeVisible()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('confirms cancellation and removes the reservation', async () => {
+    setup('/staff/orders/217')
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    await userEvent.click(actions.getByRole('button', { name: 'Отменить заказ' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Отменить заказ №217?' }))
+    expect(dialog.getByText(/Резерв товаров будет снят/)).toBeVisible()
+    expect(dialog.getByRole('button', { name: 'Не отменять' })).toHaveFocus()
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Подтвердить отмену' }))
+    expect(await actions.findByText('Заказ отменён. Резерв товаров снят.')).toBeVisible()
+    expect(screen.getAllByText('Отменён')[0]).toBeVisible()
+    expect(screen.getByText('Не действует')).toBeVisible()
+    expect(actions.getByText('Для текущего статуса действий нет.')).toBeVisible()
+  })
+
+  it('does not expose commands for terminal orders', async () => {
+    setup('/staff/orders/215')
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    expect(actions.getByText('Для текущего статуса действий нет.')).toBeVisible()
+    expect(actions.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('keeps command errors safe and allows an explicit retry', async () => {
+    const fixture = createFixtureTransport()
+    let fails = true
+    setup('/staff/orders/220', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      if (path.endsWith('/staff/orders/220/start-assembling') && fails) return Response.json({ error: { code: 'UNAVAILABLE', message: 'private database detail' } }, { status: 503 })
+      return fixture(input, init)
+    })
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
+    expect(await actions.findByRole('alert')).toHaveTextContent('Не удалось изменить состояние заказа')
+    expect(actions.queryByText('private database detail')).not.toBeInTheDocument()
+
+    fails = false
+    await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
+    expect(await actions.findByText('Сборка заказа начата.')).toBeVisible()
+  })
+
+  it('removes private order data when the session expires during a command', async () => {
+    const fixture = createFixtureTransport()
+    const { router } = setup('/staff/orders/220', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      if (path.endsWith('/staff/orders/220/start-assembling')) return Response.json({ error: { code: 'SESSION_EXPIRED', message: 'private session detail' } }, { status: 401 })
+      return fixture(input, init)
+    })
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Вход' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(screen.queryByText('Анна Соколова')).not.toBeInTheDocument()
+    expect(screen.queryByText('private session detail')).not.toBeInTheDocument()
+  })
 })

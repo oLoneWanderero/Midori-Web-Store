@@ -272,6 +272,11 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     admin: { ...fixtureProfiles.admin },
   }
   const accountOrderRecords = storedAccountOrders(storage)
+  const staffOrderRecords = seededStaffOrders.map((order) => ({
+    ...order,
+    items: order.items.map((item) => ({ ...item })),
+    history: order.history.map((entry) => ({ ...entry })),
+  }))
   const sessionProfile = () => {
     const session = readCookie(fixtureSessionCookieName)
     if (session === 'customer') return currentProfile
@@ -388,13 +393,14 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     const accountOrderMatch = url.pathname.match(/\/me\/orders\/(\d+)$/)
     const staffOrdersRoot = url.pathname.endsWith('/staff/orders')
     const staffOrderMatch = url.pathname.match(/\/staff\/orders\/(\d+)$/)
+    const staffOrderCommandMatch = url.pathname.match(/\/staff\/orders\/(\d+)\/(start-assembling|mark-ready|complete|cancel)$/)
     const checkoutPreview = url.pathname.endsWith('/checkout/preview')
     const orders = !staffOrdersRoot && url.pathname.endsWith('/orders')
     const publicOrderMatch = url.pathname.match(/\/orders\/public\/([^/]+)$/)
     const cartRoot = url.pathname.endsWith('/cart')
     const cartItems = url.pathname.endsWith('/cart/items')
     const cartItemMatch = url.pathname.match(/\/cart\/items\/(\d+)$/)
-    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !staffOrdersRoot && !staffOrderMatch && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
+    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !staffOrdersRoot && !staffOrderMatch && !staffOrderCommandMatch && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
       return Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'Тестовый ответ не задан.' } }, { status: 501 })
     }
     const signal = init?.signal
@@ -477,14 +483,43 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       const items = sorted.slice((page - 1) * pageSize, page * pageSize).map(({ id, public_id, status, created_at, reserved_until, total_quantity, total, currency }) => ({ id, public_id, status, created_at, reserved_until, total_quantity, total, currency }))
       return Response.json({ items, total: sorted.length, page, page_size: pageSize })
     }
-    if (staffOrdersRoot || staffOrderMatch) {
+    if (staffOrdersRoot || staffOrderMatch || staffOrderCommandMatch) {
       const staff = sessionProfile()
       if (!staff) return error('AUTH_REQUIRED', 'Требуется вход.', 401)
       if (staff.role !== 'STAFF' && staff.role !== 'ADMIN') return error('FORBIDDEN', 'Недостаточно прав.', 403)
+      if (staffOrderCommandMatch) {
+        if (method !== 'POST') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
+        if (new Headers(init?.headers).get('X-CSRF-Token') !== currentCsrfToken()) return error('CSRF_INVALID', 'Защитная сессия недействительна.', 403)
+        if (scenario === 'error') return error('UNAVAILABLE', 'Команда заказа временно недоступна.', 503)
+        const index = staffOrderRecords.findIndex((item) => item.id === Number(staffOrderCommandMatch[1]))
+        const order = staffOrderRecords[index]
+        if (!order) return error('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
+        const command = staffOrderCommandMatch[2]
+        const targetStatus: FixtureOrderStatus = command === 'start-assembling' ? 'ASSEMBLING'
+          : command === 'mark-ready' ? 'READY'
+            : command === 'complete' ? 'COMPLETED' : 'CANCELLED'
+        const allowed = command === 'cancel'
+          ? ['NEW', 'ASSEMBLING', 'READY'].includes(order.status)
+          : (command === 'start-assembling' && order.status === 'NEW')
+            || (command === 'mark-ready' && order.status === 'ASSEMBLING')
+            || (command === 'complete' && order.status === 'READY')
+        if (!allowed) return error('ORDER_STATE_CONFLICT', 'Состояние заказа уже изменилось.', 409, { current_status: order.status })
+        const lastHistoryAt = Date.parse(order.history.at(-1)!.created_at)
+        const changedAt = new Date(Math.max(Date.now(), lastHistoryAt + 1)).toISOString()
+        const next: FixtureStaffOrder = {
+          ...order,
+          status: targetStatus,
+          reserved_until: command === 'mark-ready' ? new Date(Date.parse(changedAt) + 48 * 60 * 60 * 1000).toISOString()
+            : command === 'complete' || command === 'cancel' ? null : order.reserved_until,
+          history: [...order.history, { id: Math.max(0, ...order.history.map((entry) => entry.id)) + 1, status: targetStatus, created_at: changedAt, actor_type: 'STAFF', actor_name: staff.name }],
+        }
+        staffOrderRecords[index] = next
+        return Response.json(next)
+      }
       if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       if (scenario === 'error') return error('UNAVAILABLE', 'Список заказов временно недоступен.', 503)
       if (staffOrderMatch) {
-        const order = scenario === 'empty' ? undefined : seededStaffOrders.find((item) => item.id === Number(staffOrderMatch[1]))
+        const order = scenario === 'empty' ? undefined : staffOrderRecords.find((item) => item.id === Number(staffOrderMatch[1]))
         return order ? Response.json(order) : error('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
       }
       const page = Number(url.searchParams.get('page') ?? '1')
@@ -494,7 +529,7 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
         || (status !== null && !['NEW', 'ASSEMBLING', 'READY', 'COMPLETED', 'CANCELLED', 'EXPIRED'].includes(status))) {
         return error('VALIDATION_ERROR', 'Некорректные параметры списка.', 422)
       }
-      const filtered = scenario === 'empty' ? [] : seededStaffOrders.filter((order) => status === null || order.status === status)
+      const filtered = scenario === 'empty' ? [] : staffOrderRecords.filter((order) => status === null || order.status === status)
       const items = filtered.slice((page - 1) * pageSize, page * pageSize).map(({ id, public_id, status: orderStatus, created_at, reserved_until, total_quantity, total, currency }) => ({ id, public_id, status: orderStatus, created_at, reserved_until, total_quantity, total, currency }))
       return Response.json({ items, total: filtered.length, page, page_size: pageSize })
     }

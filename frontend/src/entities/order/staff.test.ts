@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { isStaffOrderId, parseStaffOrder, parseStaffOrderPage, staffOrderQuery, staffOrdersQuery } from './staff'
+import { describe, expect, it, vi } from 'vitest'
+import { canRunStaffOrderCommand, isStaffOrderId, parseStaffOrder, parseStaffOrderPage, runStaffOrderCommand, staffOrderQuery, staffOrdersQuery } from './staff'
 
 const summary = {
   id: 42,
@@ -37,6 +37,25 @@ describe('staff orders model', () => {
     expect(parseStaffOrder(detail)).toEqual(detail)
     expect(isStaffOrderId('42')).toBe(true)
     expect(staffOrderQuery('42')).toMatchObject({ refetchOnMount: 'always', refetchOnWindowFocus: 'always' })
+  })
+
+  it('exposes only commands allowed by the current status', () => {
+    expect(canRunStaffOrderCommand('NEW', 'start-assembling')).toBe(true)
+    expect(canRunStaffOrderCommand('NEW', 'cancel')).toBe(true)
+    expect(canRunStaffOrderCommand('ASSEMBLING', 'mark-ready')).toBe(true)
+    expect(canRunStaffOrderCommand('READY', 'complete')).toBe(true)
+    expect(canRunStaffOrderCommand('COMPLETED', 'cancel')).toBe(false)
+    expect(canRunStaffOrderCommand('CANCELLED', 'start-assembling')).toBe(false)
+  })
+
+  it('rejects a command response with an unexpected resulting status', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(detail))
+    vi.stubGlobal('fetch', fetchMock)
+    document.cookie = 'csrf_token=test-token; Path=/'
+    await expect(runStaffOrderCommand('42', 'complete')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+    expect(fetchMock).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/api/v1/staff/orders/42/complete' }), expect.objectContaining({ method: 'POST' }))
+    document.cookie = 'csrf_token=; Max-Age=0; Path=/'
+    vi.unstubAllGlobals()
   })
 
   it('rejects malformed rows and inconsistent pagination', () => {

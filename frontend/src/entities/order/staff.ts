@@ -51,6 +51,16 @@ export type StaffOrder = Omit<PublicOrder, 'items'> & {
   history: StaffOrderHistoryEntry[]
 }
 
+export const staffOrderCommands = ['start-assembling', 'mark-ready', 'complete', 'cancel'] as const
+export type StaffOrderCommand = typeof staffOrderCommands[number]
+
+const commandStatus: Record<StaffOrderCommand, { from: OrderStatus; to: OrderStatus }> = {
+  'start-assembling': { from: 'NEW', to: 'ASSEMBLING' },
+  'mark-ready': { from: 'ASSEMBLING', to: 'READY' },
+  complete: { from: 'READY', to: 'COMPLETED' },
+  cancel: { from: 'NEW', to: 'CANCELLED' },
+}
+
 const statusSet = new Set<OrderStatus>(orderStatuses)
 const moneyPattern = /^\d{1,10}\.\d{2}$/
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
@@ -163,3 +173,15 @@ export const staffOrderQuery = (orderId: string) => queryOptions({
   refetchOnMount: 'always',
   refetchOnWindowFocus: 'always',
 })
+
+export function canRunStaffOrderCommand(status: OrderStatus, command: StaffOrderCommand) {
+  if (command === 'cancel') return status === 'NEW' || status === 'ASSEMBLING' || status === 'READY'
+  return commandStatus[command].from === status
+}
+
+export async function runStaffOrderCommand(orderId: string, command: StaffOrderCommand): Promise<StaffOrder> {
+  if (!isStaffOrderId(orderId)) throw new ApiError('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
+  const order = parseStaffOrder(await api.request(`/staff/orders/${orderId}/${command}`, { method: 'POST' }))
+  if (String(order.id) !== orderId || order.status !== commandStatus[command].to) return invalid()
+  return order
+}
