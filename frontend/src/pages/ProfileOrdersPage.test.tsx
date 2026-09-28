@@ -83,4 +83,74 @@ describe('profile order history', () => {
     expect(await screen.findByRole('heading', { name: 'Заказ не найден' })).toBeVisible()
     expect(detailCalls()).toHaveLength(1)
   })
+
+  it('cancels an eligible order only after confirmation and refreshes its history', async () => {
+    const router = setup('/profile/orders/102')
+    expect(await screen.findByText('Готов к получению')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Отменить заказ' }))
+    const dialog = screen.getByRole('dialog', { name: 'Отменить заказ №102?' })
+    expect(within(dialog).getByText(/Восстановить заказ не получится/)).toBeVisible()
+    expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Подтвердить отмену' }))
+    expect(await screen.findByText('Отменён')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Резерв товаров снят')
+    expect(screen.queryByRole('button', { name: 'Отменить заказ' })).not.toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls.filter(([input, init]) => input.toString().endsWith('/me/orders/102/cancel') && init?.method === 'POST')).toHaveLength(1)
+
+    await router.navigate('/profile/orders')
+    const history = within(await screen.findByRole('region', { name: 'История заказов' }))
+    expect(history.getByText('Отменён')).toBeVisible()
+  })
+
+  it('does not offer cancellation for a completed order', async () => {
+    setup('/profile/orders/101')
+    expect(await screen.findByText('Получен')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Отменить заказ' })).not.toBeInTheDocument()
+  })
+
+  it('refreshes the order after a cancellation conflict without exposing backend details', async () => {
+    const fixture = createFixtureTransport()
+    let conflict = false
+    setup('/profile/orders/102', async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString())
+      if (url.pathname.endsWith('/me/orders/102/cancel')) {
+        conflict = true
+        return Response.json({ error: { code: 'ORDER_STATE_CONFLICT', message: 'private staff transition detail' } }, { status: 409 })
+      }
+      if (conflict && url.pathname.endsWith('/me/orders/102')) {
+        const response = await fixture(input, init)
+        return Response.json({ ...await response.json(), status: 'COMPLETED', reserved_until: null })
+      }
+      return fixture(input, init)
+    })
+    expect(await screen.findByText('Готов к получению')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Отменить заказ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Подтвердить отмену' }))
+    expect(await screen.findByText('Получен')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Состояние заказа изменилось')
+    expect(screen.queryByText('private staff transition detail')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Отменить заказ' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the confirmation open after a safe retryable error', async () => {
+    const fixture = createFixtureTransport()
+    let fail = true
+    setup('/profile/orders/102', async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString())
+      if (url.pathname.endsWith('/me/orders/102/cancel') && fail) {
+        fail = false
+        return Response.json({ error: { code: 'UNAVAILABLE', message: 'private database detail' } }, { status: 503 })
+      }
+      return fixture(input, init)
+    })
+    expect(await screen.findByText('Готов к получению')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Отменить заказ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Подтвердить отмену' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Отменить заказ №102?' })
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Не удалось отменить заказ')
+    expect(screen.queryByText('private database detail')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Подтвердить отмену' }))
+    expect(await screen.findByText('Отменён')).toBeVisible()
+  })
 })

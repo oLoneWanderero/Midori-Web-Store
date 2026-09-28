@@ -255,9 +255,41 @@ describe('catalog fixture transport', () => {
       client_request_id: '10000000-0000-4000-8000-000000000001', customer_name: 'Анна Новая', phone: '+7 999 000-00-00', email: 'anna@example.com', comment: null, payment_method: 'PAY_ON_PICKUP', items: [{ sku_id: 21, quantity: 1 }],
     }) }))
     expect(created.status).toBe(201)
+    const createdOrder = await json(created) as { public_id: string }
     const next = await json(await settle(transport(new URL('http://localhost/api/v1/me/orders?page=1&page_size=10')))) as { items: { id: number }[]; total: number }
     expect(next.total).toBe(3)
     expect(await json(await settle(transport(new URL(`http://localhost/api/v1/me/orders/${next.items[0]!.id}`))))).toMatchObject({ customer_name: 'Анна Новая', phone: '+7 999 000-00-00', total: '255.00' })
+    const cancelled = await settle(transport(new URL(`http://localhost/api/v1/me/orders/${next.items[0]!.id}/cancel`), { method: 'POST', headers }))
+    expect(await json(cancelled)).toMatchObject({ status: 'CANCELLED', reserved_until: null })
+    expect(await json(await settle(transport(new URL(`http://localhost/api/v1/orders/public/${createdOrder.public_id}`))))).toMatchObject({ status: 'CANCELLED', reserved_until: null })
+  })
+
+  it('cancels only eligible owned orders and persists the confirmed status', async () => {
+    vi.useFakeTimers()
+    const storedValues = new Map<string, string>()
+    const storage = {
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { storedValues.set(key, value) }),
+      removeItem: vi.fn((key: string) => { storedValues.delete(key) }),
+    }
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    const transport = createFixtureTransport('success', storage)
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'X-CSRF-Token': 'fixture-csrf-token' }
+
+    const cancelled = await settle(transport(new URL('http://localhost/api/v1/me/orders/102/cancel'), { method: 'POST', headers }))
+    expect(await json(cancelled)).toMatchObject({ id: 102, status: 'CANCELLED', reserved_until: null })
+    const history = await json(await settle(transport(new URL('http://localhost/api/v1/me/orders?page=1&page_size=10')))) as { items: { id: number; status: string }[] }
+    expect(history.items.find((order) => order.id === 102)?.status).toBe('CANCELLED')
+
+    const repeated = await settle(transport(new URL('http://localhost/api/v1/me/orders/102/cancel'), { method: 'POST', headers }))
+    expect(repeated.status).toBe(409)
+    expect(await json(repeated)).toMatchObject({ error: { code: 'ORDER_STATE_CONFLICT', details: { current_status: 'CANCELLED' } } })
+    expect((await settle(transport(new URL('http://localhost/api/v1/me/orders/101/cancel'), { method: 'POST', headers }))).status).toBe(409)
+
+    const restored = createFixtureTransport('success', storage)
+    expect(await json(await settle(restored(new URL('http://localhost/api/v1/me/orders/102'))))).toMatchObject({ status: 'CANCELLED', reserved_until: null })
   })
 
   it('restores and ends a session while rotating CSRF after each session change', async () => {

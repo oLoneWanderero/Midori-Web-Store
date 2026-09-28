@@ -318,6 +318,7 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     const authLogoutAll = url.pathname.endsWith('/auth/logout-all')
     const profile = !authMe && url.pathname.endsWith('/me')
     const accountOrdersRoot = url.pathname.endsWith('/me/orders')
+    const accountOrderCancelMatch = url.pathname.match(/\/me\/orders\/(\d+)\/cancel$/)
     const accountOrderMatch = url.pathname.match(/\/me\/orders\/(\d+)$/)
     const checkoutPreview = url.pathname.endsWith('/checkout/preview')
     const orders = url.pathname.endsWith('/orders')
@@ -325,7 +326,7 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     const cartRoot = url.pathname.endsWith('/cart')
     const cartItems = url.pathname.endsWith('/cart/items')
     const cartItemMatch = url.pathname.match(/\/cart\/items\/(\d+)$/)
-    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderMatch && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
+    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
       return Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'Тестовый ответ не задан.' } }, { status: 501 })
     }
     const signal = init?.signal
@@ -365,6 +366,25 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       currentProfile = { ...currentProfile, name, email }
       persistProfile()
       return Response.json(currentProfile)
+    }
+    if (accountOrderCancelMatch) {
+      if (readCookie(fixtureSessionCookieName) !== 'customer') return error('AUTH_REQUIRED', 'Требуется вход.', 401)
+      if (method !== 'POST') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
+      if (new Headers(init?.headers).get('X-CSRF-Token') !== currentCsrfToken()) return error('CSRF_INVALID', 'Защитная сессия недействительна.', 403)
+      if (scenario === 'error') return error('UNAVAILABLE', 'Отмена заказа временно недоступна.', 503)
+      const index = accountOrderRecords.findIndex((item) => item.id === Number(accountOrderCancelMatch[1]))
+      const order = accountOrderRecords[index]
+      if (!order) return error('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
+      if (!['NEW', 'ASSEMBLING', 'READY'].includes(order.status)) {
+        return error('ORDER_STATE_CONFLICT', 'Заказ уже нельзя отменить.', 409, { current_status: order.status })
+      }
+      const cancelled: FixtureAccountOrder = { ...order, status: 'CANCELLED', reserved_until: null }
+      accountOrderRecords[index] = cancelled
+      const publicOrder = publicOrders.get(order.public_id)
+      if (publicOrder) publicOrders.set(order.public_id, { ...publicOrder, status: 'CANCELLED', reserved_until: null })
+      persistAccountOrders()
+      persistOrders()
+      return Response.json(cancelled)
     }
     if (accountOrdersRoot || accountOrderMatch) {
       if (readCookie(fixtureSessionCookieName) !== 'customer') return error('AUTH_REQUIRED', 'Требуется вход.', 401)

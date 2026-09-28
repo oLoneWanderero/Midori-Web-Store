@@ -18,6 +18,13 @@
 .profile-orders-pagination > :last-child { justify-self: end; }
 .profile-order-page__heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-6); }
 .profile-order-page__heading > .profile-order-row__status { min-width: 14rem; }
+.profile-order-cancel { margin-top: var(--space-5); }
+.profile-order-cancel__trigger { color: var(--color-accent); border-color: var(--color-accent); }
+.profile-order-cancel__notice { color: var(--color-brand-active); font-weight: var(--font-weight-semibold); }
+.profile-order-cancel__error { padding: var(--space-3); border-left: 3px solid var(--color-accent); background: var(--color-surface-muted); }
+.profile-order-cancel__dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-6); }
+.profile-order-cancel__confirm { background: var(--color-accent); }
+.profile-order-cancel__confirm:hover:not(:disabled), .profile-order-cancel__confirm:active:not(:disabled) { background: var(--color-accent-hover); }
 .profile-order-detail { display: grid; gap: var(--space-6); }
 .profile-order-detail__side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: var(--space-6); }
 .profile-order-card { padding: clamp(var(--space-5), 4vw, var(--space-8)); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
@@ -51,5 +58,7 @@
   .profile-orders-pagination > :last-child { grid-column: 2; }
   .profile-order-detail__side { grid-template-columns: 1fr; }
   .profile-order-detail__side > :last-child { grid-column: auto; }
+  .profile-order-cancel__dialog-actions { flex-direction: column-reverse; }
+  .profile-order-cancel__dialog-actions .ui-button { width: 100%; }
   .profile-order-card { padding: var(--space-5); }
 }

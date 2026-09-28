@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { accountOrderQuery, isAccountOrderId } from '../entities/order/account'
 import type { AccountOrder } from '../entities/order/account'
 import { formatOrderDateTime, formatOrderMoney, orderStatusPresentation } from '../entities/order/presentation'
+import { OrderCancellation } from '../features/orders/OrderCancellation'
 import { ApiError } from '../shared/api'
 import { Breadcrumbs, ErrorState, LoadingState } from '../shared/ui'
 import './profile-orders.css'
@@ -15,7 +16,7 @@ function Details({ order }: { order: AccountOrder }) {
   const status = orderStatusPresentation[order.status]
   return <div className="container profile-order-page">
     <Breadcrumbs items={[{ label: 'Главная', to: '/' }, { label: 'Профиль', to: '/profile' }, { label: 'Заказы', to: '/profile/orders' }, { label: `Заказ №${order.id}` }]} />
-    <header className="profile-order-page__heading"><div><p className="eyebrow">ВАШ ЗАКАЗ</p><h1>Заказ №{order.id}</h1><p>{status.description}</p></div><div className={`profile-order-row__status profile-order-row__status--${order.status.toLowerCase()}`}><span>Статус</span><strong>{status.label}</strong></div></header>
+    <header className="profile-order-page__heading"><div><p className="eyebrow">ВАШ ЗАКАЗ</p><h1>Заказ №{order.id}</h1><p>{status.description}</p><OrderCancellation order={order} /></div><div className={`profile-order-row__status profile-order-row__status--${order.status.toLowerCase()}`}><span>Статус</span><strong>{status.label}</strong></div></header>
     <div className="profile-order-detail">
       <section className="profile-order-card profile-order-items" aria-labelledby="profile-order-items-title">
         <div className="profile-order-card__heading"><h2 id="profile-order-items-title">Состав заказа</h2><span>{order.total_quantity} шт.</span></div>

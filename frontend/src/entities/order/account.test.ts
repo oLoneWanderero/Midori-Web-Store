@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAccountOrderId, parseAccountOrder, parseAccountOrderPage } from './account'
+import { canCancelAccountOrder, isAccountOrderId, parseAccountOrder, parseAccountOrderPage } from './account'
 
 const summary = {
   id: 42,
@@ -37,5 +37,11 @@ describe('account orders model', () => {
     expect(() => parseAccountOrder({ ...detail, total: '100.00' })).toThrow()
     expect(isAccountOrderId('0')).toBe(false)
     expect(isAccountOrderId('not-an-id')).toBe(false)
+  })
+
+  it.each([
+    ['NEW', true], ['ASSEMBLING', true], ['READY', true], ['COMPLETED', false], ['CANCELLED', false], ['EXPIRED', false],
+  ] as const)('marks %s cancellation as %s', (status, expected) => {
+    expect(canCancelAccountOrder({ status })).toBe(expected)
   })
 })

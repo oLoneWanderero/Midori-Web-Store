@@ -32,6 +32,9 @@ export type AccountOrder = PublicOrder & {
   fulfillment_method: 'PICKUP'
 }
 
+export const cancellableAccountOrderStatuses = new Set<OrderStatus>(['NEW', 'ASSEMBLING', 'READY'])
+export const canCancelAccountOrder = (order: Pick<AccountOrder, 'status'>) => cancellableAccountOrderStatuses.has(order.status)
+
 const statusSet = new Set<OrderStatus>(orderStatuses)
 const moneyPattern = /^\d{1,10}\.\d{2}$/
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
@@ -115,3 +118,10 @@ export const accountOrderQuery = (orderId: string) => queryOptions({
     return order
   },
 })
+
+export async function cancelAccountOrder(orderId: string): Promise<AccountOrder> {
+  if (!isAccountOrderId(orderId)) throw new ApiError('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
+  const order = parseAccountOrder(await api.request(`/me/orders/${orderId}/cancel`, { method: 'POST' }))
+  if (String(order.id) !== orderId || order.status !== 'CANCELLED') return invalid()
+  return order
+}
