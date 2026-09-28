@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -122,6 +122,122 @@ describe('staff order details', () => {
     expect(actions.getByRole('button', { name: 'Отметить готовым' })).toBeVisible()
     expect(actions.queryByRole('button', { name: 'Начать сборку' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'История заказа' })).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('reads the latest order after another employee wins the command race', async () => {
+    const fixture = createFixtureTransport()
+    let commandCalls = 0
+    setup('/staff/orders/220', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      if (path.endsWith('/staff/orders/220/start-assembling') && init?.method === 'POST') {
+        commandCalls += 1
+        await fixture(input, init)
+        return Response.json({ error: { code: 'ORDER_STATE_CONFLICT', message: 'state changed', details: { current_status: 'ASSEMBLING' } } }, { status: 409 })
+      }
+      return fixture(input, init)
+    })
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
+
+    expect(await actions.findByText('Состояние заказа изменилось. Показаны актуальные данные.')).toBeVisible()
+    expect(actions.getByRole('button', { name: 'Отметить готовым' })).toBeVisible()
+    expect(screen.getAllByText('Собирается')[0]).toBeVisible()
+    expect(commandCalls).toBe(1)
+  })
+
+  it('prevents a duplicate command while the first request is in progress', async () => {
+    const fixture = createFixtureTransport()
+    let commandCalls = 0
+    setup('/staff/orders/220', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      if (path.endsWith('/staff/orders/220/start-assembling') && init?.method === 'POST') commandCalls += 1
+      return fixture(input, init)
+    })
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    const button = actions.getByRole('button', { name: 'Начать сборку' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+
+    expect(await actions.findByText('Сборка заказа начата.')).toBeVisible()
+    expect(commandCalls).toBe(1)
+  })
+
+  it('confirms an unknown command result by reading the order again', async () => {
+    const fixture = createFixtureTransport()
+    let commandCalls = 0
+    setup('/staff/orders/220', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      if (path.endsWith('/staff/orders/220/start-assembling') && init?.method === 'POST') {
+        commandCalls += 1
+        await fixture(input, init)
+        throw new TypeError('response lost')
+      }
+      return fixture(input, init)
+    })
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
+
+    expect(await actions.findByText('Сборка заказа начата. Состояние подтверждено после проверки.')).toBeVisible()
+    expect(actions.getByRole('button', { name: 'Отметить готовым' })).toBeVisible()
+    expect(commandCalls).toBe(1)
+  })
+
+  it('requires a successful refresh before retrying an unconfirmed command', async () => {
+    const fixture = createFixtureTransport()
+    let commandSent = false
+    let reconciliationUnavailable = true
+    setup('/staff/orders/220', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      if (path.endsWith('/staff/orders/220/start-assembling') && init?.method === 'POST') {
+        commandSent = true
+        await fixture(input, init)
+        throw new TypeError('response lost')
+      }
+      if (path.endsWith('/staff/orders/220') && commandSent && reconciliationUnavailable) {
+        return Response.json({ error: { code: 'UNAVAILABLE', message: 'private detail' } }, { status: 503 })
+      }
+      return fixture(input, init)
+    })
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
+
+    expect(await actions.findByRole('alert')).toHaveTextContent('Результат команды не удалось проверить')
+    expect(actions.getByRole('button', { name: 'Начать сборку' })).toBeDisabled()
+    const refresh = actions.getByRole('button', { name: 'Обновить данные' })
+    reconciliationUnavailable = false
+    await userEvent.click(refresh)
+
+    expect(await actions.findByText('Данные заказа обновлены.')).toBeVisible()
+    expect(actions.getByRole('button', { name: 'Отметить готовым' })).toBeVisible()
+    expect(actions.queryByRole('button', { name: 'Обновить данные' })).not.toBeInTheDocument()
+  })
+
+  it('shows an expired reservation returned during command reconciliation', async () => {
+    const fixture = createFixtureTransport()
+    let expired = false
+    setup('/staff/orders/220', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      if (path.endsWith('/staff/orders/220/start-assembling') && init?.method === 'POST') {
+        expired = true
+        return Response.json({ error: { code: 'ORDER_STATE_CONFLICT', message: 'expired', details: { current_status: 'EXPIRED' } } }, { status: 409 })
+      }
+      const response = await fixture(input, init)
+      if (!expired || !path.endsWith('/staff/orders/220') || init?.method === 'POST') return response
+      const value = await response.json() as { history: unknown[] }
+      return Response.json({
+        ...value,
+        status: 'EXPIRED',
+        reserved_until: null,
+        history: [...value.history, { id: 2209, status: 'EXPIRED', created_at: '2026-09-30T05:00:00Z', actor_type: 'SYSTEM', actor_name: null }],
+      })
+    })
+    const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
+    await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
+
+    expect(await actions.findByText('Срок резерва истёк. Показаны актуальные данные заказа.')).toBeVisible()
+    expect(actions.getByText('Для текущего статуса действий нет.')).toBeVisible()
+    expect(screen.getAllByText('Срок резерва истёк')[0]).toBeVisible()
+    expect(screen.getByText('Система')).toBeVisible()
   })
 
   it('marks an assembling order ready and refreshes its reservation', async () => {

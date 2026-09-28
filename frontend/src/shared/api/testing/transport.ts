@@ -63,6 +63,7 @@ const seededStaffOrders: FixtureStaffOrder[] = staffOrderStatuses.map((status, i
   const id = 220 - index
   const createdAt = new Date(Date.UTC(2026, 8, 28 - index, 2 + (index % 5), 15))
   const activeReservation = status === 'NEW' || status === 'ASSEMBLING' || status === 'READY'
+  const reservedUntil = new Date(Date.UTC(2026, 9, 2 + (index % 5), 2 + (index % 5), 15))
   const quantity = (index % 4) + 1
   const unitPrice = 450 + index * 125
   const transitionStatuses: FixtureOrderStatus[] = status === 'NEW' ? ['NEW']
@@ -76,7 +77,7 @@ const seededStaffOrders: FixtureStaffOrder[] = staffOrderStatuses.map((status, i
     public_id: `50000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
     status,
     created_at: createdAt.toISOString(),
-    reserved_until: activeReservation ? new Date(createdAt.getTime() + 48 * 60 * 60 * 1000).toISOString() : null,
+    reserved_until: activeReservation ? reservedUntil.toISOString() : null,
     items: [{ sku_id: 1000 + id, article: `MID-${id}`, name: index % 2 === 0 ? 'Витамин C Aki' : 'Гель для умывания Mori', quantity, unit_price: `${unitPrice}.00`, line_total: `${unitPrice * quantity}.00` }],
     total_quantity: quantity,
     total: `${unitPrice * quantity}.00`,
@@ -494,6 +495,17 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
         const index = staffOrderRecords.findIndex((item) => item.id === Number(staffOrderCommandMatch[1]))
         const order = staffOrderRecords[index]
         if (!order) return error('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
+        const changedAt = () => new Date(Math.max(Date.now(), Date.parse(order.history.at(-1)!.created_at) + 1)).toISOString()
+        if (order.reserved_until && ['NEW', 'ASSEMBLING', 'READY'].includes(order.status) && Date.parse(order.reserved_until) <= Date.now()) {
+          const expired: FixtureStaffOrder = {
+            ...order,
+            status: 'EXPIRED',
+            reserved_until: null,
+            history: [...order.history, { id: Math.max(0, ...order.history.map((entry) => entry.id)) + 1, status: 'EXPIRED', created_at: changedAt(), actor_type: 'SYSTEM', actor_name: null }],
+          }
+          staffOrderRecords[index] = expired
+          return error('ORDER_STATE_CONFLICT', 'Срок резерва истёк.', 409, { current_status: 'EXPIRED' })
+        }
         const command = staffOrderCommandMatch[2]
         const targetStatus: FixtureOrderStatus = command === 'start-assembling' ? 'ASSEMBLING'
           : command === 'mark-ready' ? 'READY'
@@ -504,14 +516,13 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
             || (command === 'mark-ready' && order.status === 'ASSEMBLING')
             || (command === 'complete' && order.status === 'READY')
         if (!allowed) return error('ORDER_STATE_CONFLICT', 'Состояние заказа уже изменилось.', 409, { current_status: order.status })
-        const lastHistoryAt = Date.parse(order.history.at(-1)!.created_at)
-        const changedAt = new Date(Math.max(Date.now(), lastHistoryAt + 1)).toISOString()
+        const changedAtValue = changedAt()
         const next: FixtureStaffOrder = {
           ...order,
           status: targetStatus,
-          reserved_until: command === 'mark-ready' ? new Date(Date.parse(changedAt) + 48 * 60 * 60 * 1000).toISOString()
+          reserved_until: command === 'mark-ready' ? new Date(Date.parse(changedAtValue) + 48 * 60 * 60 * 1000).toISOString()
             : command === 'complete' || command === 'cancel' ? null : order.reserved_until,
-          history: [...order.history, { id: Math.max(0, ...order.history.map((entry) => entry.id)) + 1, status: targetStatus, created_at: changedAt, actor_type: 'STAFF', actor_name: staff.name }],
+          history: [...order.history, { id: Math.max(0, ...order.history.map((entry) => entry.id)) + 1, status: targetStatus, created_at: changedAtValue, actor_type: 'STAFF', actor_name: staff.name }],
         }
         staffOrderRecords[index] = next
         return Response.json(next)

@@ -179,9 +179,13 @@ export function canRunStaffOrderCommand(status: OrderStatus, command: StaffOrder
   return commandStatus[command].from === status
 }
 
+export function staffOrderCommandResultStatus(command: StaffOrderCommand) {
+  return commandStatus[command].to
+}
+
 export async function runStaffOrderCommand(orderId: string, command: StaffOrderCommand): Promise<StaffOrder> {
   if (!isStaffOrderId(orderId)) throw new ApiError('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
   const order = parseStaffOrder(await api.request(`/staff/orders/${orderId}/${command}`, { method: 'POST' }))
-  if (String(order.id) !== orderId || order.status !== commandStatus[command].to) return invalid()
+  if (String(order.id) !== orderId || order.status !== staffOrderCommandResultStatus(command)) return invalid()
   return order
 }

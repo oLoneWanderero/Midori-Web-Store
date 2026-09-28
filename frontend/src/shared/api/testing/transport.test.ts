@@ -450,6 +450,24 @@ describe('catalog fixture transport', () => {
     expect((await settle(command(216, 'complete', { headers: { 'X-CSRF-Token': 'invalid' } }))).status).toBe(403)
   })
 
+  it('expires a staff order before applying a late command', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'))
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const headers = { 'X-CSRF-Token': 'fixture-csrf-token' }
+
+    const command = await settle(transport(new URL('http://localhost/api/v1/staff/orders/220/start-assembling'), { method: 'POST', headers }))
+    expect(command.status).toBe(409)
+    expect(await json(command)).toMatchObject({ error: { code: 'ORDER_STATE_CONFLICT', details: { current_status: 'EXPIRED' } } })
+
+    const current = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders/220')))) as { status: string; reserved_until: string | null; history: { status: string; actor_type: string; actor_name: string | null }[] }
+    expect(current).toMatchObject({ status: 'EXPIRED', reserved_until: null })
+    expect(current.history.at(-1)).toEqual(expect.objectContaining({ status: 'EXPIRED', actor_type: 'SYSTEM', actor_name: null }))
+  })
+
   it('creates staff and admin fixture sessions through the normal login flow', async () => {
     vi.useFakeTimers()
     const transport = createFixtureTransport()

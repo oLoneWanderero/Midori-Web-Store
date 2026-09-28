@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { canRunStaffOrderCommand, isStaffOrderId, parseStaffOrder, parseStaffOrderPage, runStaffOrderCommand, staffOrderQuery, staffOrdersQuery } from './staff'
+import { canRunStaffOrderCommand, isStaffOrderId, parseStaffOrder, parseStaffOrderPage, runStaffOrderCommand, staffOrderCommandResultStatus, staffOrderQuery, staffOrdersQuery } from './staff'
 
 const summary = {
   id: 42,
@@ -46,6 +46,7 @@ describe('staff orders model', () => {
     expect(canRunStaffOrderCommand('READY', 'complete')).toBe(true)
     expect(canRunStaffOrderCommand('COMPLETED', 'cancel')).toBe(false)
     expect(canRunStaffOrderCommand('CANCELLED', 'start-assembling')).toBe(false)
+    expect(staffOrderCommandResultStatus('mark-ready')).toBe('READY')
   })
 
   it('rejects a command response with an unexpected resulting status', async () => {
