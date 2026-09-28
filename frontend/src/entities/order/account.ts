@@ -106,6 +106,8 @@ export const accountOrdersQuery = (page: number, pageSize = 10) => queryOptions(
     query: new URLSearchParams({ page: String(page), page_size: String(pageSize) }),
     signal,
   }), page, pageSize),
+  refetchOnMount: 'always',
+  refetchOnWindowFocus: 'always',
 })
 
 export const accountOrderQueryKey = (orderId: string) => [...accountOrdersQueryKey, 'detail', orderId] as const
@@ -117,6 +119,8 @@ export const accountOrderQuery = (orderId: string) => queryOptions({
     if (String(order.id) !== orderId) return invalid()
     return order
   },
+  refetchOnMount: 'always',
+  refetchOnWindowFocus: 'always',
 })
 
 export async function cancelAccountOrder(orderId: string): Promise<AccountOrder> {

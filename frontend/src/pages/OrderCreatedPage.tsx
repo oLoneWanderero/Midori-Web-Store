@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { isPublicOrderId, publicOrderQuery } from '../entities/order/model'
 import type { PublicOrder } from '../entities/order/model'
 import { formatOrderDateTime, formatOrderMoney, orderStatusPresentation } from '../entities/order/presentation'
+import { OrderSyncNotice } from '../features/orders/OrderSyncNotice'
 import { ApiError } from '../shared/api'
 import { Breadcrumbs, ErrorState, LoadingState } from '../shared/ui'
 import './order.css'
@@ -16,10 +17,11 @@ function OrderNotFound() {
   </div>
 }
 
-function OrderDetails({ order }: { order: PublicOrder }) {
+function OrderDetails({ order, refetching, refetchFailed, onRetry }: { order: PublicOrder; refetching: boolean; refetchFailed: boolean; onRetry: () => void }) {
   const status = orderStatusPresentation[order.status]
   return <div className="container order-page">
     <Breadcrumbs items={[{ label: 'Главная', to: '/' }, { label: 'Заказ' }]} />
+    <OrderSyncNotice failed={refetchFailed} fetching={refetching} onRetry={onRetry} />
     <header className="order-heading">
       <div>
         <p className="eyebrow">ПРЕДВАРИТЕЛЬНЫЙ ЗАКАЗ</p>
@@ -67,6 +69,6 @@ export function OrderCreatedPage() {
 
   if (!validPublicId || (order.error instanceof ApiError && order.error.status === 404)) return <OrderNotFound />
   if (order.isPending) return <div className="container order-page order-page--state"><LoadingState label="Загружаем заказ…" /></div>
-  if (order.isError) return <div className="container container--narrow message-page"><ErrorState title="Не удалось загрузить заказ" description="Проверьте соединение и попробуйте ещё раз." onRetry={() => { void order.refetch() }} retrying={order.isFetching} /></div>
-  return <OrderDetails order={order.data} />
+  if (!order.data) return <div className="container container--narrow message-page"><ErrorState title="Не удалось загрузить заказ" description="Проверьте соединение и попробуйте ещё раз." onRetry={() => { void order.refetch() }} retrying={order.isFetching} /></div>
+  return <OrderDetails order={order.data} refetching={order.isFetching} refetchFailed={order.isRefetchError} onRetry={() => { void order.refetch() }} />
 }

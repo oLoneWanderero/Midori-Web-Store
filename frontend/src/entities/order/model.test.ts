@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isPublicOrderId, parsePublicOrder } from './model'
+import { isPublicOrderId, parsePublicOrder, publicOrderQuery } from './model'
 
 const order = {
   public_id: '30000000-0000-4000-8000-000000000001',
@@ -42,5 +42,9 @@ describe('public order model', () => {
     expect(() => parsePublicOrder({ ...order, total_quantity: 2 })).toThrow()
     expect(() => parsePublicOrder({ ...order, total: '1814.00' })).toThrow()
     expect(() => parsePublicOrder({ ...order, items: [{ ...order.items[0], line_total: '509.00' }, order.items[1]] })).toThrow()
+  })
+
+  it('always refreshes a public order after returning to its page', () => {
+    expect(publicOrderQuery(order.public_id)).toMatchObject({ refetchOnMount: 'always', refetchOnWindowFocus: 'always' })
   })
 })

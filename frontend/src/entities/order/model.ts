@@ -85,4 +85,6 @@ export const publicOrderQueryKey = (publicId: string) => ['orders', 'public', pu
 export const publicOrderQuery = (publicId: string) => queryOptions({
   queryKey: publicOrderQueryKey(publicId),
   queryFn: ({ signal }) => getPublicOrder(publicId, signal),
+  refetchOnMount: 'always',
+  refetchOnWindowFocus: 'always',
 })

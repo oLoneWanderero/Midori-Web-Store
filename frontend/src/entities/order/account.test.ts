@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canCancelAccountOrder, isAccountOrderId, parseAccountOrder, parseAccountOrderPage } from './account'
+import { accountOrderQuery, accountOrdersQuery, canCancelAccountOrder, isAccountOrderId, parseAccountOrder, parseAccountOrderPage } from './account'
 
 const summary = {
   id: 42,
@@ -43,5 +43,10 @@ describe('account orders model', () => {
     ['NEW', true], ['ASSEMBLING', true], ['READY', true], ['COMPLETED', false], ['CANCELLED', false], ['EXPIRED', false],
   ] as const)('marks %s cancellation as %s', (status, expected) => {
     expect(canCancelAccountOrder({ status })).toBe(expected)
+  })
+
+  it('always refreshes private orders after returning to their pages', () => {
+    expect(accountOrdersQuery(1)).toMatchObject({ refetchOnMount: 'always', refetchOnWindowFocus: 'always' })
+    expect(accountOrderQuery('42')).toMatchObject({ refetchOnMount: 'always', refetchOnWindowFocus: 'always' })
   })
 })

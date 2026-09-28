@@ -89,7 +89,9 @@ describe('public order page', () => {
     expect(screen.getByText('Оформлен')).toBeVisible()
     expect(screen.getByText('Резерв до')).toBeVisible()
     expect(document.querySelector(`time[datetime="${publicOrder.created_at}"]`)).toBeInTheDocument()
-    expect(document.querySelector(`time[datetime="${publicOrder.reserved_until}"]`)).toBeInTheDocument()
+    const reservation = document.querySelector(`time[datetime="${publicOrder.reserved_until}"]`)
+    expect(reservation).toBeInTheDocument()
+    expect(reservation).toHaveTextContent(/(?:UTC|GMT[+-]\d{1,2})/)
     expect(screen.queryByText('Скрытое имя')).not.toBeInTheDocument()
     expect(screen.queryByText('+7 999 000-00-00')).not.toBeInTheDocument()
     expect(screen.queryByText('private@example.com')).not.toBeInTheDocument()
@@ -132,5 +134,38 @@ describe('public order page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить заказ')
     await waitFor(() => expect(publicOrderRequests()).toHaveLength(1))
     expect(screen.queryByText('Матча Yama')).not.toBeInTheDocument()
+  })
+
+  it('loads the current status again after returning to the page', async () => {
+    let status = 'NEW'
+    mockPageRequests(() => Response.json({ ...publicOrder, status, reserved_until: status === 'COMPLETED' ? null : publicOrder.reserved_until }))
+    const router = setup()
+    expect(await screen.findByText('Принят')).toBeVisible()
+
+    await router.navigate('/')
+    expect(await screen.findByRole('heading', { name: /Ближе к Азии.*Маленькие открытия/ })).toBeVisible()
+    status = 'COMPLETED'
+    await router.navigate(`/order/${publicId}`)
+
+    expect(await screen.findByText('Получен')).toBeVisible()
+    expect(publicOrderRequests()).toHaveLength(2)
+  })
+
+  it('keeps the last confirmed order visible if a background refresh fails', async () => {
+    let fails = false
+    mockPageRequests(() => fails
+      ? Response.json({ error: { code: 'UNAVAILABLE', message: 'private refresh detail' } }, { status: 503 })
+      : Response.json(publicOrder))
+    const router = setup()
+    expect(await screen.findByText('Принят')).toBeVisible()
+
+    await router.navigate('/')
+    expect(await screen.findByRole('heading', { name: /Ближе к Азии.*Маленькие открытия/ })).toBeVisible()
+    fails = true
+    await router.navigate(`/order/${publicId}`)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Показаны последние загруженные сведения')
+    expect(screen.getByRole('heading', { level: 1, name: 'Заказ 30000000' })).toBeVisible()
+    expect(screen.queryByText('private refresh detail')).not.toBeInTheDocument()
   })
 })

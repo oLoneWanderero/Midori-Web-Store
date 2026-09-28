@@ -153,4 +153,25 @@ describe('profile order history', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Подтвердить отмену' }))
     expect(await screen.findByText('Отменён')).toBeVisible()
   })
+
+  it('loads the current private status again after returning to the order', async () => {
+    const fixture = createFixtureTransport()
+    let detailReads = 0
+    const router = setup('/profile/orders/102', async (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
+      const response = await fixture(input, init)
+      if (!path.endsWith('/me/orders/102')) return response
+      detailReads += 1
+      if (detailReads === 1) return response
+      return Response.json({ ...await response.json(), status: 'COMPLETED', reserved_until: null })
+    })
+    expect(await screen.findByText('Готов к получению')).toBeVisible()
+
+    await router.navigate('/profile/orders')
+    expect(await screen.findByRole('heading', { name: 'История заказов' })).toBeVisible()
+    await router.navigate('/profile/orders/102')
+
+    expect(await screen.findByText('Получен')).toBeVisible()
+    expect(detailReads).toBe(2)
+  })
 })

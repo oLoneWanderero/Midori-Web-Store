@@ -10,7 +10,24 @@ export const orderStatusPresentation: Record<OrderStatus, { label: string; descr
 }
 
 const currency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 2 })
-const dateTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'short' })
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function dateTimeFormatter(timeZone?: string) {
+  const key = timeZone ?? 'local'
+  const cached = dateTimeFormatters.get(key)
+  if (cached) return cached
+  const formatter = new Intl.DateTimeFormat('ru-RU', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short',
+    ...(timeZone ? { timeZone } : {}),
+  })
+  dateTimeFormatters.set(key, formatter)
+  return formatter
+}
 
 export const formatOrderMoney = (value: string) => currency.format(Number(value))
-export const formatOrderDateTime = (value: string) => dateTime.format(new Date(value))
+export const formatOrderDateTime = (value: string, timeZone?: string) => dateTimeFormatter(timeZone).format(new Date(value))
