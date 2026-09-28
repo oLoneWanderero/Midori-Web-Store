@@ -20,6 +20,17 @@ const availableCart: Cart = {
   currency: 'RUB',
 }
 
+const publicOrderResponse = (publicId: string) => ({
+  public_id: publicId,
+  status: 'NEW',
+  created_at: '2026-09-28T02:15:00Z',
+  reserved_until: '2026-09-29T02:15:00Z',
+  items: availableCart.items.map(({ name, quantity, unit_price, line_total }) => ({ name, quantity, unit_price, line_total })),
+  total_quantity: availableCart.total_quantity,
+  total: availableCart.total,
+  currency: 'RUB',
+})
+
 function setup(cart: Cart, user: CurrentUser | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity }, mutations: { retry: false } } })
   client.setQueryData(cartQueryKey, cart)
@@ -224,6 +235,7 @@ describe('checkout preparation', () => {
       const path = new URL(input.toString()).pathname
       if (path.endsWith('/checkout/preview')) return Response.json(availableCart)
       if (path.endsWith('/orders')) return Response.json({ public_id: publicId }, { status: 201 })
+      if (path.endsWith(`/orders/public/${publicId}`)) return Response.json(publicOrderResponse(publicId))
       throw new Error(`Unexpected request: ${path}`)
     })
     const { router, client } = setup(availableCart)
@@ -234,7 +246,7 @@ describe('checkout preparation', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Оформить заказ' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(`/order/${publicId}`))
-    expect(await screen.findByRole('heading', { name: 'Заказ оформлен' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Заказ 30000000' })).toBeVisible()
     const orderCalls = vi.mocked(fetch).mock.calls.filter(([input]) => input.toString().endsWith('/orders'))
     expect(orderCalls).toHaveLength(1)
     expect(JSON.parse(orderCalls[0]![1]?.body as string)).toEqual(frozenAttempt.request)
@@ -255,6 +267,7 @@ describe('checkout preparation', () => {
         if (orderCalls === 1) throw new TypeError('Response was lost')
         return Response.json({ public_id: publicId })
       }
+      if (path.endsWith(`/orders/public/${publicId}`)) return Response.json(publicOrderResponse(publicId))
       throw new Error(`Unexpected request: ${path}`)
     })
     let { router } = setup(availableCart)
@@ -297,7 +310,7 @@ describe('checkout preparation', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Сервер не подтвердил создание заказа.')
     expect(router.state.location.pathname).toBe('/checkout')
-    expect(screen.queryByRole('heading', { name: 'Заказ оформлен' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Заказ 30000000' })).not.toBeInTheDocument()
   })
 
   it('returns server validation to safe contact field errors', async () => {

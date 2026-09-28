@@ -4,10 +4,22 @@ import { filterFixture, fixtureProductDetail, fixtureProductPage, productFixture
 
 export type CatalogScenario = 'success' | 'empty' | 'error' | 'slow'
 type FixtureCartStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+type FixturePublicOrder = {
+  public_id: string
+  status: 'NEW'
+  created_at: string
+  reserved_until: string
+  items: { name: string; quantity: number; unit_price: string; line_total: string }[]
+  total_quantity: number
+  total: string
+  currency: 'RUB'
+}
+type FixtureCreatedOrder = { canonicalBody: string; publicId: string }
 
 const fixtureQuantityLimit = (productId: number) => 3 + (productId % 3)
 const fixtureGuestCartStorageKey = 'midori:fixture-cart:v1'
 const fixtureAccountCartStorageKey = 'midori:fixture-account-cart:v1'
+const fixtureOrdersStorageKey = 'midori:fixture-orders:v1'
 const csrfCookieName = 'csrf_token'
 const fixtureSessionCookieName = 'fixture_session'
 const fixtureCurrentUser = {
@@ -82,10 +94,39 @@ function storedCart(storage: FixtureCartStorage | undefined, storageKey: string)
   return cart
 }
 
+function isFixturePublicOrder(value: unknown): value is FixturePublicOrder {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const order = value as Record<string, unknown>
+  return typeof order.public_id === 'string' && order.status === 'NEW' && typeof order.created_at === 'string'
+    && typeof order.reserved_until === 'string' && Array.isArray(order.items) && typeof order.total_quantity === 'number'
+    && typeof order.total === 'string' && order.currency === 'RUB'
+}
+
+function storedPublicOrders(storage: FixtureCartStorage | undefined) {
+  const orders = new Map<string, FixturePublicOrder>()
+  if (!storage) return orders
+  try {
+    const value = JSON.parse(storage.getItem(fixtureOrdersStorageKey) ?? '[]') as unknown
+    if (!Array.isArray(value)) return orders
+    let needsCleanup = false
+    for (const entry of value) {
+      if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'string' || typeof entry[1] !== 'object' || entry[1] === null || Array.isArray(entry[1])) continue
+      const stored = entry[1] as Record<string, unknown>
+      const candidate = isFixturePublicOrder(stored) ? stored : stored.order
+      if (!isFixturePublicOrder(candidate)) continue
+      orders.set(candidate.public_id, candidate)
+      if (entry[0] !== candidate.public_id || candidate !== stored) needsCleanup = true
+    }
+    if (needsCleanup) storage.setItem(fixtureOrdersStorageKey, JSON.stringify([...orders]))
+  } catch { try { storage.removeItem(fixtureOrdersStorageKey) } catch { /* Storage can be disabled by the browser. */ } }
+  return orders
+}
+
 export function createFixtureTransport(scenario: CatalogScenario = 'success', storage?: FixtureCartStorage): Transport {
   const guestCart = storedCart(storage, fixtureGuestCartStorageKey)
   const accountCart = storedCart(storage, fixtureAccountCartStorageKey)
-  const createdOrders = new Map<string, { canonicalBody: string; publicId: string }>()
+  const createdOrders = new Map<string, FixtureCreatedOrder>()
+  const publicOrders = storedPublicOrders(storage)
   const persistCart = (cart: Map<number, number>, storageKey: string) => {
     if (!storage) return
     try {
@@ -120,6 +161,34 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     }
   }
   const cartResponse = (cart = activeCart()) => Response.json(cartValue(cart))
+  const persistOrders = () => {
+    if (!storage) return
+    try {
+      if (publicOrders.size === 0) storage.removeItem(fixtureOrdersStorageKey)
+      else storage.setItem(fixtureOrdersStorageKey, JSON.stringify([...publicOrders]))
+    } catch { /* The fixture remains usable in memory when storage is unavailable. */ }
+  }
+  const publicOrderValue = (publicId: string, requestedItems: Map<number, number>): FixturePublicOrder => {
+    const items = [...requestedItems].map(([skuId, quantity]) => {
+      const product = productFixtures.find((item) => item.id * 10 + 1 === skuId)!
+      return { name: product.name, quantity, unit_price: product.price, line_total: multiplyMoney(product.price, quantity) }
+    })
+    const totalKopecks = items.reduce((sum, item) => {
+      const [rubles, kopecks] = item.line_total.split('.')
+      return sum + Number(rubles) * 100 + Number(kopecks)
+    }, 0)
+    const createdAt = new Date()
+    return {
+      public_id: publicId,
+      status: 'NEW',
+      created_at: createdAt.toISOString(),
+      reserved_until: new Date(createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+      items,
+      total_quantity: items.reduce((sum, item) => sum + item.quantity, 0),
+      total: `${Math.floor(totalKopecks / 100)}.${String(totalKopecks % 100).padStart(2, '0')}`,
+      currency: 'RUB',
+    }
+  }
   const mergeGuestCart = () => {
     const summary = { guest_item_count: guestCart.size, merged_item_count: 0, adjusted_item_count: 0, removed_item_count: 0 }
     for (const [skuId, guestQuantity] of guestCart) {
@@ -156,10 +225,11 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     const authLogoutAll = url.pathname.endsWith('/auth/logout-all')
     const checkoutPreview = url.pathname.endsWith('/checkout/preview')
     const orders = url.pathname.endsWith('/orders')
+    const publicOrderMatch = url.pathname.match(/\/orders\/public\/([^/]+)$/)
     const cartRoot = url.pathname.endsWith('/cart')
     const cartItems = url.pathname.endsWith('/cart/items')
     const cartItemMatch = url.pathname.match(/\/cart\/items\/(\d+)$/)
-    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !checkoutPreview && !orders && !cartRoot && !cartItems && !cartItemMatch) {
+    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
       return Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'Тестовый ответ не задан.' } }, { status: 501 })
     }
     const signal = init?.signal
@@ -173,6 +243,12 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       ensureCsrfCookie()
       return new Response(null, { status: 204 })
+    }
+    if (publicOrderMatch) {
+      if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
+      if (scenario === 'error') return error('UNAVAILABLE', 'Заказ временно недоступен.', 503)
+      const order = publicOrders.get(publicOrderMatch[1]!)
+      return order ? Response.json(order) : error('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
     }
     if (authMe) {
       if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
@@ -262,8 +338,10 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       if (cart.size !== requestedItems.size || [...requestedItems].some(([skuId, quantity]) => cart.get(skuId) !== quantity)) {
         return error('CART_CHANGED', 'Корзина изменилась.', 409)
       }
-      const publicId = `30000000-0000-4000-8000-${String(createdOrders.size + 1).padStart(12, '0')}`
+      const publicId = `30000000-0000-4000-8000-${String(publicOrders.size + 1).padStart(12, '0')}`
       createdOrders.set(requestId, { canonicalBody, publicId })
+      publicOrders.set(publicId, publicOrderValue(publicId, requestedItems))
+      persistOrders()
       cart.clear()
       persistCart(cart, cart === accountCart ? fixtureAccountCartStorageKey : fixtureGuestCartStorageKey)
       return Response.json({ public_id: publicId }, { status: 201 })

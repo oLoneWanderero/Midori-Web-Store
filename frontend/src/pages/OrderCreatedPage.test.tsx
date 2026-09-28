@@ -1,32 +1,136 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/router/routes'
 
 const publicId = '30000000-0000-4000-8000-000000000001'
-
-function renderRouter(router: ReturnType<typeof createMemoryRouter>) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+const publicOrder = {
+  public_id: publicId,
+  status: 'NEW',
+  created_at: '2026-09-28T02:15:00Z',
+  reserved_until: '2026-09-29T02:15:00Z',
+  items: [
+    { name: 'Матча Yama', quantity: 2, unit_price: '255.00', line_total: '510.00' },
+    { name: 'Витамин C Aki', quantity: 1, unit_price: '1305.00', line_total: '1305.00' },
+  ],
+  total_quantity: 3,
+  total: '1815.00',
+  currency: 'RUB',
 }
 
-describe('order creation confirmation page', () => {
-  afterEach(() => vi.restoreAllMocks())
+const emptyCart = {
+  items: [],
+  total_quantity: 0,
+  total: '0.00',
+  currency: 'RUB',
+}
 
-  it('shows confirmed success only with matching navigation state', async () => {
+type PublicOrderResponse = () => Response | Promise<Response>
+
+function mockPageRequests(orderResponse: PublicOrderResponse) {
+  vi.mocked(fetch).mockImplementation(async (input) => {
+    const path = new URL(input.toString()).pathname
+    if (path.endsWith('/cart')) return Response.json(emptyCart)
+    if (path.endsWith('/auth/me')) {
+      return Response.json({ error: { code: 'AUTH_REQUIRED', message: 'Authentication required' } }, { status: 401 })
+    }
+    if (path.includes('/orders/public/')) return orderResponse()
+    throw new Error(`Unexpected request: ${path}`)
+  })
+}
+
+function publicOrderRequests() {
+  return vi.mocked(fetch).mock.calls.filter(([input]) => new URL(input.toString()).pathname.includes('/orders/public/'))
+}
+
+function setup(path = `/order/${publicId}`) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  return router
+}
+
+describe('public order page', () => {
+  beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    const router = createMemoryRouter(routes, { initialEntries: [{ pathname: `/order/${publicId}`, state: { confirmedOrder: { public_id: publicId } } }] })
-    renderRouter(router)
-    expect(await screen.findByRole('heading', { name: 'Заказ оформлен' })).toBeVisible()
-    expect(screen.getByText('Оплатите его при получении.', { exact: false })).toBeVisible()
+    vi.stubGlobal('fetch', vi.fn())
   })
 
-  it('does not infer success from a manually entered address', async () => {
-    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    const router = createMemoryRouter(routes, { initialEntries: [`/order/${publicId}`] })
-    renderRouter(router)
-    expect(await screen.findByRole('heading', { name: 'Не удалось подтвердить заказ' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'Заказ оформлен' })).not.toBeInTheDocument()
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('shows loading while the public order is requested', async () => {
+    mockPageRequests(() => new Promise<Response>(() => undefined))
+    setup()
+    expect(await screen.findByText('Загружаем заказ…')).toBeVisible()
+    expect(screen.queryByText('Матча Yama')).not.toBeInTheDocument()
+  })
+
+  it('loads status, positions, total, creation date and reservation without private contacts', async () => {
+    mockPageRequests(() => Response.json({
+      ...publicOrder,
+      customer_name: 'Скрытое имя',
+      phone: '+7 999 000-00-00',
+      email: 'private@example.com',
+      comment: 'private comment',
+    }))
+    setup()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Заказ 30000000' })).toBeVisible()
+    expect(screen.getByText('Принят')).toBeVisible()
+    const composition = within(screen.getByRole('region', { name: 'Состав заказа' }))
+    expect(composition.getByText('Матча Yama')).toBeVisible()
+    expect(composition.getByText(/1\s815,00.*₽/)).toBeVisible()
+    expect(screen.getByText('3 шт.')).toBeVisible()
+    expect(screen.getByText('Оформлен')).toBeVisible()
+    expect(screen.getByText('Резерв до')).toBeVisible()
+    expect(document.querySelector(`time[datetime="${publicOrder.created_at}"]`)).toBeInTheDocument()
+    expect(document.querySelector(`time[datetime="${publicOrder.reserved_until}"]`)).toBeInTheDocument()
+    expect(screen.queryByText('Скрытое имя')).not.toBeInTheDocument()
+    expect(screen.queryByText('+7 999 000-00-00')).not.toBeInTheDocument()
+    expect(screen.queryByText('private@example.com')).not.toBeInTheDocument()
+    expect(screen.queryByText('private comment')).not.toBeInTheDocument()
+
+    const [input, init] = publicOrderRequests()[0]!
+    expect(new URL(input.toString()).pathname).toBe(`/api/v1/orders/public/${publicId}`)
+    expect(init?.method).toBe('GET')
+    expect(init?.credentials).toBe('include')
+  })
+
+  it('shows the same safe not-found state for an unknown or malformed public id', async () => {
+    mockPageRequests(() => Response.json({ error: { code: 'ORDER_NOT_FOUND', message: 'private lookup detail' } }, { status: 404 }))
+    const router = setup()
+    expect(await screen.findByRole('heading', { name: 'Заказ не найден' })).toBeVisible()
+    expect(screen.queryByText('private lookup detail')).not.toBeInTheDocument()
+
+    await router.navigate('/order/not-a-public-id')
+    expect(await screen.findByRole('heading', { name: 'Заказ не найден' })).toBeVisible()
+    expect(publicOrderRequests()).toHaveLength(1)
+  })
+
+  it('keeps server errors safe and retries the read', async () => {
+    let fails = true
+    mockPageRequests(() => fails
+      ? Response.json({ error: { code: 'UNAVAILABLE', message: 'private infrastructure detail' } }, { status: 503 })
+      : Response.json(publicOrder))
+    setup()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить заказ')
+    expect(screen.queryByText('private infrastructure detail')).not.toBeInTheDocument()
+    fails = false
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Заказ 30000000' })).toBeVisible()
+  })
+
+  it('rejects a malformed successful response', async () => {
+    mockPageRequests(() => Response.json({ ...publicOrder, total: 1815 }))
+    setup()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить заказ')
+    await waitFor(() => expect(publicOrderRequests()).toHaveLength(1))
+    expect(screen.queryByText('Матча Yama')).not.toBeInTheDocument()
   })
 })
