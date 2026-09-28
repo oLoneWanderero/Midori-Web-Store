@@ -10,6 +10,7 @@ type DialogProps = {
   description?: string
   id?: string
   fallbackFocusRef?: RefObject<HTMLElement | null>
+  initialFocusRef?: RefObject<HTMLElement | null>
 }
 
 let scrollLocks = 0
@@ -27,7 +28,7 @@ function lockScroll() {
   }
 }
 
-function Modal({ open, onOpenChange, title, description, children, id, fallbackFocusRef, variant }: DialogProps & { variant: 'dialog' | 'drawer' }) {
+function Modal({ open, onOpenChange, title, description, children, id, fallbackFocusRef, initialFocusRef, variant }: DialogProps & { variant: 'dialog' | 'drawer' }) {
   const ref = useRef<HTMLDialogElement>(null)
   const labelId = useId()
   const descriptionId = useId()
@@ -39,6 +40,7 @@ function Modal({ open, onOpenChange, title, description, children, id, fallbackF
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const fallback = fallbackFocusRef?.current
     dialog.showModal()
+    initialFocusRef?.current?.focus()
     const unlockScroll = lockScroll()
     return () => {
       dialog.close()
@@ -46,7 +48,7 @@ function Modal({ open, onOpenChange, title, description, children, id, fallbackF
       if (trigger?.isConnected && trigger.getClientRects().length > 0) trigger.focus()
       else if (fallback?.isConnected && fallback.getClientRects().length > 0) fallback.focus()
     }
-  }, [open, fallbackFocusRef])
+  }, [open, fallbackFocusRef, initialFocusRef])
 
   function containFocus(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key !== 'Tab') return

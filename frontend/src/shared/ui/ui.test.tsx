@@ -104,6 +104,12 @@ describe('modal lifecycle', () => {
     document.body.style.overflow = ''
   })
 
+  it('moves initial focus to the supplied safe action', () => {
+    const safeActionRef = createRef<HTMLButtonElement>()
+    render(<Dialog open title="Опасное действие" onOpenChange={vi.fn()} initialFocusRef={safeActionRef}><Button ref={safeActionRef}>Отмена</Button><Button>Продолжить</Button></Dialog>)
+    expect(screen.getByRole('button', { name: 'Отмена' })).toHaveFocus()
+  })
+
   it('returns focus to a visible fallback when the opening button becomes hidden', async () => {
     const fallbackRef = createRef<HTMLAnchorElement>()
     function Example({ open }: { open: boolean }) {

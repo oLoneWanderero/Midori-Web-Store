@@ -100,7 +100,9 @@ describe('catalog fixture transport', () => {
     }
     const first = await settle(transport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify(body) }))
     expect(first.status).toBe(201)
-    const created = await json(first)
+    const created = await json(first) as { public_id: string }
+    const publicOrder = await settle(transport(new URL(`http://localhost/api/v1/orders/public/${created.public_id}`)))
+    expect(await json(publicOrder)).toMatchObject({ public_id: created.public_id, status: 'NEW', total_quantity: 2, total: '510.00', items: [{ name: 'Гель для умывания Mori', quantity: 2, unit_price: '255.00', line_total: '510.00' }] })
     const repeated = await settle(transport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify(body) }))
     expect(await json(repeated)).toEqual(created)
     const cart = await settle(transport(new URL('http://localhost/api/v1/cart')))
@@ -166,6 +168,128 @@ describe('catalog fixture transport', () => {
     const reloadedTransport = createFixtureTransport('success', storage)
     const restored = await settle(reloadedTransport(new URL('http://localhost/api/v1/cart')))
     expect(await json(restored)).toMatchObject({ total_quantity: 2, total: '510.00', items: [{ sku_id: 21, quantity: 2 }] })
+  })
+
+  it('restores a public order when the fixture transport is recreated', async () => {
+    vi.useFakeTimers()
+    const storedValues = new Map<string, string>()
+    const storage = {
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { storedValues.set(key, value) }),
+      removeItem: vi.fn((key: string) => { storedValues.delete(key) }),
+    }
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    const firstTransport = createFixtureTransport('success', storage)
+    await settle(firstTransport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    await settle(firstTransport(new URL('http://localhost/api/v1/cart/items'), { method: 'POST', headers, body: JSON.stringify({ sku_id: 21, quantity: 1 }) }))
+    const created = await json(await settle(firstTransport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify({
+      client_request_id: '10000000-0000-4000-8000-000000000001', customer_name: 'Анна Соколова', phone: '+7 914 123-45-67', email: null, comment: null, payment_method: 'PAY_ON_PICKUP', items: [{ sku_id: 21, quantity: 1 }],
+    }) }))) as { public_id: string }
+
+    const reloadedTransport = createFixtureTransport('success', storage)
+    const restored = await settle(reloadedTransport(new URL(`http://localhost/api/v1/orders/public/${created.public_id}`)))
+    expect(restored.status).toBe(200)
+    expect(await json(restored)).toMatchObject({ public_id: created.public_id, status: 'NEW', total: '255.00' })
+    expect(JSON.stringify([...storedValues.values()])).not.toContain('Анна Соколова')
+    expect(JSON.stringify([...storedValues.values()])).not.toContain('+7 914 123-45-67')
+  })
+
+  it('removes private request data from the previous fixture order format', async () => {
+    vi.useFakeTimers()
+    const publicId = '30000000-0000-4000-8000-000000000001'
+    const publicOrder = {
+      public_id: publicId, status: 'NEW', created_at: '2026-09-28T02:15:00Z', reserved_until: '2026-09-29T02:15:00Z',
+      items: [{ name: 'Гель для умывания Mori', quantity: 1, unit_price: '255.00', line_total: '255.00' }], total_quantity: 1, total: '255.00', currency: 'RUB',
+    }
+    const storedValues = new Map([['midori:fixture-orders:v1', JSON.stringify([['request-id', { canonicalBody: '{"phone":"+7 914 123-45-67"}', publicId, order: publicOrder }]])]])
+    const storage = {
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { storedValues.set(key, value) }),
+      removeItem: vi.fn((key: string) => { storedValues.delete(key) }),
+    }
+    const transport = createFixtureTransport('success', storage)
+    const request = transport(new URL(`http://localhost/api/v1/orders/public/${publicId}`))
+    await vi.runAllTimersAsync()
+    expect(await json(await request)).toMatchObject(publicOrder)
+    expect(storedValues.get('midori:fixture-orders:v1')).not.toContain('phone')
+    expect(storedValues.get('midori:fixture-orders:v1')).not.toContain('canonicalBody')
+  })
+
+  it('updates and restores profile contacts only for an authenticated session', async () => {
+    vi.useFakeTimers()
+    const storedValues = new Map<string, string>()
+    const storage = {
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { storedValues.set(key, value) }),
+      removeItem: vi.fn((key: string) => { storedValues.delete(key) }),
+    }
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    const transport = createFixtureTransport('success', storage)
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const updated = await settle(transport(new URL('http://localhost/api/v1/me'), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }, body: JSON.stringify({ name: 'Анна Новая', email: 'anna.new@example.com' }),
+    }))
+    expect(await json(updated)).toMatchObject({ name: 'Анна Новая', email: 'anna.new@example.com', role: 'CUSTOMER' })
+
+    const restored = createFixtureTransport('success', storage)
+    expect(await json(await settle(restored(new URL('http://localhost/api/v1/auth/me'))))).toMatchObject({ name: 'Анна Новая', email: 'anna.new@example.com' })
+    document.cookie = 'fixture_session=; Max-Age=0; Path=/'
+    expect((await settle(restored(new URL('http://localhost/api/v1/me/orders?page=1&page_size=10')))).status).toBe(401)
+  })
+
+  it('lists owned orders and adds an authenticated order to private history', async () => {
+    vi.useFakeTimers()
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    const initial = await json(await settle(transport(new URL('http://localhost/api/v1/me/orders?page=1&page_size=10')))) as { items: { id: number }[]; total: number }
+    expect(initial.total).toBe(2)
+    expect(await json(await settle(transport(new URL(`http://localhost/api/v1/me/orders/${initial.items[0]!.id}`))))).toMatchObject({ customer_name: 'Анна Соколова', phone: '+7 (914) 123-45-67' })
+
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    await settle(transport(new URL('http://localhost/api/v1/cart/items'), { method: 'POST', headers, body: JSON.stringify({ sku_id: 21, quantity: 1 }) }))
+    const created = await settle(transport(new URL('http://localhost/api/v1/orders'), { method: 'POST', headers, body: JSON.stringify({
+      client_request_id: '10000000-0000-4000-8000-000000000001', customer_name: 'Анна Новая', phone: '+7 999 000-00-00', email: 'anna@example.com', comment: null, payment_method: 'PAY_ON_PICKUP', items: [{ sku_id: 21, quantity: 1 }],
+    }) }))
+    expect(created.status).toBe(201)
+    const createdOrder = await json(created) as { public_id: string }
+    const next = await json(await settle(transport(new URL('http://localhost/api/v1/me/orders?page=1&page_size=10')))) as { items: { id: number }[]; total: number }
+    expect(next.total).toBe(3)
+    expect(await json(await settle(transport(new URL(`http://localhost/api/v1/me/orders/${next.items[0]!.id}`))))).toMatchObject({ customer_name: 'Анна Новая', phone: '+7 999 000-00-00', total: '255.00' })
+    const cancelled = await settle(transport(new URL(`http://localhost/api/v1/me/orders/${next.items[0]!.id}/cancel`), { method: 'POST', headers }))
+    expect(await json(cancelled)).toMatchObject({ status: 'CANCELLED', reserved_until: null })
+    expect(await json(await settle(transport(new URL(`http://localhost/api/v1/orders/public/${createdOrder.public_id}`))))).toMatchObject({ status: 'CANCELLED', reserved_until: null })
+  })
+
+  it('cancels only eligible owned orders and persists the confirmed status', async () => {
+    vi.useFakeTimers()
+    const storedValues = new Map<string, string>()
+    const storage = {
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { storedValues.set(key, value) }),
+      removeItem: vi.fn((key: string) => { storedValues.delete(key) }),
+    }
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    const transport = createFixtureTransport('success', storage)
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'X-CSRF-Token': 'fixture-csrf-token' }
+
+    const cancelled = await settle(transport(new URL('http://localhost/api/v1/me/orders/102/cancel'), { method: 'POST', headers }))
+    expect(await json(cancelled)).toMatchObject({ id: 102, status: 'CANCELLED', reserved_until: null })
+    const history = await json(await settle(transport(new URL('http://localhost/api/v1/me/orders?page=1&page_size=10')))) as { items: { id: number; status: string }[] }
+    expect(history.items.find((order) => order.id === 102)?.status).toBe('CANCELLED')
+
+    const repeated = await settle(transport(new URL('http://localhost/api/v1/me/orders/102/cancel'), { method: 'POST', headers }))
+    expect(repeated.status).toBe(409)
+    expect(await json(repeated)).toMatchObject({ error: { code: 'ORDER_STATE_CONFLICT', details: { current_status: 'CANCELLED' } } })
+    expect((await settle(transport(new URL('http://localhost/api/v1/me/orders/101/cancel'), { method: 'POST', headers }))).status).toBe(409)
+
+    const restored = createFixtureTransport('success', storage)
+    expect(await json(await settle(restored(new URL('http://localhost/api/v1/me/orders/102'))))).toMatchObject({ status: 'CANCELLED', reserved_until: null })
   })
 
   it('restores and ends a session while rotating CSRF after each session change', async () => {
