@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../app/router/routes'
 import { createFixtureTransport } from '../shared/api/testing/transport'
+import { checkoutAttemptStorageKey } from '../shared/lib/checkout-attempt-storage'
 
 function setup(path: '/login' | '/register') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -15,12 +16,14 @@ function setup(path: '/login' | '/register') {
 
 describe('auth pages', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     const transport = createFixtureTransport()
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
     vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init)))
   })
 
   afterEach(() => {
+    sessionStorage.clear()
     document.cookie = 'csrf_token=; Max-Age=0; Path=/'
     document.cookie = 'fixture_session=; Max-Age=0; Path=/'
     vi.unstubAllGlobals()
@@ -43,6 +46,7 @@ describe('auth pages', () => {
   })
 
   it('submits normalized login data once and opens the restored profile', async () => {
+    sessionStorage.setItem(checkoutAttemptStorageKey, '{"pending":true}')
     const router = setup('/login')
     await screen.findByRole('heading', { level: 1, name: 'Вход' })
     const main = within(screen.getByRole('main'))
@@ -57,6 +61,7 @@ describe('auth pages', () => {
     expect(JSON.parse(loginCalls[0]![1]?.body as string)).toEqual({ email: 'customer@example.com', password: 'Midori123' })
     expect(screen.getByText('Анна Соколова')).toBeVisible()
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Профиль' })).toHaveAttribute('href', '/profile')
+    expect(sessionStorage.getItem(checkoutAttemptStorageKey)).toBeNull()
   })
 
   it('shows the authoritative result after merging a guest cart', async () => {

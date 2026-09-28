@@ -85,6 +85,7 @@ function storedCart(storage: FixtureCartStorage | undefined, storageKey: string)
 export function createFixtureTransport(scenario: CatalogScenario = 'success', storage?: FixtureCartStorage): Transport {
   const guestCart = storedCart(storage, fixtureGuestCartStorageKey)
   const accountCart = storedCart(storage, fixtureAccountCartStorageKey)
+  const createdOrders = new Map<string, { canonicalBody: string; publicId: string }>()
   const persistCart = (cart: Map<number, number>, storageKey: string) => {
     if (!storage) return
     try {
@@ -153,10 +154,12 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     const authRegister = url.pathname.endsWith('/auth/register')
     const authLogout = url.pathname.endsWith('/auth/logout')
     const authLogoutAll = url.pathname.endsWith('/auth/logout-all')
+    const checkoutPreview = url.pathname.endsWith('/checkout/preview')
+    const orders = url.pathname.endsWith('/orders')
     const cartRoot = url.pathname.endsWith('/cart')
     const cartItems = url.pathname.endsWith('/cart/items')
     const cartItemMatch = url.pathname.match(/\/cart\/items\/(\d+)$/)
-    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !cartRoot && !cartItems && !cartItemMatch) {
+    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !checkoutPreview && !orders && !cartRoot && !cartItems && !cartItemMatch) {
       return Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'Тестовый ответ не задан.' } }, { status: 501 })
     }
     const signal = init?.signal
@@ -207,6 +210,63 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       if (password.length < 8) return error('VALIDATION_ERROR', 'Некорректный пароль.', 422, { fields: { password: 'TOO_SHORT' } })
       if (email.toLowerCase() === 'customer@example.com') return error('EMAIL_ALREADY_REGISTERED', 'Адрес уже используется.', 409, { fields: { email: 'ALREADY_REGISTERED' } })
       return Response.json({ registered: true }, { status: 201 })
+    }
+    if (checkoutPreview) {
+      if (method !== 'POST') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
+      if (new Headers(init?.headers).get('X-CSRF-Token') !== currentCsrfToken()) return error('CSRF_INVALID', 'Защитная сессия недействительна.', 403)
+      if (scenario === 'error') return error('UNAVAILABLE', 'Проверка заказа временно недоступна.', 503)
+      return cartResponse()
+    }
+    if (orders) {
+      if (method !== 'POST') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
+      if (new Headers(init?.headers).get('X-CSRF-Token') !== currentCsrfToken()) return error('CSRF_INVALID', 'Защитная сессия недействительна.', 403)
+      if (scenario === 'error') return error('UNAVAILABLE', 'Создание заказа временно недоступно.', 503)
+      const body = requestBody(init)
+      const requestId = body?.client_request_id
+      const items = body?.items
+      if (typeof requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)
+        || typeof body?.customer_name !== 'string' || typeof body?.phone !== 'string'
+        || body?.payment_method !== 'PAY_ON_PICKUP' || !Array.isArray(items) || items.length === 0) {
+        return error('VALIDATION_ERROR', 'Проверьте данные заказа.', 422)
+      }
+      const { client_request_id: ignoredRequestId, ...canonicalValue } = body
+      void ignoredRequestId
+      const canonicalBody = JSON.stringify(canonicalValue)
+      const existing = createdOrders.get(requestId)
+      if (existing) {
+        if (existing.canonicalBody !== canonicalBody) return error('IDEMPOTENCY_CONFLICT', 'Ключ уже использован с другими данными.', 409)
+        return Response.json({ public_id: existing.publicId })
+      }
+      const contactFields: Record<string, string> = {}
+      if (body.customer_name.trim().length < 2 || body.customer_name.length > 100) contactFields.customer_name = 'INVALID'
+      const phoneDigits = body.phone.replace(/\D/g, '')
+      if (phoneDigits.length < 10 || phoneDigits.length > 15) contactFields.phone = 'INVALID'
+      if (body.email !== null && (typeof body.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email))) contactFields.email = 'INVALID'
+      if (body.comment !== null && (typeof body.comment !== 'string' || body.comment.length > 500)) contactFields.comment = 'INVALID'
+      if (Object.keys(contactFields).length > 0) return error('VALIDATION_ERROR', 'Проверьте контактные данные.', 422, { fields: contactFields })
+
+      const requestedItems = new Map<number, number>()
+      for (const item of items) {
+        if (typeof item !== 'object' || item === null || Array.isArray(item)) return error('VALIDATION_ERROR', 'Проверьте состав заказа.', 422)
+        const skuId = 'sku_id' in item ? item.sku_id : undefined
+        const quantity = 'quantity' in item ? item.quantity : undefined
+        if (typeof skuId !== 'number' || !Number.isSafeInteger(skuId) || skuId <= 0 || typeof quantity !== 'number' || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99 || requestedItems.has(skuId)) {
+          return error('VALIDATION_ERROR', 'Проверьте состав заказа.', 422)
+        }
+        const product = productFixtures.find((candidate) => candidate.id * 10 + 1 === skuId)
+        if (!product || !product.active || !product.available) return error('SKU_UNAVAILABLE', 'Товар больше недоступен.', 409)
+        if (quantity > fixtureQuantityLimit(product.id)) return error('QUANTITY_CONFLICT', 'Количество товара изменилось.', 409)
+        requestedItems.set(skuId, quantity)
+      }
+      const cart = activeCart()
+      if (cart.size !== requestedItems.size || [...requestedItems].some(([skuId, quantity]) => cart.get(skuId) !== quantity)) {
+        return error('CART_CHANGED', 'Корзина изменилась.', 409)
+      }
+      const publicId = `30000000-0000-4000-8000-${String(createdOrders.size + 1).padStart(12, '0')}`
+      createdOrders.set(requestId, { canonicalBody, publicId })
+      cart.clear()
+      persistCart(cart, cart === accountCart ? fixtureAccountCartStorageKey : fixtureGuestCartStorageKey)
+      return Response.json({ public_id: publicId }, { status: 201 })
     }
     if (cartRoot || cartItems || cartItemMatch) {
       const cart = activeCart()

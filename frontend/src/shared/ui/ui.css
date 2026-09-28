@@ -13,6 +13,7 @@
 .ui-control::placeholder { color: var(--color-text-muted); opacity: 1; }
 .ui-control:disabled { color: var(--color-text-muted); background: var(--color-surface-muted); cursor: not-allowed; }
 .ui-control[aria-invalid="true"] { border-color: var(--color-accent); border-width: 2px; }
+.ui-textarea { min-height: 7rem; resize: vertical; }
 .ui-field__hint, .ui-field__error { font-size: var(--font-size-sm); }
 .ui-field__hint { color: var(--color-text-muted); }
 .ui-field__error { color: var(--color-accent); }

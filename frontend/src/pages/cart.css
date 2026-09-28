@@ -34,6 +34,7 @@
 .cart-summary__total { margin-top: var(--space-5); color: var(--color-heading); font-size: clamp(1.75rem, 3vw, 2.25rem); font-weight: 700; line-height: 1; }
 .cart-summary__quantity { margin-top: var(--space-3); color: var(--color-text-muted); }
 .cart-summary__warning { margin-top: var(--space-5); padding-top: var(--space-5); border-top: var(--border-width) solid var(--color-border); color: var(--color-accent); }
+.cart-summary__checkout { width: 100%; margin-top: var(--space-5); }
 
 @media (max-width: 55.999rem) {
   .cart-content { grid-template-columns: 1fr; }

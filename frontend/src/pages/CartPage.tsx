@@ -65,7 +65,7 @@ export function CartPage() {
         <h2 id="cart-total-title">Итого</h2>
         <p className="cart-summary__total">{currency.format(Number(cart.data.total))}</p>
         <p className="cart-summary__quantity">{cart.data.total_quantity} шт.</p>
-        {cart.data.items.some((item) => !item.available) && <p className="cart-summary__warning">В корзине есть недоступные товары.</p>}
+        {cart.data.items.some((item) => !item.available) ? <><p id="cart-checkout-warning" className="cart-summary__warning">В корзине есть недоступные товары.</p><Button className="cart-summary__checkout" disabled aria-describedby="cart-checkout-warning">Перейти к оформлению</Button></> : <Link className="ui-button ui-button--primary cart-summary__checkout" to="/checkout">Перейти к оформлению</Link>}
       </aside>
     </div>}
   </div>

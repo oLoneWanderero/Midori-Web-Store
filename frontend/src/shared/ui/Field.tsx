@@ -37,3 +37,13 @@ export function Select({ label, hint, error, id, className = '', 'aria-described
     </Field>
   )
 }
+
+export function Textarea({ label, hint, error, id, className = '', 'aria-describedby': describedBy, ...props }: ComponentPropsWithRef<'textarea'> & FieldProps) {
+  const generatedId = useId()
+  const fieldId = id ?? generatedId
+  return (
+    <Field id={fieldId} label={label} hint={hint} error={error}>
+      <textarea {...props} id={fieldId} className={`ui-control ui-textarea ${className}`} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={descriptionIds(fieldId, hint, error, describedBy)} />
+    </Field>
+  )
+}

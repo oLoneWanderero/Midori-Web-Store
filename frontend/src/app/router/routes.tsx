@@ -22,6 +22,8 @@ export const routes: RouteObject[] = [
       { path: '/catalog/:categorySlug', element: <CatalogPage /> },
       { path: '/products/:productSlug', element: <ProductPage /> },
       { path: '/cart', element: <CartPage /> },
+      { path: '/checkout', lazy: async () => ({ Component: (await import('../../pages/CheckoutPage')).CheckoutPage }) },
+      { path: '/order/:publicId', lazy: async () => ({ Component: (await import('../../pages/OrderCreatedPage')).OrderCreatedPage }) },
       { path: '/login', lazy: async () => ({ Component: (await import('../../pages/LoginPage')).LoginPage }) },
       { path: '/register', lazy: async () => ({ Component: (await import('../../pages/RegisterPage')).RegisterPage }) },
       {

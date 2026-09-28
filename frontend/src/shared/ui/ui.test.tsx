@@ -2,7 +2,7 @@ import { createRef, StrictMode, useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Button, Dialog, Drawer, EmptyState, ErrorState, Input, LoadingState, Select } from './index'
+import { Button, Dialog, Drawer, EmptyState, ErrorState, Input, LoadingState, Select, Textarea } from './index'
 
 describe('shared controls', () => {
   it('does not submit implicitly and blocks repeated clicks while loading', async () => {
@@ -34,11 +34,14 @@ describe('shared controls', () => {
   })
 
   it('keeps field ids unique and supports native select changes and disabled fields', async () => {
-    render(<><Input label="Имя" /><Input label="Фамилия" disabled /><Select label="Порядок" defaultValue="asc"><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></Select></>)
+    render(<><Input label="Имя" /><Input label="Фамилия" disabled /><Select label="Порядок" defaultValue="asc"><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></Select><Textarea label="Комментарий" hint="Необязательное поле" /></>)
     expect(screen.getByLabelText('Имя').id).not.toBe(screen.getByLabelText('Фамилия').id)
     expect(screen.getByLabelText('Фамилия')).toBeDisabled()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Порядок' }), 'desc')
     expect(screen.getByRole('combobox')).toHaveValue('desc')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Комментарий' }), 'Позвоните перед выдачей')
+    expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveValue('Позвоните перед выдачей')
+    expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveAccessibleDescription('Необязательное поле')
   })
 
   it('announces loading and errors and invokes retry only when available', async () => {
