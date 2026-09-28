@@ -362,4 +362,47 @@ describe('catalog fixture transport', () => {
     const created = await settle(transport(new URL('http://localhost/api/v1/auth/register'), { method: 'POST', headers, body: JSON.stringify({ name: 'Анна', email: 'anna@example.com', password: 'password1' }) }))
     expect(created.status).toBe(201)
   })
+
+  it('allows staff and admin sessions to read a filtered paginated order queue', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+
+    const anonymous = await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10')))
+    expect(anonymous.status).toBe(401)
+
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const customer = await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10')))
+    expect(customer.status).toBe(403)
+
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const first = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10')))) as { items: { id: number }[]; total: number }
+    expect(first.total).toBe(13)
+    expect(first.items).toHaveLength(10)
+    expect(first.items[0]?.id).toBe(220)
+
+    const ready = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10&status=READY')))) as { items: { status: string }[]; total: number }
+    expect(ready.total).toBe(3)
+    expect(ready.items.every((order) => order.status === 'READY')).toBe(true)
+
+    document.cookie = 'fixture_session=admin; Path=/; SameSite=Lax'
+    const second = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=2&page_size=10')))) as { items: unknown[]; page: number }
+    expect(second).toMatchObject({ page: 2 })
+    expect(second.items).toHaveLength(3)
+  })
+
+  it('creates staff and admin fixture sessions through the normal login flow', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const login = (email: string, token: string) => transport(new URL('http://localhost/api/v1/auth/login'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token }, body: JSON.stringify({ email, password: 'Midori123' }),
+    })
+
+    expect((await settle(login('staff@example.com', 'fixture-csrf-token'))).status).toBe(200)
+    expect(await json(await settle(transport(new URL('http://localhost/api/v1/auth/me'))))).toMatchObject({ email: 'staff@example.com', role: 'STAFF' })
+    expect((await settle(login('admin@example.com', 'fixture-csrf-token-rotated'))).status).toBe(200)
+    expect(await json(await settle(transport(new URL('http://localhost/api/v1/auth/me'))))).toMatchObject({ email: 'admin@example.com', role: 'ADMIN' })
+  })
 })

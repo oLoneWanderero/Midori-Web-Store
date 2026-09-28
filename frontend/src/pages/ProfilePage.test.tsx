@@ -54,6 +54,22 @@ describe('profile page', () => {
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Профиль' })).toHaveAttribute('href', '/profile')
   })
 
+  it('keeps a staff profile editable without showing customer order history', async () => {
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const transport = createFixtureTransport()
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init)))
+    setup()
+
+    const main = within(await screen.findByRole('main'))
+    expect(await main.findByText('staff@example.com')).toBeVisible()
+    expect(main.queryByRole('link', { name: 'История заказов' })).not.toBeInTheDocument()
+    await userEvent.click(main.getByRole('button', { name: 'Изменить' }))
+    await userEvent.clear(main.getByLabelText('Имя'))
+    await userEvent.type(main.getByLabelText('Имя'), 'Ирина Новая')
+    await userEvent.click(main.getByRole('button', { name: 'Сохранить' }))
+    expect(await main.findByText('Ирина Новая')).toBeVisible()
+  })
+
   it('edits profile contacts and updates the current-user cache', async () => {
     document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
     const transport = createFixtureTransport()

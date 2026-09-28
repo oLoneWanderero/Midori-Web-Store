@@ -15,7 +15,9 @@ type FixturePublicOrder = {
   currency: 'RUB'
 }
 type FixtureCreatedOrder = { canonicalBody: string; publicId: string }
-type FixtureProfile = { id: number; name: string; email: string; role: 'CUSTOMER' }
+type FixtureRole = 'CUSTOMER' | 'STAFF' | 'ADMIN'
+type FixtureProfile = { id: number; name: string; email: string; role: FixtureRole }
+type FixtureStaffOrder = Pick<FixturePublicOrder, 'public_id' | 'status' | 'created_at' | 'reserved_until' | 'total_quantity' | 'total' | 'currency'> & { id: number }
 type FixtureAccountOrder = FixturePublicOrder & {
   id: number
   customer_name: string
@@ -40,6 +42,27 @@ const defaultFixtureProfile: FixtureProfile = {
   email: 'customer@example.com',
   role: 'CUSTOMER',
 } as const
+const fixtureProfiles = {
+  staff: { id: 2, name: 'Ирина Морозова', email: 'staff@example.com', role: 'STAFF' },
+  admin: { id: 3, name: 'Мария Волкова', email: 'admin@example.com', role: 'ADMIN' },
+} as const satisfies Record<'staff' | 'admin', FixtureProfile>
+
+const staffOrderStatuses = ['NEW', 'ASSEMBLING', 'READY', 'NEW', 'READY', 'COMPLETED', 'ASSEMBLING', 'CANCELLED', 'NEW', 'EXPIRED', 'READY', 'COMPLETED', 'NEW'] as const
+const seededStaffOrders: FixtureStaffOrder[] = staffOrderStatuses.map((status, index) => {
+  const id = 220 - index
+  const createdAt = new Date(Date.UTC(2026, 8, 28 - index, 2 + (index % 5), 15))
+  const activeReservation = status === 'NEW' || status === 'ASSEMBLING' || status === 'READY'
+  return {
+    id,
+    public_id: `50000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
+    status,
+    created_at: createdAt.toISOString(),
+    reserved_until: activeReservation ? new Date(createdAt.getTime() + 48 * 60 * 60 * 1000).toISOString() : null,
+    total_quantity: (index % 4) + 1,
+    total: `${450 + index * 125}.00`,
+    currency: 'RUB',
+  }
+})
 
 const seededAccountOrders: FixtureAccountOrder[] = [
   {
@@ -211,7 +234,17 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
   const createdOrders = new Map<string, FixtureCreatedOrder>()
   const publicOrders = storedPublicOrders(storage)
   let currentProfile = storedProfile(storage)
+  const roleProfiles: Record<'staff' | 'admin', FixtureProfile> = {
+    staff: { ...fixtureProfiles.staff },
+    admin: { ...fixtureProfiles.admin },
+  }
   const accountOrderRecords = storedAccountOrders(storage)
+  const sessionProfile = () => {
+    const session = readCookie(fixtureSessionCookieName)
+    if (session === 'customer') return currentProfile
+    if (session === 'staff' || session === 'admin') return roleProfiles[session]
+    return undefined
+  }
   const persistCart = (cart: Map<number, number>, storageKey: string) => {
     if (!storage) return
     try {
@@ -320,13 +353,14 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     const accountOrdersRoot = url.pathname.endsWith('/me/orders')
     const accountOrderCancelMatch = url.pathname.match(/\/me\/orders\/(\d+)\/cancel$/)
     const accountOrderMatch = url.pathname.match(/\/me\/orders\/(\d+)$/)
+    const staffOrdersRoot = url.pathname.endsWith('/staff/orders')
     const checkoutPreview = url.pathname.endsWith('/checkout/preview')
-    const orders = url.pathname.endsWith('/orders')
+    const orders = !staffOrdersRoot && url.pathname.endsWith('/orders')
     const publicOrderMatch = url.pathname.match(/\/orders\/public\/([^/]+)$/)
     const cartRoot = url.pathname.endsWith('/cart')
     const cartItems = url.pathname.endsWith('/cart/items')
     const cartItemMatch = url.pathname.match(/\/cart\/items\/(\d+)$/)
-    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
+    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !staffOrdersRoot && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
       return Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'Тестовый ответ не задан.' } }, { status: 501 })
     }
     const signal = init?.signal
@@ -348,7 +382,8 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       return order ? Response.json(order) : error('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
     }
     if (profile) {
-      if (readCookie(fixtureSessionCookieName) !== 'customer') return error('AUTH_REQUIRED', 'Требуется вход.', 401)
+      const session = readCookie(fixtureSessionCookieName)
+      if (!sessionProfile()) return error('AUTH_REQUIRED', 'Требуется вход.', 401)
       if (method !== 'PATCH') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       if (new Headers(init?.headers).get('X-CSRF-Token') !== currentCsrfToken()) return error('CSRF_INVALID', 'Защитная сессия недействительна.', 403)
       if (scenario === 'error') return error('UNAVAILABLE', 'Профиль временно недоступен.', 503)
@@ -363,9 +398,16 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fields.email = 'INVALID'
       else if (email === 'used@example.com') fields.email = 'ALREADY_REGISTERED'
       if (Object.keys(fields).length > 0) return error('VALIDATION_ERROR', 'Проверьте контактные данные.', 422, { fields })
-      currentProfile = { ...currentProfile, name, email }
-      persistProfile()
-      return Response.json(currentProfile)
+      if (session === 'customer') {
+        currentProfile = { ...currentProfile, name, email }
+        persistProfile()
+        return Response.json(currentProfile)
+      }
+      if (session === 'staff' || session === 'admin') {
+        roleProfiles[session] = { ...roleProfiles[session], name, email }
+        return Response.json(roleProfiles[session])
+      }
+      return error('AUTH_REQUIRED', 'Требуется вход.', 401)
     }
     if (accountOrderCancelMatch) {
       if (readCookie(fixtureSessionCookieName) !== 'customer') return error('AUTH_REQUIRED', 'Требуется вход.', 401)
@@ -401,12 +443,28 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       const items = sorted.slice((page - 1) * pageSize, page * pageSize).map(({ id, public_id, status, created_at, reserved_until, total_quantity, total, currency }) => ({ id, public_id, status, created_at, reserved_until, total_quantity, total, currency }))
       return Response.json({ items, total: sorted.length, page, page_size: pageSize })
     }
+    if (staffOrdersRoot) {
+      const staff = sessionProfile()
+      if (!staff) return error('AUTH_REQUIRED', 'Требуется вход.', 401)
+      if (staff.role !== 'STAFF' && staff.role !== 'ADMIN') return error('FORBIDDEN', 'Недостаточно прав.', 403)
+      if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
+      if (scenario === 'error') return error('UNAVAILABLE', 'Список заказов временно недоступен.', 503)
+      const page = Number(url.searchParams.get('page') ?? '1')
+      const pageSize = Number(url.searchParams.get('page_size') ?? '10')
+      const status = url.searchParams.get('status')
+      if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100
+        || (status !== null && !['NEW', 'ASSEMBLING', 'READY', 'COMPLETED', 'CANCELLED', 'EXPIRED'].includes(status))) {
+        return error('VALIDATION_ERROR', 'Некорректные параметры списка.', 422)
+      }
+      const filtered = scenario === 'empty' ? [] : seededStaffOrders.filter((order) => status === null || order.status === status)
+      const items = filtered.slice((page - 1) * pageSize, page * pageSize)
+      return Response.json({ items, total: filtered.length, page, page_size: pageSize })
+    }
     if (authMe) {
       if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       if (scenario === 'error') return error('UNAVAILABLE', 'Сервис аккаунтов временно недоступен.', 503)
-      return readCookie(fixtureSessionCookieName) === 'customer'
-        ? Response.json(currentProfile)
-        : error('AUTH_REQUIRED', 'Требуется вход.', 401)
+      const current = sessionProfile()
+      return current ? Response.json(current) : error('AUTH_REQUIRED', 'Требуется вход.', 401)
     }
     if (authLogout || authLogoutAll) {
       if (method !== 'POST') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
@@ -426,16 +484,18 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       if (!email.includes('@')) return error('VALIDATION_ERROR', 'Некорректная почта.', 422, { fields: { email: 'INVALID' } })
       if (!password) return error('VALIDATION_ERROR', 'Пароль обязателен.', 422, { fields: { password: 'REQUIRED' } })
       if (authLogin) {
-        if (email.toLowerCase() !== 'customer@example.com' || password !== 'Midori123') return error('INVALID_CREDENTIALS', 'Учетные данные не совпали.', 401)
-        const cartMerge = mergeGuestCart()
-        writeCookie(fixtureSessionCookieName, 'customer')
+        const sessionsByEmail = { 'customer@example.com': 'customer', 'staff@example.com': 'staff', 'admin@example.com': 'admin' } as const
+        const session = sessionsByEmail[email.toLowerCase() as keyof typeof sessionsByEmail]
+        if (!session || password !== 'Midori123') return error('INVALID_CREDENTIALS', 'Учетные данные не совпали.', 401)
+        const cartMerge = session === 'customer' ? mergeGuestCart() : { guest_item_count: 0, merged_item_count: 0, adjusted_item_count: 0, removed_item_count: 0 }
+        writeCookie(fixtureSessionCookieName, session)
         rotateCsrfCookie()
-        return Response.json({ cart: cartValue(accountCart), cart_merge: cartMerge })
+        return Response.json({ cart: cartValue(session === 'customer' ? accountCart : guestCart), cart_merge: cartMerge })
       }
       const name = typeof body?.name === 'string' ? body.name.trim() : ''
       if (name.length < 2) return error('VALIDATION_ERROR', 'Некорректное имя.', 422, { fields: { name: 'TOO_SHORT' } })
       if (password.length < 8) return error('VALIDATION_ERROR', 'Некорректный пароль.', 422, { fields: { password: 'TOO_SHORT' } })
-      if (email.toLowerCase() === 'customer@example.com') return error('EMAIL_ALREADY_REGISTERED', 'Адрес уже используется.', 409, { fields: { email: 'ALREADY_REGISTERED' } })
+      if (['customer@example.com', 'staff@example.com', 'admin@example.com'].includes(email.toLowerCase())) return error('EMAIL_ALREADY_REGISTERED', 'Адрес уже используется.', 409, { fields: { email: 'ALREADY_REGISTERED' } })
       return Response.json({ registered: true }, { status: 201 })
     }
     if (checkoutPreview) {

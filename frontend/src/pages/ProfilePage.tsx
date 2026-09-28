@@ -104,10 +104,10 @@ export function ProfilePage() {
     <Breadcrumbs items={[{ label: 'Главная', to: '/' }, { label: 'Профиль' }]} />
     <div className="profile-page__heading"><p className="eyebrow">АККАУНТ</p><h1>Профиль</h1></div>
     <ProfileData user={currentUser.data} />
-    <section className="profile-card profile-orders-link" aria-labelledby="profile-orders-title">
+    {currentUser.data.role === 'CUSTOMER' && <section className="profile-card profile-orders-link" aria-labelledby="profile-orders-title">
       <div><h2 id="profile-orders-title">Заказы</h2><p>Просматривайте состав, сумму и актуальное состояние своих заказов.</p></div>
       <Link className="ui-button ui-button--secondary" to="/profile/orders">История заказов</Link>
-    </section>
+    </section>}
     <section className="profile-card profile-sessions" aria-labelledby="profile-sessions-title">
       <div><h2 id="profile-sessions-title">Сеансы входа</h2><p>Можно завершить текущий сеанс или выйти из аккаунта на всех устройствах.</p></div>
       {error && <p className="profile-sessions__error" role="alert">{sessionError(error)}</p>}

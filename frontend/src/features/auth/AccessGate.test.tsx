@@ -37,14 +37,14 @@ describe('protected routes', () => {
   it('does not render protected content while access is being checked', async () => {
     setup('/staff', () => new Promise<Response>(() => undefined))
     expect(await screen.findByText('Проверяем доступ…')).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'Рабочий раздел' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Заказы магазина' })).not.toBeInTheDocument()
   })
 
   it.each([
     ['CUSTOMER', '/staff', 'Недостаточно прав'],
-    ['STAFF', '/staff', 'Рабочий раздел'],
+    ['STAFF', '/staff', 'Заказы магазина'],
     ['STAFF', '/admin', 'Недостаточно прав'],
-    ['ADMIN', '/staff', 'Рабочий раздел'],
+    ['ADMIN', '/staff', 'Заказы магазина'],
     ['ADMIN', '/admin', 'Управление магазином'],
   ] as const)('applies the %s role to %s', async (role, path, heading) => {
     setup(path, async () => Response.json(user(role)))
@@ -88,7 +88,7 @@ describe('protected routes', () => {
     expect(screen.queryByText('private infrastructure detail')).not.toBeInTheDocument()
     failed = false
     await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Рабочий раздел' })).toBeVisible()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Заказы магазина' })).toBeVisible()
   })
 
   it('returns to a protected route after login and then applies its role check', async () => {
