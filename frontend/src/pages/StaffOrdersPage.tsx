@@ -37,12 +37,12 @@ export function StaffOrdersPage() {
         <h1>Заказы магазина</h1>
         <p>Очередь предварительных заказов для сборки и выдачи.</p>
       </header>
-      <div className="staff-orders-filter">
+      <div className="staff-orders-tools"><Link className="ui-button ui-button--secondary" to="/staff/products">Ассортимент</Link><div className="staff-orders-filter">
         <Select label="Статус заказа" value={statusFilter?.toLowerCase() ?? ''} onChange={(event) => changeStatus(event.target.value)}>
           <option value="">Все статусы</option>
           {orderStatuses.map((status) => <option key={status} value={status.toLowerCase()}>{orderStatusPresentation[status].label}</option>)}
         </Select>
-      </div>
+      </div></div>
     </div>
 
     {orders.data && !accessError && <OrderSyncNotice failed={orders.isRefetchError} fetching={orders.isFetching} onRetry={() => { void orders.refetch() }} />}

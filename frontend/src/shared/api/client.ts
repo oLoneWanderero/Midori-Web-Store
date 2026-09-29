@@ -44,7 +44,9 @@ export function createApiClient({ baseUrl, transport = globalThis.fetch, getCsrf
     const headers = new Headers({ Accept: 'application/json' })
     const init: RequestInit = { method, headers, credentials: 'include', redirect: 'error' }
     if (options.signal) init.signal = options.signal
-    if (options.body !== undefined) {
+    if (options.body instanceof FormData) {
+      init.body = options.body
+    } else if (options.body !== undefined) {
       headers.set('Content-Type', 'application/json')
       init.body = JSON.stringify(options.body)
     }

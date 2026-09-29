@@ -468,6 +468,35 @@ describe('catalog fixture transport', () => {
     expect(current.history.at(-1)).toEqual(expect.objectContaining({ status: 'EXPIRED', actor_type: 'SYSTEM', actor_name: null }))
   })
 
+  it('creates and publishes one-SKU products into the public catalog', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    const createdResponse = await settle(transport(new URL('http://localhost/api/v1/staff/products'), {
+      method: 'POST', headers, body: JSON.stringify({
+        name: 'Маска Hikari', slug: 'face-mask-hikari', description: 'Тканевая маска.', category_id: 2, brand_id: 1,
+        country_of_origin: 'Япония', manufacturer: 'Hikari Labs', ingredients: 'Ткань и сыворотка.',
+        sku: { sku: 'MID-HIKARI-01', barcode: null, net_quantity: '1', net_unit: 'PCS', price: '390.00' },
+      }),
+    }))
+    expect(createdResponse.status).toBe(201)
+    const created = await json(createdResponse) as { id: number; status: string }
+    expect(created).toMatchObject({ id: 31, status: 'DRAFT' })
+
+    const files = new FormData()
+    files.append('files', new File(['image'], 'hikari.webp', { type: 'image/webp' }))
+    const upload = await settle(transport(new URL(`http://localhost/api/v1/staff/products/${created.id}/images`), { method: 'POST', headers: { 'X-CSRF-Token': 'fixture-csrf-token' }, body: files }))
+    expect(await json(upload)).toMatchObject({ images: [{ alt: 'hikari', is_primary: true }] })
+
+    const publish = await settle(transport(new URL(`http://localhost/api/v1/staff/products/${created.id}/publish`), { method: 'POST', headers: { 'X-CSRF-Token': 'fixture-csrf-token' } }))
+    expect(await json(publish)).toMatchObject({ status: 'PUBLISHED' })
+    const catalog = await json(await settle(transport(new URL('http://localhost/api/v1/products?q=Маска+Hikari&page=1&page_size=12')))) as { items: { name: string }[] }
+    expect(catalog.items).toEqual([expect.objectContaining({ name: 'Маска Hikari' })])
+  })
+
   it('creates staff and admin fixture sessions through the normal login flow', async () => {
     vi.useFakeTimers()
     const transport = createFixtureTransport()

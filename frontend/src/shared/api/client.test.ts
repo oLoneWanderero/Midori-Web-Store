@@ -26,6 +26,19 @@ describe('API client', () => {
     expect(transport.mock.calls[0]![1]?.body).toBe('{"sku_id":1,"quantity":2}')
   })
 
+  it('sends FormData without overriding the multipart content type', async () => {
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ uploaded: true }))
+    const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => 'csrf-token' })
+    const body = new FormData()
+    body.append('files', new File(['image'], 'product.webp', { type: 'image/webp' }))
+
+    await expect(client.request('/staff/products/1/images', { method: 'POST', body })).resolves.toEqual({ uploaded: true })
+    const init = transport.mock.calls[0]![1]
+    expect(init?.body).toBe(body)
+    expect(new Headers(init?.headers).has('Content-Type')).toBe(false)
+    expect(new Headers(init?.headers).get('X-CSRF-Token')).toBe('csrf-token')
+  })
+
   it('prepares a guest session before the first mutation and reuses its CSRF token', async () => {
     let token: string | undefined
     const transport = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {

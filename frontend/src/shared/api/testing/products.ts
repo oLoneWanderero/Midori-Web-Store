@@ -18,8 +18,24 @@ const templates = [
   { name: 'Чай улун', slug: 'oolong-tea', category: 'tea', description: 'Листовой улун с ровным ароматом и мягким послевкусием.', ingredients: 'Листья чая улун.', image: 'tea', package: ['100', 'G'], characteristics: [{ label: 'Вид чая', value: 'Улун' }] },
 ] as const
 
+export type FixtureProduct = {
+  id: number
+  slug: string
+  name: string
+  brand: string
+  brand_slug: string
+  country: string
+  country_code: string
+  category: string
+  price: string
+  image_url: string
+  available: boolean
+  active: boolean
+  template: { description: string; ingredients: string; image: string; package: readonly [string, string]; characteristics: readonly { label: string; value: string }[] }
+}
+
 // Deterministic read-only fixtures. No stock, reservation, or checkout logic.
-export const productFixtures = Array.from({ length: 30 }, (_, index) => {
+export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, index) => {
   const template = templates[index % templates.length]!
   const brand = filterFixture.brands[index % 3]!
   const country = filterFixture.countries[Math.floor(index / 3) % 3]!
@@ -40,7 +56,7 @@ export const productFixtures = Array.from({ length: 30 }, (_, index) => {
   }
 })
 
-export function fixtureProductPage(params: URLSearchParams, empty = false) {
+export function fixtureProductPage(params: URLSearchParams, empty = false, source: readonly FixtureProduct[] = productFixtures) {
   const category = params.get('category')
   const categories = new Set<string>()
   if (category) {
@@ -56,7 +72,7 @@ export function fixtureProductPage(params: URLSearchParams, empty = false) {
   const country = params.get('country')
   const min = params.get('price_min')
   const max = params.get('price_max')
-  const items = (empty ? [] : productFixtures).filter((item) =>
+  const items = (empty ? [] : [...source]).filter((item) =>
     (!category || categories.has(item.category)) && (!q || `${item.name} ${item.brand}`.toLocaleLowerCase('ru-RU').includes(q)) &&
     (!brand || item.brand_slug === brand) && (!country || item.country_code === country) &&
     (!min || Number(item.price) >= Number(min)) && (!max || Number(item.price) <= Number(max)) &&
@@ -68,8 +84,8 @@ export function fixtureProductPage(params: URLSearchParams, empty = false) {
   return { items: items.slice((page - 1) * pageSize, page * pageSize).map(({ id, slug, name, brand, country, price, image_url, available }) => ({ id, slug, name, brand, country, price, image_url, available })), total: items.length, page, page_size: pageSize }
 }
 
-export function fixtureProductDetail(slug: string) {
-  const product = productFixtures.find((item) => item.slug === slug)
+export function fixtureProductDetail(slug: string, source: readonly FixtureProduct[] = productFixtures) {
+  const product = source.find((item) => item.slug === slug)
   if (!product) return undefined
   const category = categoryFixture.items.find((item) => item.slug === product.category)!
   const productPackage = product.template.package
