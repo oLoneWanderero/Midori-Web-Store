@@ -497,6 +497,32 @@ describe('catalog fixture transport', () => {
     expect(catalog.items).toEqual([expect.objectContaining({ name: 'Маска Hikari' })])
   })
 
+  it('records stock operations without consuming reserved units', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' }
+    const operation = (name: string, body: unknown) => settle(transport(new URL(`http://localhost/api/v1/staff/inventory/41/${name}`), { method: 'POST', headers, body: JSON.stringify(body) }))
+
+    expect(await json(await settle(transport(new URL('http://localhost/api/v1/staff/inventory/41'))))).toMatchObject({ on_hand: 12, reserved: 2, available: 10 })
+    const blockedWriteOff = await operation('write-off', { quantity: 11, reason: 'Повреждение' })
+    expect(blockedWriteOff.status).toBe(409)
+    expect(await json(blockedWriteOff)).toMatchObject({ error: { code: 'INSUFFICIENT_AVAILABLE_STOCK', details: { available: 10, reserved: 2 } } })
+    expect((await operation('adjust', { actual_on_hand: 1, reason: 'Пересчёт' })).status).toBe(409)
+
+    expect(await json(await operation('receive', { quantity: 3, comment: 'Поставка №204' }))).toMatchObject({ on_hand: 15, reserved: 2, available: 13 })
+    expect(await json(await operation('write-off', { quantity: 4, reason: 'Повреждение упаковки' }))).toMatchObject({ on_hand: 11, reserved: 2, available: 9 })
+    expect(await json(await operation('adjust', { actual_on_hand: 13, reason: 'Инвентаризация' }))).toMatchObject({ on_hand: 13, reserved: 2, available: 11 })
+    const history = await json(await settle(transport(new URL('http://localhost/api/v1/staff/inventory/41/movements?page=1&page_size=10')))) as { items: { type: string; quantity: number }[] }
+    expect(history.items.slice(0, 3)).toEqual([
+      expect.objectContaining({ type: 'ADJUSTMENT', quantity: 2 }),
+      expect.objectContaining({ type: 'WRITE_OFF', quantity: -4 }),
+      expect.objectContaining({ type: 'RECEIPT', quantity: 3 }),
+    ])
+  })
+
   it('creates staff and admin fixture sessions through the normal login flow', async () => {
     vi.useFakeTimers()
     const transport = createFixtureTransport()

@@ -5,6 +5,7 @@
 .staff-orders-page__heading > p:last-child { max-width: var(--measure-text); margin-top: var(--space-3); color: var(--color-text-muted); }
 .staff-orders-filter .ui-field { margin: 0; }
 .staff-orders-tools { display: grid; justify-items: stretch; gap: var(--space-3); }
+.staff-orders-tools__links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .staff-order-list { display: grid; gap: var(--space-4); }
 .staff-order-row { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(25rem, 1.6fr) minmax(12rem, 16rem) auto; align-items: center; gap: var(--space-6); padding: var(--space-6); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
 .staff-order-row__identity h2 { margin-top: var(--space-2); font-size: var(--font-size-lg); }

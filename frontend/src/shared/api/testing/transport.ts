@@ -2,6 +2,7 @@ import type { Transport } from '../client'
 import { categoryFixture } from './categories'
 import { filterFixture, fixtureProductDetail, fixtureProductPage, productFixtures } from './products'
 import { createStaffProductFixture } from './staff-products'
+import { createStaffInventoryFixture } from './staff-inventory'
 
 export type CatalogScenario = 'success' | 'empty' | 'error' | 'slow'
 type FixtureCartStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -265,6 +266,7 @@ function storedAccountOrders(storage: FixtureCartStorage | undefined) {
 
 export function createFixtureTransport(scenario: CatalogScenario = 'success', storage?: FixtureCartStorage): Transport {
   const staffProductFixture = createStaffProductFixture()
+  const staffInventoryFixture = createStaffInventoryFixture(staffProductFixture.inventoryProducts)
   const guestCart = storedCart(storage, fixtureGuestCartStorageKey)
   const accountCart = storedCart(storage, fixtureAccountCartStorageKey)
   const createdOrders = new Map<string, FixtureCreatedOrder>()
@@ -404,7 +406,8 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     const cartItems = url.pathname.endsWith('/cart/items')
     const cartItemMatch = url.pathname.match(/\/cart\/items\/(\d+)$/)
     const staffProductEndpoint = url.pathname.includes('/staff/products') || url.pathname.endsWith('/staff/catalog/options')
-    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !staffOrdersRoot && !staffOrderMatch && !staffOrderCommandMatch && !staffProductEndpoint && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
+    const staffInventoryEndpoint = url.pathname.includes('/staff/inventory')
+    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !staffOrdersRoot && !staffOrderMatch && !staffOrderCommandMatch && !staffProductEndpoint && !staffInventoryEndpoint && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
       return Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'Тестовый ответ не задан.' } }, { status: 501 })
     }
     const signal = init?.signal
@@ -422,6 +425,11 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     if (staffProductEndpoint) {
       const staffProductResponse = await staffProductFixture.handle(url, init, sessionProfile()?.role, new Headers(init?.headers).get('X-CSRF-Token') === currentCsrfToken(), scenario)
       if (staffProductResponse) return staffProductResponse
+    }
+    if (staffInventoryEndpoint) {
+      const profile = sessionProfile()
+      const inventoryResponse = await staffInventoryFixture.handle(url, init, profile?.role, profile?.name, new Headers(init?.headers).get('X-CSRF-Token') === currentCsrfToken(), scenario)
+      if (inventoryResponse) return inventoryResponse
     }
     if (publicOrderMatch) {
       if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
@@ -706,9 +714,9 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     if (categories) return Response.json(categoryFixture)
     if (filters) return Response.json(filterFixture)
     if (detailMatch) {
-      const detail = scenario === 'empty' ? undefined : fixtureProductDetail(detailMatch[1]!, staffProductFixture.publicProducts())
+      const detail = scenario === 'empty' ? undefined : fixtureProductDetail(detailMatch[1]!, staffProductFixture.publicProducts(staffInventoryFixture.available))
       return detail ? Response.json(detail) : Response.json({ error: { code: 'NOT_FOUND', message: 'Товар не найден.' } }, { status: 404 })
     }
-    return Response.json(fixtureProductPage(url.searchParams, scenario === 'empty', staffProductFixture.publicProducts()))
+    return Response.json(fixtureProductPage(url.searchParams, scenario === 'empty', staffProductFixture.publicProducts(staffInventoryFixture.available)))
   }
 }

@@ -42,6 +42,8 @@ export const routes: RouteObject[] = [
           { path: '/staff/products', lazy: async () => ({ Component: (await import('../../pages/StaffProductsPage')).StaffProductsPage }) },
           { path: '/staff/products/new', lazy: async () => ({ Component: (await import('../../pages/StaffProductEditorPage')).StaffProductEditorPage }) },
           { path: '/staff/products/:productId', lazy: async () => ({ Component: (await import('../../pages/StaffProductEditorPage')).StaffProductEditorPage }) },
+          { path: '/staff/inventory', lazy: async () => ({ Component: (await import('../../pages/StaffInventoryPage')).StaffInventoryPage }) },
+          { path: '/staff/inventory/:skuId', lazy: async () => ({ Component: (await import('../../pages/StaffInventoryDetailPage')).StaffInventoryDetailPage }) },
         ],
       },
       {
