@@ -191,6 +191,7 @@ NEW → ASSEMBLING → READY → COMPLETED
 * [Подготовка оформления заказа](docs/checkout-api.md)
 * [Публичное отслеживание заказа](docs/order-tracking-api.md)
 * [Профиль и собственные заказы](docs/account-api.md)
+* [Список заказов сотрудника](docs/staff-orders-api.md)
 * [Структура репозитория](docs/repository-structure.md)
 * [Backend](backend/README.md)
 * [Frontend](frontend/README.md)

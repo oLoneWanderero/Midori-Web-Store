@@ -362,4 +362,124 @@ describe('catalog fixture transport', () => {
     const created = await settle(transport(new URL('http://localhost/api/v1/auth/register'), { method: 'POST', headers, body: JSON.stringify({ name: 'Анна', email: 'anna@example.com', password: 'password1' }) }))
     expect(created.status).toBe(201)
   })
+
+  it('allows staff and admin sessions to read a filtered paginated order queue', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+
+    const anonymous = await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10')))
+    expect(anonymous.status).toBe(401)
+
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const customer = await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10')))
+    expect(customer.status).toBe(403)
+
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const first = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10')))) as { items: { id: number; customer_name?: string; history?: unknown[] }[]; total: number }
+    expect(first.total).toBe(13)
+    expect(first.items).toHaveLength(10)
+    expect(first.items[0]?.id).toBe(220)
+    expect(first.items[0]).not.toHaveProperty('customer_name')
+    expect(first.items[0]).not.toHaveProperty('history')
+
+    const ready = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=1&page_size=10&status=READY')))) as { items: { status: string }[]; total: number }
+    expect(ready.total).toBe(3)
+    expect(ready.items.every((order) => order.status === 'READY')).toBe(true)
+
+    document.cookie = 'fixture_session=admin; Path=/; SameSite=Lax'
+    const second = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders?page=2&page_size=10')))) as { items: unknown[]; page: number }
+    expect(second).toMatchObject({ page: 2 })
+    expect(second.items).toHaveLength(3)
+  })
+
+  it('returns staff order details and protects them from customer sessions', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    expect((await settle(transport(new URL('http://localhost/api/v1/staff/orders/218')))).status).toBe(403)
+
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const response = await settle(transport(new URL('http://localhost/api/v1/staff/orders/218')))
+    expect(response.status).toBe(200)
+    expect(await json(response)).toMatchObject({
+      id: 218,
+      status: 'READY',
+      customer_name: 'Максим Орлов',
+      phone: '+7 (914) 123-45-67',
+      items: [{ sku_id: 1218, article: 'MID-218', quantity: 3 }],
+      history: [{ status: 'NEW', actor_type: 'CUSTOMER' }, { status: 'ASSEMBLING', actor_type: 'STAFF' }, { status: 'READY', actor_type: 'STAFF' }],
+    })
+    expect((await settle(transport(new URL('http://localhost/api/v1/staff/orders/999')))).status).toBe(404)
+    expect((await settle(transport(new URL('http://localhost/api/v1/staff/orders/218'), { method: 'POST' }))).status).toBe(405)
+  })
+
+  it('runs explicit staff order commands and enforces their transitions', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const headers = { 'X-CSRF-Token': 'fixture-csrf-token' }
+    const command = (id: number, name: string, options: RequestInit = {}) => transport(new URL(`http://localhost/api/v1/staff/orders/${id}/${name}`), { method: 'POST', headers, ...options })
+
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    expect((await settle(command(220, 'start-assembling'))).status).toBe(403)
+
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const assembling = await settle(command(220, 'start-assembling'))
+    expect(await json(assembling)).toMatchObject({ id: 220, status: 'ASSEMBLING', history: [{ status: 'NEW' }, { status: 'ASSEMBLING', actor_type: 'STAFF', actor_name: 'Ирина Морозова' }] })
+
+    const ready = await json(await settle(command(220, 'mark-ready'))) as { reserved_until: string; history: unknown[]; status: string }
+    expect(ready.status).toBe('READY')
+    expect(ready.reserved_until).toEqual(expect.any(String))
+    expect(ready.history).toHaveLength(3)
+
+    const completed = await json(await settle(command(220, 'complete'))) as { reserved_until: null; history: unknown[]; status: string }
+    expect(completed).toMatchObject({ status: 'COMPLETED', reserved_until: null })
+    expect(completed.history).toHaveLength(4)
+
+    const repeated = await settle(command(220, 'complete'))
+    expect(repeated.status).toBe(409)
+    expect(await json(repeated)).toMatchObject({ error: { code: 'ORDER_STATE_CONFLICT', details: { current_status: 'COMPLETED' } } })
+
+    const cancelled = await json(await settle(command(217, 'cancel'))) as { reserved_until: null; status: string }
+    expect(cancelled).toMatchObject({ status: 'CANCELLED', reserved_until: null })
+    expect((await settle(transport(new URL('http://localhost/api/v1/staff/orders/217')))).status).toBe(200)
+    expect((await settle(command(216, 'complete', { headers: { 'X-CSRF-Token': 'invalid' } }))).status).toBe(403)
+  })
+
+  it('expires a staff order before applying a late command', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'))
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const headers = { 'X-CSRF-Token': 'fixture-csrf-token' }
+
+    const command = await settle(transport(new URL('http://localhost/api/v1/staff/orders/220/start-assembling'), { method: 'POST', headers }))
+    expect(command.status).toBe(409)
+    expect(await json(command)).toMatchObject({ error: { code: 'ORDER_STATE_CONFLICT', details: { current_status: 'EXPIRED' } } })
+
+    const current = await json(await settle(transport(new URL('http://localhost/api/v1/staff/orders/220')))) as { status: string; reserved_until: string | null; history: { status: string; actor_type: string; actor_name: string | null }[] }
+    expect(current).toMatchObject({ status: 'EXPIRED', reserved_until: null })
+    expect(current.history.at(-1)).toEqual(expect.objectContaining({ status: 'EXPIRED', actor_type: 'SYSTEM', actor_name: null }))
+  })
+
+  it('creates staff and admin fixture sessions through the normal login flow', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    const login = (email: string, token: string) => transport(new URL('http://localhost/api/v1/auth/login'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token }, body: JSON.stringify({ email, password: 'Midori123' }),
+    })
+
+    expect((await settle(login('staff@example.com', 'fixture-csrf-token'))).status).toBe(200)
+    expect(await json(await settle(transport(new URL('http://localhost/api/v1/auth/me'))))).toMatchObject({ email: 'staff@example.com', role: 'STAFF' })
+    expect((await settle(login('admin@example.com', 'fixture-csrf-token-rotated'))).status).toBe(200)
+    expect(await json(await settle(transport(new URL('http://localhost/api/v1/auth/me'))))).toMatchObject({ email: 'admin@example.com', role: 'ADMIN' })
+  })
 })
