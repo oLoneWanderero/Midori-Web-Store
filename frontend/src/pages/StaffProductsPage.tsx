@@ -39,7 +39,7 @@ export function StaffProductsPage() {
     <Breadcrumbs items={[{ label: 'Главная', to: '/' }, { label: 'Заказы магазина', to: '/staff' }, { label: 'Ассортимент' }]} />
     <header className="staff-products-heading">
       <div><p className="eyebrow">РАБОЧИЙ РАЗДЕЛ</p><h1>Ассортимент</h1><p>Карточки товаров, публикация и изображения интернет-витрины.</p></div>
-      <div className="staff-products-heading__actions"><Link className="ui-button ui-button--secondary" to="/staff/inventory">Склад</Link><Link className="ui-button ui-button--primary" to="/staff/products/new">Добавить товар</Link></div>
+      <div className="staff-products-heading__actions"><Link className="ui-button ui-button--secondary" to="/staff/brands">Бренды</Link><Link className="ui-button ui-button--secondary" to="/staff/inventory">Склад</Link><Link className="ui-button ui-button--primary" to="/staff/products/new">Добавить товар</Link></div>
     </header>
     <form className="staff-products-filters" role="search" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); update(status, String(data.get('q') ?? '').trim().slice(0, 120)) }}>
       <Input label="Поиск по названию или артикулу" name="q" defaultValue={query} maxLength={120} />

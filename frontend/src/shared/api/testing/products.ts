@@ -34,6 +34,8 @@ export type FixtureProduct = {
   template: { description: string; ingredients: string; image: string; package: readonly [string, string]; characteristics: readonly { label: string; value: string }[] }
 }
 
+type FixtureCategorySource = readonly { id: number; parent_id: number | null; slug: string; name: string; description: string | null }[]
+
 // Deterministic read-only fixtures. No stock, reservation, or checkout logic.
 export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, index) => {
   const template = templates[index % templates.length]!
@@ -56,15 +58,15 @@ export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, 
   }
 })
 
-export function fixtureProductPage(params: URLSearchParams, empty = false, source: readonly FixtureProduct[] = productFixtures) {
+export function fixtureProductPage(params: URLSearchParams, empty = false, source: readonly FixtureProduct[] = productFixtures, categorySource: FixtureCategorySource = categoryFixture.items) {
   const category = params.get('category')
   const categories = new Set<string>()
   if (category) {
-    const queue = categoryFixture.items.filter((item) => item.slug === category)
+    const queue = categorySource.filter((item) => item.slug === category)
     for (let index = 0; index < queue.length; index += 1) {
       const current = queue[index]!
       categories.add(current.slug)
-      queue.push(...categoryFixture.items.filter((item) => item.parent_id === current.id))
+      queue.push(...categorySource.filter((item) => item.parent_id === current.id))
     }
   }
   const q = (params.get('q') ?? '').toLocaleLowerCase('ru-RU')
@@ -84,10 +86,10 @@ export function fixtureProductPage(params: URLSearchParams, empty = false, sourc
   return { items: items.slice((page - 1) * pageSize, page * pageSize).map(({ id, slug, name, brand, country, price, image_url, available }) => ({ id, slug, name, brand, country, price, image_url, available })), total: items.length, page, page_size: pageSize }
 }
 
-export function fixtureProductDetail(slug: string, source: readonly FixtureProduct[] = productFixtures) {
+export function fixtureProductDetail(slug: string, source: readonly FixtureProduct[] = productFixtures, categorySource: FixtureCategorySource = categoryFixture.items) {
   const product = source.find((item) => item.slug === slug)
   if (!product) return undefined
-  const category = categoryFixture.items.find((item) => item.slug === product.category)!
+  const category = categorySource.find((item) => item.slug === product.category)!
   const productPackage = product.template.package
   return {
     id: product.id,

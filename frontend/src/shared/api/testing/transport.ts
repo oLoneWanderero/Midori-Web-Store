@@ -1,8 +1,9 @@
 import type { Transport } from '../client'
-import { categoryFixture } from './categories'
 import { filterFixture, fixtureProductDetail, fixtureProductPage, productFixtures } from './products'
 import { createStaffProductFixture } from './staff-products'
 import { createStaffInventoryFixture } from './staff-inventory'
+import { createCatalogManagementFixture } from './catalog-management'
+import { createAdminUsersFixture } from './admin-users'
 
 export type CatalogScenario = 'success' | 'empty' | 'error' | 'slow'
 type FixtureCartStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -265,8 +266,12 @@ function storedAccountOrders(storage: FixtureCartStorage | undefined) {
 }
 
 export function createFixtureTransport(scenario: CatalogScenario = 'success', storage?: FixtureCartStorage): Transport {
-  const staffProductFixture = createStaffProductFixture()
+  const productCounter: { current?: (kind: 'category' | 'brand', id: number) => number } = {}
+  const catalogManagementFixture = createCatalogManagementFixture((kind, id) => productCounter.current?.(kind, id) ?? 0)
+  const staffProductFixture = createStaffProductFixture(catalogManagementFixture)
+  productCounter.current = staffProductFixture.productCount
   const staffInventoryFixture = createStaffInventoryFixture(staffProductFixture.inventoryProducts)
+  const adminUsersFixture = createAdminUsersFixture()
   const guestCart = storedCart(storage, fixtureGuestCartStorageKey)
   const accountCart = storedCart(storage, fixtureAccountCartStorageKey)
   const createdOrders = new Map<string, FixtureCreatedOrder>()
@@ -284,9 +289,9 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
   }))
   const sessionProfile = () => {
     const session = readCookie(fixtureSessionCookieName)
-    if (session === 'customer') return currentProfile
-    if (session === 'staff' || session === 'admin') return roleProfiles[session]
-    return undefined
+    const profile = session === 'customer' ? currentProfile : session === 'staff' || session === 'admin' ? roleProfiles[session] : undefined
+    if (!profile || adminUsersFixture.isBlocked(profile.id)) return undefined
+    return { ...profile, role: adminUsersFixture.roleOf(profile.id) ?? profile.role }
   }
   const persistCart = (cart: Map<number, number>, storageKey: string) => {
     if (!storage) return
@@ -407,7 +412,9 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     const cartItemMatch = url.pathname.match(/\/cart\/items\/(\d+)$/)
     const staffProductEndpoint = url.pathname.includes('/staff/products') || url.pathname.endsWith('/staff/catalog/options')
     const staffInventoryEndpoint = url.pathname.includes('/staff/inventory')
-    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !staffOrdersRoot && !staffOrderMatch && !staffOrderCommandMatch && !staffProductEndpoint && !staffInventoryEndpoint && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
+    const referenceManagementEndpoint = url.pathname.includes('/staff/brands') || url.pathname.includes('/admin/categories')
+    const adminUsersEndpoint = url.pathname.includes('/admin/users')
+    if (!categories && !filters && !products && !detailMatch && !csrf && !authMe && !authLogin && !authRegister && !authLogout && !authLogoutAll && !profile && !accountOrdersRoot && !accountOrderCancelMatch && !accountOrderMatch && !staffOrdersRoot && !staffOrderMatch && !staffOrderCommandMatch && !staffProductEndpoint && !staffInventoryEndpoint && !referenceManagementEndpoint && !adminUsersEndpoint && !checkoutPreview && !orders && !publicOrderMatch && !cartRoot && !cartItems && !cartItemMatch) {
       return Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'Тестовый ответ не задан.' } }, { status: 501 })
     }
     const signal = init?.signal
@@ -430,6 +437,16 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       const profile = sessionProfile()
       const inventoryResponse = await staffInventoryFixture.handle(url, init, profile?.role, profile?.name, new Headers(init?.headers).get('X-CSRF-Token') === currentCsrfToken(), scenario)
       if (inventoryResponse) return inventoryResponse
+    }
+    if (referenceManagementEndpoint) {
+      const current = sessionProfile()
+      const response = await catalogManagementFixture.handle(url, init, current?.role, new Headers(init?.headers).get('X-CSRF-Token') === currentCsrfToken(), scenario)
+      if (response) return response
+    }
+    if (adminUsersEndpoint) {
+      const current = sessionProfile()
+      const response = await adminUsersFixture.handle(url, init, current?.role, current?.id, new Headers(init?.headers).get('X-CSRF-Token') === currentCsrfToken(), scenario)
+      if (response) return response
     }
     if (publicOrderMatch) {
       if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
@@ -456,11 +473,13 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
       if (Object.keys(fields).length > 0) return error('VALIDATION_ERROR', 'Проверьте контактные данные.', 422, { fields })
       if (session === 'customer') {
         currentProfile = { ...currentProfile, name, email }
+        adminUsersFixture.updateIdentity(currentProfile.id, name, email)
         persistProfile()
         return Response.json(currentProfile)
       }
       if (session === 'staff' || session === 'admin') {
         roleProfiles[session] = { ...roleProfiles[session], name, email }
+        adminUsersFixture.updateIdentity(roleProfiles[session].id, name, email)
         return Response.json(roleProfiles[session])
       }
       return error('AUTH_REQUIRED', 'Требуется вход.', 401)
@@ -562,6 +581,9 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     if (authMe) {
       if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       if (scenario === 'error') return error('UNAVAILABLE', 'Сервис аккаунтов временно недоступен.', 503)
+      const session = readCookie(fixtureSessionCookieName)
+      const sessionId = session === 'customer' ? currentProfile.id : session === 'staff' ? roleProfiles.staff.id : session === 'admin' ? roleProfiles.admin.id : undefined
+      if (sessionId && adminUsersFixture.isBlocked(sessionId)) return error('ACCOUNT_BLOCKED', 'Учетная запись заблокирована.', 403)
       const current = sessionProfile()
       return current ? Response.json(current) : error('AUTH_REQUIRED', 'Требуется вход.', 401)
     }
@@ -586,6 +608,8 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
         const sessionsByEmail = { 'customer@example.com': 'customer', 'staff@example.com': 'staff', 'admin@example.com': 'admin' } as const
         const session = sessionsByEmail[email.toLowerCase() as keyof typeof sessionsByEmail]
         if (!session || password !== 'Midori123') return error('INVALID_CREDENTIALS', 'Учетные данные не совпали.', 401)
+        const sessionId = session === 'customer' ? currentProfile.id : roleProfiles[session].id
+        if (adminUsersFixture.isBlocked(sessionId)) return error('ACCOUNT_BLOCKED', 'Учетная запись заблокирована.', 403)
         const cartMerge = session === 'customer' ? mergeGuestCart() : { guest_item_count: 0, merged_item_count: 0, adjusted_item_count: 0, removed_item_count: 0 }
         writeCookie(fixtureSessionCookieName, session)
         rotateCsrfCookie()
@@ -711,12 +735,12 @@ export function createFixtureTransport(scenario: CatalogScenario = 'success', st
     }
     if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
     if (scenario === 'error' && (products || detailMatch)) return Response.json({ error: { code: 'UNAVAILABLE', message: 'Не удалось загрузить товары.' } }, { status: 503 })
-    if (categories) return Response.json(categoryFixture)
-    if (filters) return Response.json(filterFixture)
+    if (categories) return Response.json(catalogManagementFixture.publicCategories())
+    if (filters) return Response.json({ ...filterFixture, brands: catalogManagementFixture.brands().filter((item) => item.is_active).map((item) => ({ value: item.slug, label: item.name })) })
     if (detailMatch) {
-      const detail = scenario === 'empty' ? undefined : fixtureProductDetail(detailMatch[1]!, staffProductFixture.publicProducts(staffInventoryFixture.available))
+      const detail = scenario === 'empty' ? undefined : fixtureProductDetail(detailMatch[1]!, staffProductFixture.publicProducts(staffInventoryFixture.available), catalogManagementFixture.publicCategories().items)
       return detail ? Response.json(detail) : Response.json({ error: { code: 'NOT_FOUND', message: 'Товар не найден.' } }, { status: 404 })
     }
-    return Response.json(fixtureProductPage(url.searchParams, scenario === 'empty', staffProductFixture.publicProducts(staffInventoryFixture.available)))
+    return Response.json(fixtureProductPage(url.searchParams, scenario === 'empty', staffProductFixture.publicProducts(staffInventoryFixture.available), catalogManagementFixture.publicCategories().items))
   }
 }

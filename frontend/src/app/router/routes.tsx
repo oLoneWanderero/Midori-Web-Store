@@ -44,11 +44,16 @@ export const routes: RouteObject[] = [
           { path: '/staff/products/:productId', lazy: async () => ({ Component: (await import('../../pages/StaffProductEditorPage')).StaffProductEditorPage }) },
           { path: '/staff/inventory', lazy: async () => ({ Component: (await import('../../pages/StaffInventoryPage')).StaffInventoryPage }) },
           { path: '/staff/inventory/:skuId', lazy: async () => ({ Component: (await import('../../pages/StaffInventoryDetailPage')).StaffInventoryDetailPage }) },
+          { path: '/staff/brands', lazy: async () => ({ Component: (await import('../../pages/StaffBrandsPage')).StaffBrandsPage }) },
         ],
       },
       {
         element: <AccessGate roles={['ADMIN']} />,
-        children: [{ path: '/admin', lazy: async () => ({ Component: (await import('../../pages/RoleLandingPage')).AdminHomePage }) }],
+        children: [
+          { path: '/admin', lazy: async () => ({ Component: (await import('../../pages/AdminHomePage')).AdminHomePage }) },
+          { path: '/admin/categories', lazy: async () => ({ Component: (await import('../../pages/AdminCategoriesPage')).AdminCategoriesPage }) },
+          { path: '/admin/users', lazy: async () => ({ Component: (await import('../../pages/AdminUsersPage')).AdminUsersPage }) },
+        ],
       },
       ...(import.meta.env.DEV ? [{ path: '/dev/ui', lazy: async () => ({ Component: (await import('../../pages/UiPreviewPage')).UiPreviewPage }) }] : []),
       { path: '*', element: <NotFoundPage /> },

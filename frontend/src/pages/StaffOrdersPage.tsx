@@ -37,7 +37,7 @@ export function StaffOrdersPage() {
         <h1>Заказы магазина</h1>
         <p>Очередь предварительных заказов для сборки и выдачи.</p>
       </header>
-      <div className="staff-orders-tools"><div className="staff-orders-tools__links"><Link className="ui-button ui-button--secondary" to="/staff/products">Ассортимент</Link><Link className="ui-button ui-button--secondary" to="/staff/inventory">Склад</Link></div><div className="staff-orders-filter">
+      <div className="staff-orders-tools"><div className="staff-orders-tools__links"><Link className="ui-button ui-button--secondary" to="/staff/products">Ассортимент</Link><Link className="ui-button ui-button--secondary" to="/staff/brands">Бренды</Link><Link className="ui-button ui-button--secondary" to="/staff/inventory">Склад</Link></div><div className="staff-orders-filter">
         <Select label="Статус заказа" value={statusFilter?.toLowerCase() ?? ''} onChange={(event) => changeStatus(event.target.value)}>
           <option value="">Все статусы</option>
           {orderStatuses.map((status) => <option key={status} value={status.toLowerCase()}>{orderStatusPresentation[status].label}</option>)}

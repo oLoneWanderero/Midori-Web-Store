@@ -537,4 +537,21 @@ describe('catalog fixture transport', () => {
     expect((await settle(login('admin@example.com', 'fixture-csrf-token-rotated'))).status).toBe(200)
     expect(await json(await settle(transport(new URL('http://localhost/api/v1/auth/me'))))).toMatchObject({ email: 'admin@example.com', role: 'ADMIN' })
   })
+
+  it('enforces admin access and ends access for a blocked staff account', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => { await vi.runAllTimersAsync(); return request }
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    expect((await settle(transport(new URL('http://localhost/api/v1/admin/users?page=1&page_size=10')))).status).toBe(403)
+
+    document.cookie = 'fixture_session=admin; Path=/; SameSite=Lax'
+    const blocked = await settle(transport(new URL('http://localhost/api/v1/admin/users/2/block'), { method: 'POST', headers: { 'X-CSRF-Token': 'fixture-csrf-token' } }))
+    expect(await json(blocked)).toMatchObject({ id: 2, role: 'STAFF', is_blocked: true })
+    document.cookie = 'fixture_session=staff; Path=/; SameSite=Lax'
+    const current = await settle(transport(new URL('http://localhost/api/v1/auth/me')))
+    expect(current.status).toBe(403)
+    expect(await json(current)).toMatchObject({ error: { code: 'ACCOUNT_BLOCKED' } })
+  })
 })
