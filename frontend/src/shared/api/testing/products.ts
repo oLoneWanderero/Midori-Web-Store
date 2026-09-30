@@ -1,21 +1,119 @@
 import { categoryFixture } from './categories'
 
 export const filterFixture = {
-  brands: [{ value: 'aki', label: 'Aki' }, { value: 'mori', label: 'Mori' }, { value: 'sora', label: 'Sora' }],
-  countries: [{ value: 'JP', label: 'Япония' }, { value: 'KR', label: 'Южная Корея' }, { value: 'CN', label: 'Китай' }],
+  brands: [
+    { value: 'aki', label: 'Aki' },
+    { value: 'mori', label: 'Mori' },
+    { value: 'sora', label: 'Sora' },
+  ],
+  countries: [
+    { value: 'JP', label: 'Япония' },
+    { value: 'KR', label: 'Южная Корея' },
+    { value: 'CN', label: 'Китай' },
+  ],
 }
 
 const templates = [
-  { name: 'Пенка для умывания', slug: 'facial-cleansing-foam', category: 'cleansing', description: 'Мягкая пенка для ежедневного очищения кожи без ощущения стянутости.', ingredients: 'Вода, глицерин, мягкая очищающая основа.', image: 'care', package: ['150', 'ML'], characteristics: [{ label: 'Тип средства', value: 'Пенка' }] },
-  { name: 'Гель для умывания', slug: 'facial-cleansing-gel', category: 'cleansing', description: 'Лёгкий очищающий гель для ежедневного ухода за кожей лица.', ingredients: 'Вода, глицерин, мягкая моющая основа.', image: 'care', package: ['150', 'ML'], characteristics: [{ label: 'Тип средства', value: 'Гель' }] },
-  { name: 'Мыло для рук', slug: 'hand-soap', category: 'body', description: 'Жидкое мыло для бережного ежедневного очищения рук.', ingredients: 'Вода, очищающая основа, глицерин.', image: 'care', package: ['250', 'ML'], characteristics: [{ label: 'Тип средства', value: 'Жидкое мыло' }] },
-  { name: 'Крем для рук', slug: 'hand-cream', category: 'body', description: 'Крем с лёгкой текстурой для ежедневного ухода за кожей рук.', ingredients: 'Вода, глицерин, смягчающий комплекс.', image: 'care', package: ['50', 'ML'], characteristics: [{ label: 'Тип средства', value: 'Крем' }] },
-  { name: 'Витаминный комплекс', slug: 'vitamin-complex', category: 'vitamins', description: 'Комплекс витаминов и минералов в удобном формате капсул.', ingredients: 'Витаминно-минеральный комплекс, оболочка капсулы.', image: 'supplements', package: ['30', 'PCS'], characteristics: [{ label: 'Форма выпуска', value: 'Капсулы' }] },
-  { name: 'Витамин C', slug: 'vitamin-c', category: 'vitamins', description: 'Пищевая добавка с витамином C в формате капсул.', ingredients: 'Аскорбиновая кислота, оболочка капсулы.', image: 'supplements', package: ['30', 'PCS'], characteristics: [{ label: 'Форма выпуска', value: 'Капсулы' }] },
-  { name: 'Кружка керамическая', slug: 'ceramic-mug', category: 'household', description: 'Керамическая кружка спокойного оттенка для повседневного использования.', ingredients: 'Глазурованная керамика.', image: 'home', package: ['300', 'ML'], characteristics: [{ label: 'Материал', value: 'Керамика' }] },
-  { name: 'Контейнер для хранения', slug: 'storage-container', category: 'household', description: 'Компактный контейнер с крышкой для хранения небольших предметов.', ingredients: 'Полипропилен.', image: 'home', package: ['500', 'ML'], characteristics: [{ label: 'Материал', value: 'Полипропилен' }] },
-  { name: 'Чай зелёный', slug: 'green-tea', category: 'tea', description: 'Зелёный листовой чай с мягким вкусом и свежим ароматом.', ingredients: 'Листья зелёного чая.', image: 'tea', package: ['100', 'G'], characteristics: [{ label: 'Вид чая', value: 'Зелёный' }] },
-  { name: 'Чай улун', slug: 'oolong-tea', category: 'tea', description: 'Листовой улун с ровным ароматом и мягким послевкусием.', ingredients: 'Листья чая улун.', image: 'tea', package: ['100', 'G'], characteristics: [{ label: 'Вид чая', value: 'Улун' }] },
+  {
+    name: 'Пенка для умывания',
+    slug: 'facial-cleansing-foam',
+    category: 'cleansing',
+    description: 'Мягкая пенка для ежедневного очищения кожи без ощущения стянутости.',
+    ingredients: 'Вода, глицерин, мягкая очищающая основа.',
+    image: 'care',
+    package: ['150', 'ML'],
+    characteristics: [{ label: 'Тип средства', value: 'Пенка' }],
+  },
+  {
+    name: 'Гель для умывания',
+    slug: 'facial-cleansing-gel',
+    category: 'cleansing',
+    description: 'Лёгкий очищающий гель для ежедневного ухода за кожей лица.',
+    ingredients: 'Вода, глицерин, мягкая моющая основа.',
+    image: 'care',
+    package: ['150', 'ML'],
+    characteristics: [{ label: 'Тип средства', value: 'Гель' }],
+  },
+  {
+    name: 'Мыло для рук',
+    slug: 'hand-soap',
+    category: 'body',
+    description: 'Жидкое мыло для бережного ежедневного очищения рук.',
+    ingredients: 'Вода, очищающая основа, глицерин.',
+    image: 'care',
+    package: ['250', 'ML'],
+    characteristics: [{ label: 'Тип средства', value: 'Жидкое мыло' }],
+  },
+  {
+    name: 'Крем для рук',
+    slug: 'hand-cream',
+    category: 'body',
+    description: 'Крем с лёгкой текстурой для ежедневного ухода за кожей рук.',
+    ingredients: 'Вода, глицерин, смягчающий комплекс.',
+    image: 'care',
+    package: ['50', 'ML'],
+    characteristics: [{ label: 'Тип средства', value: 'Крем' }],
+  },
+  {
+    name: 'Витаминный комплекс',
+    slug: 'vitamin-complex',
+    category: 'vitamins',
+    description: 'Комплекс витаминов и минералов в удобном формате капсул.',
+    ingredients: 'Витаминно-минеральный комплекс, оболочка капсулы.',
+    image: 'supplements',
+    package: ['30', 'PCS'],
+    characteristics: [{ label: 'Форма выпуска', value: 'Капсулы' }],
+  },
+  {
+    name: 'Витамин C',
+    slug: 'vitamin-c',
+    category: 'vitamins',
+    description: 'Пищевая добавка с витамином C в формате капсул.',
+    ingredients: 'Аскорбиновая кислота, оболочка капсулы.',
+    image: 'supplements',
+    package: ['30', 'PCS'],
+    characteristics: [{ label: 'Форма выпуска', value: 'Капсулы' }],
+  },
+  {
+    name: 'Кружка керамическая',
+    slug: 'ceramic-mug',
+    category: 'household',
+    description: 'Керамическая кружка спокойного оттенка для повседневного использования.',
+    ingredients: 'Глазурованная керамика.',
+    image: 'home',
+    package: ['300', 'ML'],
+    characteristics: [{ label: 'Материал', value: 'Керамика' }],
+  },
+  {
+    name: 'Контейнер для хранения',
+    slug: 'storage-container',
+    category: 'household',
+    description: 'Компактный контейнер с крышкой для хранения небольших предметов.',
+    ingredients: 'Полипропилен.',
+    image: 'home',
+    package: ['500', 'ML'],
+    characteristics: [{ label: 'Материал', value: 'Полипропилен' }],
+  },
+  {
+    name: 'Чай зелёный',
+    slug: 'green-tea',
+    category: 'tea',
+    description: 'Зелёный листовой чай с мягким вкусом и свежим ароматом.',
+    ingredients: 'Листья зелёного чая.',
+    image: 'tea',
+    package: ['100', 'G'],
+    characteristics: [{ label: 'Вид чая', value: 'Зелёный' }],
+  },
+  {
+    name: 'Чай улун',
+    slug: 'oolong-tea',
+    category: 'tea',
+    description: 'Листовой улун с ровным ароматом и мягким послевкусием.',
+    ingredients: 'Листья чая улун.',
+    image: 'tea',
+    package: ['100', 'G'],
+    characteristics: [{ label: 'Вид чая', value: 'Улун' }],
+  },
 ] as const
 
 export type FixtureProduct = {
@@ -31,10 +129,22 @@ export type FixtureProduct = {
   image_url: string
   available: boolean
   active: boolean
-  template: { description: string; ingredients: string; image: string; package: readonly [string, string]; characteristics: readonly { label: string; value: string }[] }
+  template: {
+    description: string
+    ingredients: string
+    image: string
+    package: readonly [string, string]
+    characteristics: readonly { label: string; value: string }[]
+  }
 }
 
-type FixtureCategorySource = readonly { id: number; parent_id: number | null; slug: string; name: string; description: string | null }[]
+type FixtureCategorySource = readonly {
+  id: number
+  parent_id: number | null
+  slug: string
+  name: string
+  description: string | null
+}[]
 
 // Deterministic read-only fixtures. No stock, reservation, or checkout logic.
 export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, index) => {
@@ -58,7 +168,12 @@ export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, 
   }
 })
 
-export function fixtureProductPage(params: URLSearchParams, empty = false, source: readonly FixtureProduct[] = productFixtures, categorySource: FixtureCategorySource = categoryFixture.items) {
+export function fixtureProductPage(
+  params: URLSearchParams,
+  empty = false,
+  source: readonly FixtureProduct[] = productFixtures,
+  categorySource: FixtureCategorySource = categoryFixture.items,
+) {
   const category = params.get('category')
   const categories = new Set<string>()
   if (category) {
@@ -74,19 +189,53 @@ export function fixtureProductPage(params: URLSearchParams, empty = false, sourc
   const country = params.get('country')
   const min = params.get('price_min')
   const max = params.get('price_max')
-  const items = (empty ? [] : [...source]).filter((item) =>
-    (!category || categories.has(item.category)) && (!q || `${item.name} ${item.brand}`.toLocaleLowerCase('ru-RU').includes(q)) &&
-    (!brand || item.brand_slug === brand) && (!country || item.country_code === country) &&
-    (!min || Number(item.price) >= Number(min)) && (!max || Number(item.price) <= Number(max)) &&
-    (params.get('in_stock') !== 'true' || item.available))
+  const items = (empty ? [] : [...source]).filter(
+    (item) =>
+      (!category || categories.has(item.category)) &&
+      (!q || `${item.name} ${item.brand}`.toLocaleLowerCase('ru-RU').includes(q)) &&
+      (!brand || item.brand_slug === brand) &&
+      (!country || item.country_code === country) &&
+      (!min || Number(item.price) >= Number(min)) &&
+      (!max || Number(item.price) <= Number(max)) &&
+      (params.get('in_stock') !== 'true' || item.available),
+  )
   const sort = params.get('sort')
-  items.sort((a, b) => (sort === 'price_asc' ? Number(a.price) - Number(b.price) : sort === 'price_desc' ? Number(b.price) - Number(a.price) : sort === 'newest' ? b.id - a.id : a.name.localeCompare(b.name, 'ru-RU')) || a.id - b.id)
+  items.sort(
+    (a, b) =>
+      (sort === 'price_asc'
+        ? Number(a.price) - Number(b.price)
+        : sort === 'price_desc'
+          ? Number(b.price) - Number(a.price)
+          : sort === 'newest'
+            ? b.id - a.id
+            : a.name.localeCompare(b.name, 'ru-RU')) || a.id - b.id,
+  )
   const page = Number(params.get('page') ?? 1)
   const pageSize = Number(params.get('page_size') ?? 12)
-  return { items: items.slice((page - 1) * pageSize, page * pageSize).map(({ id, slug, name, brand, country, price, image_url, available }) => ({ id, slug, name, brand, country, price, image_url, available })), total: items.length, page, page_size: pageSize }
+  return {
+    items: items
+      .slice((page - 1) * pageSize, page * pageSize)
+      .map(({ id, slug, name, brand, country, price, image_url, available }) => ({
+        id,
+        slug,
+        name,
+        brand,
+        country,
+        price,
+        image_url,
+        available,
+      })),
+    total: items.length,
+    page,
+    page_size: pageSize,
+  }
 }
 
-export function fixtureProductDetail(slug: string, source: readonly FixtureProduct[] = productFixtures, categorySource: FixtureCategorySource = categoryFixture.items) {
+export function fixtureProductDetail(
+  slug: string,
+  source: readonly FixtureProduct[] = productFixtures,
+  categorySource: FixtureCategorySource = categoryFixture.items,
+) {
   const product = source.find((item) => item.slug === slug)
   if (!product) return undefined
   const category = categorySource.find((item) => item.slug === product.category)!
@@ -102,9 +251,22 @@ export function fixtureProductDetail(slug: string, source: readonly FixtureProdu
     ingredients: product.template.ingredients,
     category: { slug: category.slug, name: category.name },
     images: [
-      { id: product.id * 10 + 1, url: product.image_url, alt: `${product.name} — основной вид`, is_primary: true },
+      {
+        id: product.id * 10 + 1,
+        url: product.image_url,
+        alt: `${product.name} — основной вид`,
+        is_primary: true,
+      },
     ],
-    sku: { id: product.id * 10 + 1, sku: `MID-${String(product.id).padStart(3, '0')}`, net_quantity: productPackage[0], net_unit: productPackage[1], price: product.price, available: product.available, is_active: product.active },
+    sku: {
+      id: product.id * 10 + 1,
+      sku: `MID-${String(product.id).padStart(3, '0')}`,
+      net_quantity: productPackage[0],
+      net_unit: productPackage[1],
+      price: product.price,
+      available: product.available,
+      is_active: product.active,
+    },
     characteristics: [...product.template.characteristics],
   }
 }

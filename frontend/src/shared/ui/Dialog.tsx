@@ -28,7 +28,17 @@ function lockScroll() {
   }
 }
 
-function Modal({ open, onOpenChange, title, description, children, id, fallbackFocusRef, initialFocusRef, variant }: DialogProps & { variant: 'dialog' | 'drawer' }) {
+function Modal({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  id,
+  fallbackFocusRef,
+  initialFocusRef,
+  variant,
+}: DialogProps & { variant: 'dialog' | 'drawer' }) {
   const ref = useRef<HTMLDialogElement>(null)
   const labelId = useId()
   const descriptionId = useId()
@@ -52,8 +62,16 @@ function Modal({ open, onOpenChange, title, description, children, id, fallbackF
 
   function containFocus(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key !== 'Tab') return
-    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]'))
-      .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0)
+    const controls = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, [tabindex]',
+      ),
+    ).filter(
+      (element) =>
+        element.tabIndex >= 0 &&
+        !element.matches(':disabled') &&
+        element.getClientRects().length > 0,
+    )
     const first = controls[0]
     const last = controls[controls.length - 1]
     if (event.shiftKey && document.activeElement === first) {
@@ -66,26 +84,58 @@ function Modal({ open, onOpenChange, title, description, children, id, fallbackF
   }
 
   return (
-    <dialog ref={ref} id={id} className={`ui-modal ui-modal--${variant}`} aria-labelledby={labelId} aria-describedby={description ? descriptionId : undefined}
+    <dialog
+      ref={ref}
+      id={id}
+      className={`ui-modal ui-modal--${variant}`}
+      aria-labelledby={labelId}
+      aria-describedby={description ? descriptionId : undefined}
       onKeyDown={containFocus}
-      onCancel={(event) => { event.preventDefault(); onOpenChange(false) }}
-      onClose={(event) => { if (!event.currentTarget.open && open) onOpenChange(false) }}
+      onCancel={(event) => {
+        event.preventDefault()
+        onOpenChange(false)
+      }}
+      onClose={(event) => {
+        if (!event.currentTarget.open && open) onOpenChange(false)
+      }}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return
         const rect = event.currentTarget.getBoundingClientRect()
-        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onOpenChange(false)
-      }}>
+        if (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        )
+          onOpenChange(false)
+      }}
+    >
       <div className="ui-modal__panel">
         <div className="ui-modal__heading">
           <h2 id={labelId}>{title}</h2>
-          <Button variant="ghost" className="ui-modal__close" aria-label="Закрыть" onClick={() => onOpenChange(false)}><span aria-hidden="true">×</span></Button>
+          <Button
+            variant="ghost"
+            className="ui-modal__close"
+            aria-label="Закрыть"
+            onClick={() => onOpenChange(false)}
+          >
+            <span aria-hidden="true">×</span>
+          </Button>
         </div>
-        {description && <p id={descriptionId} className="ui-modal__description">{description}</p>}
+        {description && (
+          <p id={descriptionId} className="ui-modal__description">
+            {description}
+          </p>
+        )}
         {children}
       </div>
     </dialog>
   )
 }
 
-export function Dialog(props: DialogProps) { return <Modal {...props} variant="dialog" /> }
-export function Drawer(props: DialogProps) { return <Modal {...props} variant="drawer" /> }
+export function Dialog(props: DialogProps) {
+  return <Modal {...props} variant="dialog" />
+}
+export function Drawer(props: DialogProps) {
+  return <Modal {...props} variant="drawer" />
+}

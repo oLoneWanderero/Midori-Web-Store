@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { accountOrderQuery, accountOrdersQuery, canCancelAccountOrder, isAccountOrderId, parseAccountOrder, parseAccountOrderPage } from './account'
+import {
+  accountOrderQuery,
+  accountOrdersQuery,
+  canCancelAccountOrder,
+  isAccountOrderId,
+  parseAccountOrder,
+  parseAccountOrderPage,
+} from './account'
 
 const summary = {
   id: 42,
@@ -25,14 +32,20 @@ const detail = {
 
 describe('account orders model', () => {
   it('parses a paginated order history and an owned order', () => {
-    expect(parseAccountOrderPage({ items: [summary], total: 1, page: 1, page_size: 10 }, 1, 10).items[0]).toEqual(summary)
+    expect(
+      parseAccountOrderPage({ items: [summary], total: 1, page: 1, page_size: 10 }, 1, 10).items[0],
+    ).toEqual(summary)
     expect(parseAccountOrder(detail)).toEqual(detail)
     expect(isAccountOrderId('42')).toBe(true)
   })
 
   it('rejects inconsistent pagination and malformed private details', () => {
-    expect(() => parseAccountOrderPage({ items: [], total: 1, page: 1, page_size: 10 }, 1, 10)).toThrow()
-    expect(() => parseAccountOrderPage({ items: [summary], total: 1, page: 2, page_size: 10 }, 1, 10)).toThrow()
+    expect(() =>
+      parseAccountOrderPage({ items: [], total: 1, page: 1, page_size: 10 }, 1, 10),
+    ).toThrow()
+    expect(() =>
+      parseAccountOrderPage({ items: [summary], total: 1, page: 2, page_size: 10 }, 1, 10),
+    ).toThrow()
     expect(() => parseAccountOrder({ ...detail, phone: '12' })).toThrow()
     expect(() => parseAccountOrder({ ...detail, total: '100.00' })).toThrow()
     expect(isAccountOrderId('0')).toBe(false)
@@ -40,13 +53,24 @@ describe('account orders model', () => {
   })
 
   it.each([
-    ['NEW', true], ['ASSEMBLING', true], ['READY', true], ['COMPLETED', false], ['CANCELLED', false], ['EXPIRED', false],
+    ['NEW', true],
+    ['ASSEMBLING', true],
+    ['READY', true],
+    ['COMPLETED', false],
+    ['CANCELLED', false],
+    ['EXPIRED', false],
   ] as const)('marks %s cancellation as %s', (status, expected) => {
     expect(canCancelAccountOrder({ status })).toBe(expected)
   })
 
   it('always refreshes private orders after returning to their pages', () => {
-    expect(accountOrdersQuery(1)).toMatchObject({ refetchOnMount: 'always', refetchOnWindowFocus: 'always' })
-    expect(accountOrderQuery('42')).toMatchObject({ refetchOnMount: 'always', refetchOnWindowFocus: 'always' })
+    expect(accountOrdersQuery(1)).toMatchObject({
+      refetchOnMount: 'always',
+      refetchOnWindowFocus: 'always',
+    })
+    expect(accountOrderQuery('42')).toMatchObject({
+      refetchOnMount: 'always',
+      refetchOnWindowFocus: 'always',
+    })
   })
 })

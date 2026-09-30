@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { canRunStaffOrderCommand, isStaffOrderId, parseStaffOrder, parseStaffOrderPage, runStaffOrderCommand, staffOrderCommandResultStatus, staffOrderQuery, staffOrdersQuery } from './staff'
+import {
+  canRunStaffOrderCommand,
+  isStaffOrderId,
+  parseStaffOrder,
+  parseStaffOrderPage,
+  runStaffOrderCommand,
+  staffOrderCommandResultStatus,
+  staffOrderQuery,
+  staffOrdersQuery,
+} from './staff'
 
 const summary = {
   id: 42,
@@ -20,23 +29,52 @@ const detail = {
   comment: 'Позвоните перед выдачей',
   payment_method: 'PAY_ON_PICKUP',
   fulfillment_method: 'PICKUP',
-  items: [{ sku_id: 161, article: 'MID-016', name: 'Витамин C Aki', quantity: 1, unit_price: '1305.00', line_total: '1305.00' }],
+  items: [
+    {
+      sku_id: 161,
+      article: 'MID-016',
+      name: 'Витамин C Aki',
+      quantity: 1,
+      unit_price: '1305.00',
+      line_total: '1305.00',
+    },
+  ],
   history: [
-    { id: 1, status: 'NEW', created_at: '2026-09-28T02:15:00Z', actor_type: 'CUSTOMER', actor_name: 'Анна Соколова' },
-    { id: 2, status: 'READY', created_at: '2026-09-28T04:15:00Z', actor_type: 'STAFF', actor_name: 'Ирина Морозова' },
+    {
+      id: 1,
+      status: 'NEW',
+      created_at: '2026-09-28T02:15:00Z',
+      actor_type: 'CUSTOMER',
+      actor_name: 'Анна Соколова',
+    },
+    {
+      id: 2,
+      status: 'READY',
+      created_at: '2026-09-28T04:15:00Z',
+      actor_type: 'STAFF',
+      actor_name: 'Ирина Морозова',
+    },
   ],
 }
 
 describe('staff orders model', () => {
   it('parses a consistent page and refreshes operational data', () => {
-    expect(parseStaffOrderPage({ items: [summary], total: 1, page: 1, page_size: 10 }, 1, 10).items[0]).toEqual(summary)
-    expect(staffOrdersQuery(1, 'READY')).toMatchObject({ refetchOnMount: 'always', refetchOnWindowFocus: 'always' })
+    expect(
+      parseStaffOrderPage({ items: [summary], total: 1, page: 1, page_size: 10 }, 1, 10).items[0],
+    ).toEqual(summary)
+    expect(staffOrdersQuery(1, 'READY')).toMatchObject({
+      refetchOnMount: 'always',
+      refetchOnWindowFocus: 'always',
+    })
   })
 
   it('parses operational details and chronological status history', () => {
     expect(parseStaffOrder(detail)).toEqual(detail)
     expect(isStaffOrderId('42')).toBe(true)
-    expect(staffOrderQuery('42')).toMatchObject({ refetchOnMount: 'always', refetchOnWindowFocus: 'always' })
+    expect(staffOrderQuery('42')).toMatchObject({
+      refetchOnMount: 'always',
+      refetchOnWindowFocus: 'always',
+    })
   })
 
   it('exposes only commands allowed by the current status', () => {
@@ -53,19 +91,41 @@ describe('staff orders model', () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json(detail))
     vi.stubGlobal('fetch', fetchMock)
     document.cookie = 'csrf_token=test-token; Path=/'
-    await expect(runStaffOrderCommand('42', 'complete')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
-    expect(fetchMock).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/api/v1/staff/orders/42/complete' }), expect.objectContaining({ method: 'POST' }))
+    await expect(runStaffOrderCommand('42', 'complete')).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.objectContaining({ pathname: '/api/v1/staff/orders/42/complete' }),
+      expect.objectContaining({ method: 'POST' }),
+    )
     document.cookie = 'csrf_token=; Max-Age=0; Path=/'
     vi.unstubAllGlobals()
   })
 
   it('rejects malformed rows and inconsistent pagination', () => {
-    expect(() => parseStaffOrderPage({ items: [], total: 1, page: 1, page_size: 10 }, 1, 10)).toThrow()
-    expect(() => parseStaffOrderPage({ items: [{ ...summary, status: 'UNKNOWN' }], total: 1, page: 1, page_size: 10 }, 1, 10)).toThrow()
-    expect(() => parseStaffOrderPage({ items: [summary, summary], total: 2, page: 1, page_size: 10 }, 1, 10)).toThrow()
+    expect(() =>
+      parseStaffOrderPage({ items: [], total: 1, page: 1, page_size: 10 }, 1, 10),
+    ).toThrow()
+    expect(() =>
+      parseStaffOrderPage(
+        { items: [{ ...summary, status: 'UNKNOWN' }], total: 1, page: 1, page_size: 10 },
+        1,
+        10,
+      ),
+    ).toThrow()
+    expect(() =>
+      parseStaffOrderPage({ items: [summary, summary], total: 2, page: 1, page_size: 10 }, 1, 10),
+    ).toThrow()
     expect(() => parseStaffOrder({ ...detail, history: [...detail.history].reverse() })).toThrow()
-    expect(() => parseStaffOrder({ ...detail, history: detail.history.map((entry) => ({ ...entry, status: 'NEW' })) })).toThrow()
-    expect(() => parseStaffOrder({ ...detail, items: [{ ...detail.items[0], sku_id: 0 }] })).toThrow()
+    expect(() =>
+      parseStaffOrder({
+        ...detail,
+        history: detail.history.map((entry) => ({ ...entry, status: 'NEW' })),
+      }),
+    ).toThrow()
+    expect(() =>
+      parseStaffOrder({ ...detail, items: [{ ...detail.items[0], sku_id: 0 }] }),
+    ).toThrow()
     expect(isStaffOrderId('0')).toBe(false)
   })
 })

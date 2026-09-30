@@ -1,12 +1,45 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Cart } from '../../entities/cart/model'
 import { ApiError } from '../../shared/api'
-import { checkoutContactDefaults, checkoutContactSchema, clearOrderAttempt, compareCheckoutPreview, contactsFromOrderAttempt, ensureOrderAttempt, markOrderAttemptUnknown, orderAttemptStorageKey, orderSubmissionIssue, parseCheckoutPreview, parseOrderCreated, previewCanBeConfirmed, readOrderAttempt, saveOrderAttempt } from './model'
+import {
+  checkoutContactDefaults,
+  checkoutContactSchema,
+  clearOrderAttempt,
+  compareCheckoutPreview,
+  contactsFromOrderAttempt,
+  ensureOrderAttempt,
+  markOrderAttemptUnknown,
+  orderAttemptStorageKey,
+  orderSubmissionIssue,
+  parseCheckoutPreview,
+  parseOrderCreated,
+  previewCanBeConfirmed,
+  readOrderAttempt,
+  saveOrderAttempt,
+} from './model'
 
 const cart: Cart = {
   items: [
-    { sku_id: 21, product_slug: 'matcha-tea-yama', name: 'Матча Yama', image_url: null, quantity: 2, unit_price: '255.00', line_total: '510.00', available: true },
-    { sku_id: 31, product_slug: 'vitamin-c-aki-16', name: 'Витамин C Aki', image_url: null, quantity: 1, unit_price: '1305.00', line_total: '1305.00', available: true },
+    {
+      sku_id: 21,
+      product_slug: 'matcha-tea-yama',
+      name: 'Матча Yama',
+      image_url: null,
+      quantity: 2,
+      unit_price: '255.00',
+      line_total: '510.00',
+      available: true,
+    },
+    {
+      sku_id: 31,
+      product_slug: 'vitamin-c-aki-16',
+      name: 'Витамин C Aki',
+      image_url: null,
+      quantity: 1,
+      unit_price: '1305.00',
+      line_total: '1305.00',
+      available: true,
+    },
   ],
   total_quantity: 3,
   total: '1815.00',
@@ -15,22 +48,36 @@ const cart: Cart = {
 
 describe('checkout contact model', () => {
   it('normalizes valid guest contacts and keeps optional values empty', () => {
-    expect(checkoutContactSchema.parse({
-      customer_name: '  Анна Соколова ',
-      phone: ' +7 (914) 123-45-67 ',
-      email: ' CUSTOMER@EXAMPLE.COM ',
-      comment: '  Позвоните перед выдачей. ',
-    })).toEqual({
+    expect(
+      checkoutContactSchema.parse({
+        customer_name: '  Анна Соколова ',
+        phone: ' +7 (914) 123-45-67 ',
+        email: ' CUSTOMER@EXAMPLE.COM ',
+        comment: '  Позвоните перед выдачей. ',
+      }),
+    ).toEqual({
       customer_name: 'Анна Соколова',
       phone: '+7 (914) 123-45-67',
       email: 'customer@example.com',
       comment: 'Позвоните перед выдачей.',
     })
-    expect(checkoutContactSchema.parse({ customer_name: 'Анна', phone: '89141234567', email: '', comment: '' })).toMatchObject({ email: '', comment: '' })
+    expect(
+      checkoutContactSchema.parse({
+        customer_name: 'Анна',
+        phone: '89141234567',
+        email: '',
+        comment: '',
+      }),
+    ).toMatchObject({ email: '', comment: '' })
   })
 
   it('rejects malformed contacts and an oversized comment', () => {
-    const result = checkoutContactSchema.safeParse({ customer_name: 'А', phone: 'call-me', email: 'invalid', comment: 'x'.repeat(501) })
+    const result = checkoutContactSchema.safeParse({
+      customer_name: 'А',
+      phone: 'call-me',
+      email: 'invalid',
+      comment: 'x'.repeat(501),
+    })
     expect(result.success).toBe(false)
     if (result.success) return
     expect(result.error.flatten().fieldErrors).toMatchObject({
@@ -42,7 +89,9 @@ describe('checkout contact model', () => {
   })
 
   it('prefills only the contacts available in an account', () => {
-    expect(checkoutContactDefaults({ id: 7, name: 'Анна', email: 'anna@example.com', role: 'CUSTOMER' })).toEqual({
+    expect(
+      checkoutContactDefaults({ id: 7, name: 'Анна', email: 'anna@example.com', role: 'CUSTOMER' }),
+    ).toEqual({
       customer_name: 'Анна',
       phone: '',
       email: 'anna@example.com',
@@ -55,8 +104,23 @@ describe('checkout preview model', () => {
   it('reports item, quantity, price, availability and total changes deterministically', () => {
     const preview: Cart = {
       items: [
-        { ...cart.items[0]!, quantity: 1, unit_price: '275.00', line_total: '275.00', available: false },
-        { sku_id: 41, product_slug: 'rice-mask-haru', name: 'Рисовая маска Haru', image_url: null, quantity: 1, unit_price: '340.00', line_total: '340.00', available: true },
+        {
+          ...cart.items[0]!,
+          quantity: 1,
+          unit_price: '275.00',
+          line_total: '275.00',
+          available: false,
+        },
+        {
+          sku_id: 41,
+          product_slug: 'rice-mask-haru',
+          name: 'Рисовая маска Haru',
+          image_url: null,
+          quantity: 1,
+          unit_price: '340.00',
+          line_total: '340.00',
+          available: true,
+        },
       ],
       total_quantity: 2,
       total: '615.00',
@@ -76,7 +140,9 @@ describe('checkout preview model', () => {
   it('accepts an unchanged available preview and rejects malformed totals', () => {
     expect(compareCheckoutPreview(cart, cart)).toEqual([])
     expect(previewCanBeConfirmed(cart)).toBe(true)
-    expect(() => parseCheckoutPreview({ ...cart, total: 1815 })).toThrow('Не удалось прочитать результат проверки заказа.')
+    expect(() => parseCheckoutPreview({ ...cart, total: 1815 })).toThrow(
+      'Не удалось прочитать результат проверки заказа.',
+    )
   })
 })
 
@@ -93,7 +159,13 @@ describe('order attempt model', () => {
   const secondId = '20000000-0000-4000-8000-000000000002'
 
   it('creates an immutable request snapshot without client prices', () => {
-    const attempt = ensureOrderAttempt(undefined, null, contacts, { ...cart, items: [...cart.items].reverse() }, () => firstId)
+    const attempt = ensureOrderAttempt(
+      undefined,
+      null,
+      contacts,
+      { ...cart, items: [...cart.items].reverse() },
+      () => firstId,
+    )
     expect(attempt).toEqual({
       owner_id: null,
       status: 'ready',
@@ -104,7 +176,10 @@ describe('order attempt model', () => {
         email: null,
         comment: null,
         payment_method: 'PAY_ON_PICKUP',
-        items: [{ sku_id: 21, quantity: 2 }, { sku_id: 31, quantity: 1 }],
+        items: [
+          { sku_id: 21, quantity: 2 },
+          { sku_id: 31, quantity: 1 },
+        ],
       },
     })
     expect(JSON.stringify(attempt)).not.toContain('unit_price')
@@ -114,14 +189,23 @@ describe('order attempt model', () => {
 
   it('reuses the key and exact snapshot until canonical request data changes', () => {
     const first = ensureOrderAttempt(undefined, 7, contacts, cart, () => firstId)
-    const priceChanged = { ...cart, items: cart.items.map((item) => ({ ...item, unit_price: '999.00', line_total: '999.00' })), total: '1998.00' }
+    const priceChanged = {
+      ...cart,
+      items: cart.items.map((item) => ({ ...item, unit_price: '999.00', line_total: '999.00' })),
+      total: '1998.00',
+    }
     const repeated = ensureOrderAttempt(first, 7, contacts, priceChanged, () => secondId)
     expect(repeated).toBe(first)
 
-    const quantityChanged = { ...cart, items: cart.items.map((item, index) => index === 0 ? { ...item, quantity: 3 } : item) }
+    const quantityChanged = {
+      ...cart,
+      items: cart.items.map((item, index) => (index === 0 ? { ...item, quantity: 3 } : item)),
+    }
     const next = ensureOrderAttempt(first, 7, contacts, quantityChanged, () => secondId)
     expect(next.request.client_request_id).toBe(secondId)
-    expect(ensureOrderAttempt(first, 8, contacts, cart, () => secondId).request.client_request_id).toBe(secondId)
+    expect(
+      ensureOrderAttempt(first, 8, contacts, cart, () => secondId).request.client_request_id,
+    ).toBe(secondId)
   })
 
   it('restores a valid attempt and discards malformed storage', () => {
@@ -144,16 +228,22 @@ describe('order attempt model', () => {
     expect(unknown.status).toBe('unknown')
     expect(unknown.request).toBe(attempt.request)
     expect(contactsFromOrderAttempt(unknown)).toEqual(contacts)
-    expect(parseOrderCreated({ public_id: secondId, status: 'NEW' })).toEqual({ public_id: secondId })
-    expect(() => parseOrderCreated({ public_id: 'not-a-uuid' })).toThrow('Не удалось подтвердить создание заказа.')
+    expect(parseOrderCreated({ public_id: secondId, status: 'NEW' })).toEqual({
+      public_id: secondId,
+    })
+    expect(() => parseOrderCreated({ public_id: 'not-a-uuid' })).toThrow(
+      'Не удалось подтвердить создание заказа.',
+    )
   })
 })
 
 describe('order submission errors', () => {
   it('maps only known validation fields to safe messages', () => {
-    const issue = orderSubmissionIssue(new ApiError('VALIDATION_ERROR', 'private detail', 422, {
-      fields: { phone: 'INVALID', email: 'INVALID', internal_note: 'SECRET' },
-    }))
+    const issue = orderSubmissionIssue(
+      new ApiError('VALIDATION_ERROR', 'private detail', 422, {
+        fields: { phone: 'INVALID', email: 'INVALID', internal_note: 'SECRET' },
+      }),
+    )
     expect(issue).toEqual({
       kind: 'validation',
       fieldErrors: { phone: 'Проверьте номер телефона.', email: 'Проверьте электронную почту.' },
@@ -162,9 +252,15 @@ describe('order submission errors', () => {
   })
 
   it('separates cart, idempotency and expired-session failures', () => {
-    expect(orderSubmissionIssue(new ApiError('QUANTITY_CONFLICT', 'private', 409))).toEqual({ kind: 'cart-conflict' })
-    expect(orderSubmissionIssue(new ApiError('IDEMPOTENCY_CONFLICT', 'private', 409))).toEqual({ kind: 'idempotency-conflict' })
-    expect(orderSubmissionIssue(new ApiError('SESSION_EXPIRED', 'private', 401))).toEqual({ kind: 'session-expired' })
+    expect(orderSubmissionIssue(new ApiError('QUANTITY_CONFLICT', 'private', 409))).toEqual({
+      kind: 'cart-conflict',
+    })
+    expect(orderSubmissionIssue(new ApiError('IDEMPOTENCY_CONFLICT', 'private', 409))).toEqual({
+      kind: 'idempotency-conflict',
+    })
+    expect(orderSubmissionIssue(new ApiError('SESSION_EXPIRED', 'private', 401))).toEqual({
+      kind: 'session-expired',
+    })
     expect(orderSubmissionIssue(new ApiError('UNAVAILABLE', 'private', 503))).toBeUndefined()
   })
 })

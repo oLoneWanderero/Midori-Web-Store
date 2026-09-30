@@ -7,11 +7,19 @@ import { routes } from '../app/router/routes'
 import { createFixtureTransport } from '../shared/api/testing/transport'
 
 function setup(path = '/staff/products', transport = createFixtureTransport()) {
-  const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
+  const fetchMock = vi
+    .fn()
+    .mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
   vi.stubGlobal('fetch', fetchMock)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return { router, fetchMock }
 }
 
@@ -22,8 +30,14 @@ async function fillNewProduct() {
   await userEvent.selectOptions(screen.getByLabelText('Бренд'), '1')
   await userEvent.type(screen.getByLabelText('Страна происхождения'), 'Япония')
   await userEvent.type(screen.getByLabelText('Производитель'), 'Hikari Labs')
-  await userEvent.type(screen.getByLabelText('Описание'), 'Тканевая маска для ежедневного ухода за кожей.')
-  await userEvent.type(screen.getByLabelText('Состав и материалы'), 'Тканевая основа, увлажняющая сыворотка.')
+  await userEvent.type(
+    screen.getByLabelText('Описание'),
+    'Тканевая маска для ежедневного ухода за кожей.',
+  )
+  await userEvent.type(
+    screen.getByLabelText('Состав и материалы'),
+    'Тканевая основа, увлажняющая сыворотка.',
+  )
   await userEvent.type(screen.getByLabelText('Артикул'), 'MID-HIKARI-01')
   await userEvent.type(screen.getByLabelText('Штрихкод'), '490000000001')
   await userEvent.type(screen.getByLabelText('Количество в упаковке'), '1')
@@ -46,7 +60,11 @@ describe('staff assortment', () => {
   it('shows products and filters the working list', async () => {
     const { router } = setup()
     expect(await screen.findByRole('heading', { level: 1, name: 'Ассортимент' })).toBeVisible()
-    expect(within(await screen.findByRole('region', { name: 'Товары магазина' })).getAllByRole('article')).toHaveLength(10)
+    expect(
+      within(await screen.findByRole('region', { name: 'Товары магазина' })).getAllByRole(
+        'article',
+      ),
+    ).toHaveLength(10)
     await userEvent.selectOptions(screen.getByLabelText('Состояние'), 'PUBLISHED')
     expect(await screen.findAllByText('Опубликован')).not.toHaveLength(0)
     expect(router.state.location.search).toBe('?status=published')
@@ -63,7 +81,14 @@ describe('staff assortment', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Создать товар' }))
     expect(screen.getByText('Заполните поле «Название».')).toBeVisible()
     expect(screen.getByText('Выберите категорию.')).toBeVisible()
-    expect(vi.mocked(fetch).mock.calls.some(([input, init]) => input.toString().endsWith('/staff/products') && init?.method === 'POST')).toBe(false)
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([input, init]) =>
+            input.toString().endsWith('/staff/products') && init?.method === 'POST',
+        ),
+    ).toBe(false)
   })
 
   it('creates a product with an image, publishes it and exposes it in the catalog', async () => {
@@ -74,7 +99,9 @@ describe('staff assortment', () => {
     await userEvent.upload(screen.getByLabelText('Файлы товара'), file)
     await userEvent.click(screen.getByRole('button', { name: 'Создать товар' }))
 
-    expect(await screen.findByText('Товар создан. Проверьте карточку и опубликуйте её.')).toBeVisible()
+    expect(
+      await screen.findByText('Товар создан. Проверьте карточку и опубликуйте её.'),
+    ).toBeVisible()
     await waitFor(() => expect(router.state.location.pathname).toBe('/staff/products/31'))
     expect(await screen.findByText('hikari')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Опубликовать' }))
@@ -82,13 +109,20 @@ describe('staff assortment', () => {
     expect(screen.getByText('Опубликован')).toBeVisible()
 
     await router.navigate('/catalog?q=Маска+для+лица+Hikari')
-    expect(await screen.findByRole('heading', { level: 3, name: 'Маска для лица Hikari' })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Маска для лица Hikari' }),
+    ).toBeVisible()
   }, 15_000)
 
   it('uploads, reorders, selects and removes product images', async () => {
     setup('/staff/products/1')
-    expect(await screen.findByRole('heading', { level: 1, name: /Пенка для умывания/ })).toBeVisible()
-    const files = [new File(['a'], 'front.webp', { type: 'image/webp' }), new File(['b'], 'back.webp', { type: 'image/webp' })]
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Пенка для умывания/ }),
+    ).toBeVisible()
+    const files = [
+      new File(['a'], 'front.webp', { type: 'image/webp' }),
+      new File(['b'], 'back.webp', { type: 'image/webp' }),
+    ]
     await userEvent.upload(screen.getByLabelText('Добавить изображения'), files)
     await userEvent.click(screen.getByRole('button', { name: 'Загрузить выбранные' }))
     expect(await screen.findByText('Изображения загружены.')).toBeVisible()

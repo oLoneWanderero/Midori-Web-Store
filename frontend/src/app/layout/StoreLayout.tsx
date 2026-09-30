@@ -19,10 +19,14 @@ export function StoreLayout() {
 
   return (
     <div className="store-layout">
-      <a className="skip-link" href="#main-content">К содержимому</a>
+      <a className="skip-link" href="#main-content">
+        К содержимому
+      </a>
       <SiteHeader key={pathname} />
       <CartMergeNotice />
-      <main id="main-content" className="store-main" ref={mainRef} tabIndex={-1}><Outlet /></main>
+      <main id="main-content" className="store-main" ref={mainRef} tabIndex={-1}>
+        <Outlet />
+      </main>
       <SiteFooter />
     </div>
   )

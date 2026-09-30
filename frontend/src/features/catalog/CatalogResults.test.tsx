@@ -5,17 +5,37 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../app/router/routes'
 import { categoryFixture } from '../../shared/api/testing/categories'
-import { filterFixture, fixtureProductDetail, fixtureProductPage } from '../../shared/api/testing/products'
+import {
+  filterFixture,
+  fixtureProductDetail,
+  fixtureProductPage,
+} from '../../shared/api/testing/products'
 
 function fixtureResponse(input: RequestInfo | URL) {
   const url = new URL(input.toString())
   const slug = url.pathname.match(/\/products\/([^/]+)$/)?.[1]
-  return Response.json(url.pathname.endsWith('/cart') ? { items: [], total_quantity: 0, total: '0.00', currency: 'RUB' } : url.pathname.endsWith('/categories') ? categoryFixture : url.pathname.endsWith('/filters') ? filterFixture : slug ? fixtureProductDetail(slug) : fixtureProductPage(url.searchParams))
+  return Response.json(
+    url.pathname.endsWith('/cart')
+      ? { items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }
+      : url.pathname.endsWith('/categories')
+        ? categoryFixture
+        : url.pathname.endsWith('/filters')
+          ? filterFixture
+          : slug
+            ? fixtureProductDetail(slug)
+            : fixtureProductPage(url.searchParams),
+  )
 }
 function setup(path = '/catalog') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+  })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return router
 }
 const results = () => screen.findByRole('list', { name: 'Результаты поиска' })
@@ -23,19 +43,27 @@ const results = () => screen.findByRole('list', { name: 'Результаты п
 describe('catalog search and filters', () => {
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL) => fixtureResponse(input)))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL) => fixtureResponse(input)),
+    )
   })
   afterEach(() => vi.unstubAllGlobals())
 
   it('restores a direct filtered URL and sends all parameters to the API', async () => {
-    setup('/catalog/care?brand=aki&country=JP&price_min=100&price_max=2000&in_stock=true&sort=price_desc')
+    setup(
+      '/catalog/care?brand=aki&country=JP&price_min=100&price_max=2000&in_stock=true&sort=price_desc',
+    )
     await screen.findByLabelText('Бренд')
     expect(screen.getByLabelText('Бренд')).toHaveValue('aki')
     expect(screen.getByLabelText('Страна')).toHaveValue('JP')
     expect(screen.getByLabelText('Цена от, ₽')).toHaveValue('100.00')
     expect(screen.getByLabelText('Только в наличии')).toBeChecked()
     expect(screen.getByLabelText('Сортировка')).toHaveValue('price_desc')
-    const requests = vi.mocked(fetch).mock.calls.map(([input]) => new URL(input.toString())).filter((url) => url.pathname.endsWith('/products'))
+    const requests = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => new URL(input.toString()))
+      .filter((url) => url.pathname.endsWith('/products'))
     expect(requests.at(-1)?.searchParams.get('category')).toBe('care')
     expect(requests.at(-1)?.searchParams.get('brand')).toBe('aki')
     expect(requests.at(-1)?.searchParams.get('in_stock')).toBe('true')
@@ -48,7 +76,9 @@ describe('catalog search and filters', () => {
     await results()
     expect(router.state.location.search).toBe('?page=2')
     expect(screen.getByRole('link', { name: 'Страница 2' })).toHaveAttribute('aria-current', 'page')
-    await act(async () => { await router.navigate(-1) })
+    await act(async () => {
+      await router.navigate(-1)
+    })
     await results()
     expect(screen.getByRole('link', { name: 'Страница 1' })).toHaveAttribute('aria-current', 'page')
   })
@@ -74,8 +104,14 @@ describe('catalog search and filters', () => {
     expect(router.state.location.search).toContain('q=')
     expect(router.state.location.search).toContain('brand=aki')
     expect(router.state.location.search).not.toContain('page=')
-    expect(within(await results()).getAllByRole('heading', { level: 3 }).every((node) => node.textContent?.includes('Чай'))).toBe(true)
-    await act(async () => { await router.navigate(-1) })
+    expect(
+      within(await results())
+        .getAllByRole('heading', { level: 3 })
+        .every((node) => node.textContent?.includes('Чай')),
+    ).toBe(true)
+    await act(async () => {
+      await router.navigate(-1)
+    })
     expect(screen.getByRole('searchbox')).toHaveValue('')
     expect(router.state.location.search).toBe('?brand=aki&page=2')
   })
@@ -95,7 +131,9 @@ describe('catalog search and filters', () => {
     await results()
     expect(router.state.location.search).toContain('price_max=1500.50')
     expect(router.state.location.search).not.toContain('page=')
-    await act(async () => { await router.navigate(-1) })
+    await act(async () => {
+      await router.navigate(-1)
+    })
     expect(screen.getByLabelText('Цена от, ₽')).toHaveValue('')
     expect(screen.getByLabelText('Бренд')).toHaveValue('')
   })
@@ -131,7 +169,11 @@ describe('catalog search and filters', () => {
 
   it('retries a failed product request without losing parameters', async () => {
     let fail = true
-    vi.mocked(fetch).mockImplementation(async (input) => new URL(input.toString()).pathname.endsWith('/products') && fail ? Response.json({}, { status: 503 }) : fixtureResponse(input))
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      new URL(input.toString()).pathname.endsWith('/products') && fail
+        ? Response.json({}, { status: 503 })
+        : fixtureResponse(input),
+    )
     const router = setup('/catalog?country=JP')
     await screen.findByRole('heading', { name: 'Не удалось загрузить товары' })
     fail = false
@@ -144,11 +186,17 @@ describe('catalog search and filters', () => {
     let failFilters = true
     vi.mocked(fetch).mockImplementation(async (input) => {
       const url = new URL(input.toString())
-      if (url.pathname.endsWith('/filters') && failFilters) return Response.json({ error: { code: 'UNAVAILABLE', message: 'private filter detail' } }, { status: 503 })
+      if (url.pathname.endsWith('/filters') && failFilters)
+        return Response.json(
+          { error: { code: 'UNAVAILABLE', message: 'private filter detail' } },
+          { status: 503 },
+        )
       return fixtureResponse(input)
     })
     setup('/catalog?country=JP')
-    expect(await screen.findByRole('heading', { name: 'Не удалось загрузить фильтры' })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'Не удалось загрузить фильтры' }),
+    ).toBeVisible()
     expect(screen.queryByText('private filter detail')).not.toBeInTheDocument()
     expect(await results()).toBeVisible()
     failFilters = false
@@ -163,16 +211,26 @@ describe('catalog search and filters', () => {
       const url = new URL(input.toString())
       if (url.pathname.endsWith('/products') && url.searchParams.get('q') === 'Старый') {
         oldSignal = init?.signal
-        return new Promise<Response>((resolve) => { finishOld = resolve })
+        return new Promise<Response>((resolve) => {
+          finishOld = resolve
+        })
       }
       return fixtureResponse(input)
     })
     const router = setup('/catalog?q=Старый')
     await waitFor(() => expect(finishOld).toBeDefined())
-    await act(async () => { await router.navigate('/catalog?q=Чай') })
+    await act(async () => {
+      await router.navigate('/catalog?q=Чай')
+    })
     await results()
     expect(oldSignal?.aborted).toBe(true)
-    await act(async () => { finishOld?.(Response.json({ ...fixtureProductPage(new URLSearchParams()), items: [] })) })
-    expect(within(await results()).getAllByRole('heading', { level: 3 }).every((node) => node.textContent?.includes('Чай'))).toBe(true)
+    await act(async () => {
+      finishOld?.(Response.json({ ...fixtureProductPage(new URLSearchParams()), items: [] }))
+    })
+    expect(
+      within(await results())
+        .getAllByRole('heading', { level: 3 })
+        .every((node) => node.textContent?.includes('Чай')),
+    ).toBe(true)
   })
 })

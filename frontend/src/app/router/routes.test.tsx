@@ -8,13 +8,24 @@ import { routes } from './routes'
 describe('application routes', () => {
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }),
+        ),
+    )
   })
   afterEach(() => vi.unstubAllGlobals())
 
   it('links to the cart without showing a fake zero count', () => {
     const router = createMemoryRouter(routes)
-    render(<AppProviders><RouterProvider router={router} /></AppProviders>)
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
     const header = within(screen.getByRole('banner'))
     expect(header.getByRole('link', { name: 'Каталог' })).toHaveAttribute('href', '/catalog')
     expect(header.getByRole('link', { name: 'Профиль' })).toHaveAttribute('href', '/login')
@@ -27,24 +38,44 @@ describe('application routes', () => {
 
   it('opens pickup information and focuses the new page content', async () => {
     const router = createMemoryRouter(routes)
-    render(<AppProviders><RouterProvider router={router} /></AppProviders>)
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
     const navigation = within(screen.getByRole('navigation', { name: 'Основная навигация' }))
     await userEvent.click(navigation.getByRole('link', { name: 'Как получить заказ' }))
     expect(router.state.location.pathname).toBe('/pickup')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Как получить заказ' })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Как получить заказ' }),
+    ).toBeVisible()
     expect(screen.getByRole('main')).toHaveFocus()
-    expect(within(screen.getByRole('main')).getByText(/Оплачивать онлайн не нужно/)).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Основная навигация' })).getByRole('link', { name: 'Как получить заказ' })).toHaveAttribute('aria-current', 'page')
+    expect(
+      within(screen.getByRole('main')).getByText(/Оплачивать онлайн не нужно/),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('navigation', { name: 'Основная навигация' })).getByRole('link', {
+        name: 'Как получить заказ',
+      }),
+    ).toHaveAttribute('aria-current', 'page')
   })
   it('opens the home page', async () => {
     const router = createMemoryRouter(routes, { initialEntries: ['/'] })
-    render(<AppProviders><RouterProvider router={router} /></AppProviders>)
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ближе к Азии.')
   })
 
   it('shows 404 and returns home through client navigation', async () => {
     const router = createMemoryRouter(routes, { initialEntries: ['/missing/nested'] })
-    render(<AppProviders><RouterProvider router={router} /></AppProviders>)
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
     expect(await screen.findByRole('heading', { name: 'Страница не найдена' })).toBeVisible()
     await userEvent.click(screen.getByRole('link', { name: 'На главную' }))
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ближе к Азии.')
@@ -53,11 +84,19 @@ describe('application routes', () => {
 
   it('contains unexpected rendering errors without exposing their details', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    function BrokenPage(): never { throw new Error('private internal detail') }
+    function BrokenPage(): never {
+      throw new Error('private internal detail')
+    }
     const root = routes[0]
     if (!root) throw new Error('Root route missing')
-    const router = createMemoryRouter([{ errorElement: root.errorElement, children: [{ path: '/', element: <BrokenPage /> }] }])
-    render(<AppProviders><RouterProvider router={router} /></AppProviders>)
+    const router = createMemoryRouter([
+      { errorElement: root.errorElement, children: [{ path: '/', element: <BrokenPage /> }] },
+    ])
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось открыть страницу')
     expect(screen.queryByText('private internal detail')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'На главную' })).toHaveAttribute('href', '/')

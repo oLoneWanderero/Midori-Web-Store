@@ -6,17 +6,37 @@ export type LoginNavigationState = {
   guestCartUnavailable?: true
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function safeReturnTo(value: unknown, fallback: string) {
-  if (typeof value !== 'string' || value.length > 2048 || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || [...value].some((character) => character.charCodeAt(0) < 32)) return fallback
+  if (
+    typeof value !== 'string' ||
+    value.length > 2048 ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\') ||
+    [...value].some((character) => character.charCodeAt(0) < 32)
+  )
+    return fallback
   const pathname = value.split(/[?#]/, 1)[0]
   return pathname === '/login' || pathname === '/register' ? fallback : value
 }
 
-export function readLoginNavigationState(value: unknown, fallback = '/profile'): LoginNavigationState {
+export function readLoginNavigationState(
+  value: unknown,
+  fallback = '/profile',
+): LoginNavigationState {
   if (!isRecord(value)) return { returnTo: fallback }
-  const reason = value.reason === 'required' || value.reason === 'expired' || value.reason === 'signed-out' ? value.reason : undefined
-  const guestCartUnavailable = reason === 'signed-out' && value.guestCartUnavailable === true ? true : undefined
-  return { returnTo: safeReturnTo(value.returnTo, fallback), ...(reason ? { reason } : {}), ...(guestCartUnavailable ? { guestCartUnavailable } : {}) }
+  const reason =
+    value.reason === 'required' || value.reason === 'expired' || value.reason === 'signed-out'
+      ? value.reason
+      : undefined
+  const guestCartUnavailable =
+    reason === 'signed-out' && value.guestCartUnavailable === true ? true : undefined
+  return {
+    returnTo: safeReturnTo(value.returnTo, fallback),
+    ...(reason ? { reason } : {}),
+    ...(guestCartUnavailable ? { guestCartUnavailable } : {}),
+  }
 }

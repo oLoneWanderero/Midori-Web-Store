@@ -16,17 +16,58 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
-body { margin: 0; font-size: var(--font-size-base); font-weight: var(--font-weight-regular); }
-button, input, select, textarea { font: inherit; color: inherit; }
-img, video { display: block; max-width: 100%; height: auto; }
-svg { vertical-align: middle; }
-a { color: inherit; text-underline-offset: 0.2em; }
-p, h1, h2, h3 { margin: 0; overflow-wrap: anywhere; }
-h1, h2, h3 { font-weight: var(--font-weight-semibold); line-height: var(--line-height-tight); }
-h1 { font-size: var(--font-size-heading); letter-spacing: var(--letter-spacing-heading); }
-h2 { font-size: var(--font-size-xl); }
-h3 { font-size: var(--font-size-lg); }
-::selection { color: var(--color-on-brand); background: var(--color-brand); }
+body {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-regular);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+img,
+video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+svg {
+  vertical-align: middle;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+p,
+h1,
+h2,
+h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3 {
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+h1 {
+  font-size: var(--font-size-heading);
+  letter-spacing: var(--letter-spacing-heading);
+}
+h2 {
+  font-size: var(--font-size-xl);
+}
+h3 {
+  font-size: var(--font-size-lg);
+}
+::selection {
+  color: var(--color-on-brand);
+  background: var(--color-brand);
+}
 
 :focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
@@ -35,7 +76,10 @@ h3 { font-size: var(--font-size-lg); }
 }
 
 @media (forced-colors: active) {
-  :focus-visible { outline-color: Highlight; box-shadow: none; }
+  :focus-visible {
+    outline-color: Highlight;
+    box-shadow: none;
+  }
 }
 
 .container {
@@ -43,4 +87,6 @@ h3 { font-size: var(--font-size-lg); }
   margin-inline: auto;
 }
 
-.container--narrow { max-width: var(--container-narrow); }
+.container--narrow {
+  max-width: var(--container-narrow);
+}

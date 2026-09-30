@@ -15,22 +15,33 @@ export function CartMergeNotice() {
   const summary = readCartMergeNavigationState(location.state)
   if (!summary) return null
 
-  const dismiss = () => navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null })
+  const dismiss = () =>
+    navigate(`${location.pathname}${location.search}${location.hash}`, {
+      replace: true,
+      state: null,
+    })
 
-  return <div className="session-notice" role="status">
-    <div className="container session-notice__inner">
-      <div>
-        <strong>Корзина объединена с корзиной аккаунта.</strong>
-        <p>
-          Перенесено без изменений: {summary.mergedItemCount} {positions(summary.mergedItemCount)}.
-          {summary.adjustedItemCount > 0 && <> С изменённым количеством: {summary.adjustedItemCount}.</>}
-          {summary.removedItemCount > 0 && <> Не добавлено: {summary.removedItemCount}.</>}
-        </p>
-      </div>
-      <div className="session-notice__actions">
-        <Link to="/cart">Открыть корзину</Link>
-        <button type="button" onClick={dismiss} aria-label="Закрыть уведомление">Закрыть</button>
+  return (
+    <div className="session-notice" role="status">
+      <div className="container session-notice__inner">
+        <div>
+          <strong>Корзина объединена с корзиной аккаунта.</strong>
+          <p>
+            Перенесено без изменений: {summary.mergedItemCount} {positions(summary.mergedItemCount)}
+            .
+            {summary.adjustedItemCount > 0 && (
+              <> С изменённым количеством: {summary.adjustedItemCount}.</>
+            )}
+            {summary.removedItemCount > 0 && <> Не добавлено: {summary.removedItemCount}.</>}
+          </p>
+        </div>
+        <div className="session-notice__actions">
+          <Link to="/cart">Открыть корзину</Link>
+          <button type="button" onClick={dismiss} aria-label="Закрыть уведомление">
+            Закрыть
+          </button>
+        </div>
       </div>
     </div>
-  </div>
+  )
 }

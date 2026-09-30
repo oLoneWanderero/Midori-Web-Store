@@ -16,7 +16,10 @@ type ClientOptions = {
 }
 
 function readCsrfCookie(): string | undefined {
-  return document.cookie.split('; ').find((cookie) => cookie.startsWith('csrf_token='))?.slice('csrf_token='.length)
+  return document.cookie
+    .split('; ')
+    .find((cookie) => cookie.startsWith('csrf_token='))
+    ?.slice('csrf_token='.length)
 }
 
 function validatePath(path: string) {
@@ -25,21 +28,36 @@ function validatePath(path: string) {
   }
 }
 
-export function createApiClient({ baseUrl, transport = globalThis.fetch, getCsrfToken = readCsrfCookie }: ClientOptions) {
+export function createApiClient({
+  baseUrl,
+  transport = globalThis.fetch,
+  getCsrfToken = readCsrfCookie,
+}: ClientOptions) {
   const base = new URL(baseUrl, window.location.origin)
-  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
+  if (
+    !['http:', 'https:'].includes(base.protocol) ||
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash
+  ) {
     throw new Error('Invalid API base URL')
   }
 
   let sessionRequest: Promise<void> | undefined
 
-  async function send(path: string, options: RequestOptions = {}, csrfToken?: string): Promise<unknown> {
+  async function send(
+    path: string,
+    options: RequestOptions = {},
+    csrfToken?: string,
+  ): Promise<unknown> {
     validatePath(path)
 
     const url = new URL(`${base.href.replace(/\/$/, '')}${path}`)
     if (options.query) url.search = options.query.toString()
     const method = options.method ?? 'GET'
-    if (method === 'GET' && options.body !== undefined) throw new Error('GET requests cannot have a body')
+    if (method === 'GET' && options.body !== undefined)
+      throw new Error('GET requests cannot have a body')
 
     const headers = new Headers({ Accept: 'application/json' })
     const init: RequestInit = { method, headers, credentials: 'include', redirect: 'error' }
@@ -58,15 +76,28 @@ export function createApiClient({ baseUrl, transport = globalThis.fetch, getCsrf
       response = await transport(url, init)
       const text = await response.text()
       if (text) {
-        try { body = JSON.parse(text) as unknown }
-        catch {
-          if (response.ok) throw new ApiError('INVALID_RESPONSE', 'Сервер вернул некорректный ответ.', response.status)
+        try {
+          body = JSON.parse(text) as unknown
+        } catch {
+          if (response.ok)
+            throw new ApiError(
+              'INVALID_RESPONSE',
+              'Сервер вернул некорректный ответ.',
+              response.status,
+            )
         }
       } else if (response.ok && response.status !== 204) {
         throw new ApiError('INVALID_RESPONSE', 'Сервер вернул пустой ответ.', response.status)
       }
     } catch (error) {
-      if (options.signal?.aborted || (typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError')) throw error
+      if (
+        options.signal?.aborted ||
+        (typeof error === 'object' &&
+          error !== null &&
+          'name' in error &&
+          error.name === 'AbortError')
+      )
+        throw error
       if (error instanceof ApiError) throw error
       throw new ApiError('NETWORK_ERROR', 'Не удалось связаться с сервером. Проверьте соединение.')
     }
@@ -77,9 +108,17 @@ export function createApiClient({ baseUrl, transport = globalThis.fetch, getCsrf
 
   async function ensureMutationSession(): Promise<void> {
     if (getCsrfToken()) return
-    sessionRequest ??= send('/auth/csrf').then(() => {
-      if (!getCsrfToken()) throw new ApiError('CSRF_REQUIRED', 'Не удалось подготовить защищённую сессию. Обновите страницу и попробуйте ещё раз.')
-    }).finally(() => { sessionRequest = undefined })
+    sessionRequest ??= send('/auth/csrf')
+      .then(() => {
+        if (!getCsrfToken())
+          throw new ApiError(
+            'CSRF_REQUIRED',
+            'Не удалось подготовить защищённую сессию. Обновите страницу и попробуйте ещё раз.',
+          )
+      })
+      .finally(() => {
+        sessionRequest = undefined
+      })
     await sessionRequest
   }
 
@@ -93,7 +132,11 @@ export function createApiClient({ baseUrl, transport = globalThis.fetch, getCsrf
         await ensureMutationSession()
         if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
         const csrfToken = getCsrfToken()
-        if (!csrfToken) throw new ApiError('CSRF_REQUIRED', 'Не удалось подготовить защищённую сессию. Обновите страницу и попробуйте ещё раз.')
+        if (!csrfToken)
+          throw new ApiError(
+            'CSRF_REQUIRED',
+            'Не удалось подготовить защищённую сессию. Обновите страницу и попробуйте ещё раз.',
+          )
         return send(path, options, csrfToken)
       }
       return send(path, options)

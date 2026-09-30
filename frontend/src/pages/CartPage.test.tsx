@@ -8,16 +8,36 @@ import { productFixtures } from '../shared/api/testing/products'
 import { createFixtureTransport } from '../shared/api/testing/transport'
 
 function setup(path: string) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 }, mutations: { retry: false } } })
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, staleTime: Infinity, gcTime: 0 },
+      mutations: { retry: false },
+    },
+  })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return router
 }
 
 function cartFor(product: (typeof productFixtures)[number], quantity: number) {
   const total = (Number(product.price) * quantity).toFixed(2)
   return {
-    items: [{ sku_id: product.id * 10 + 1, product_slug: product.slug, name: product.name, image_url: product.image_url, quantity, unit_price: product.price, line_total: total, available: true }],
+    items: [
+      {
+        sku_id: product.id * 10 + 1,
+        product_slug: product.slug,
+        name: product.name,
+        image_url: product.image_url,
+        quantity,
+        unit_price: product.price,
+        line_total: total,
+        available: true,
+      },
+    ],
     total_quantity: quantity,
     total,
     currency: 'RUB',
@@ -32,7 +52,14 @@ describe('cart flow', () => {
   beforeEach(() => {
     transport = createFixtureTransport()
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init)))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
+          transport(input, init),
+        ),
+    )
   })
 
   afterEach(() => {
@@ -47,19 +74,34 @@ describe('cart flow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Увеличить количество' }))
     await userEvent.click(screen.getByRole('button', { name: 'Добавить в корзину' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Товар добавлен в корзину')
-    const cartLink = await within(screen.getByRole('banner')).findByRole('link', { name: 'Корзина, 2 товара' })
+    const cartLink = await within(screen.getByRole('banner')).findByRole('link', {
+      name: 'Корзина, 2 товара',
+    })
     await userEvent.click(cartLink)
     expect(router.state.location.pathname).toBe('/cart')
     expect(await screen.findByRole('heading', { level: 1, name: 'Корзина' })).toBeVisible()
     expect(screen.getByRole('heading', { level: 2, name: product.name })).toBeVisible()
     expect(screen.getByText(/255,00.*₽ за шт\./)).toBeVisible()
-    expect(within(screen.getByRole('list', { name: 'Товары в корзине' })).getByText(/510,00.*₽/)).toBeVisible()
+    expect(
+      within(screen.getByRole('list', { name: 'Товары в корзине' })).getByText(/510,00.*₽/),
+    ).toBeVisible()
     expect(within(screen.getByRole('complementary')).getByText(/510,00.*₽/)).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Перейти к оформлению' })).toHaveAttribute('href', '/checkout')
-    await userEvent.click(screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` }))
-    expect(await within(screen.getByRole('banner')).findByRole('link', { name: 'Корзина, 3 товара' })).toBeVisible()
-    expect(within(screen.getByRole('list', { name: 'Товары в корзине' })).getByText(/765,00.*₽/)).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: `Удалить товар «${product.name}» из корзины` }))
+    expect(screen.getByRole('link', { name: 'Перейти к оформлению' })).toHaveAttribute(
+      'href',
+      '/checkout',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` }),
+    )
+    expect(
+      await within(screen.getByRole('banner')).findByRole('link', { name: 'Корзина, 3 товара' }),
+    ).toBeVisible()
+    expect(
+      within(screen.getByRole('list', { name: 'Товары в корзине' })).getByText(/765,00.*₽/),
+    ).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: `Удалить товар «${product.name}» из корзины` }),
+    )
     expect(await screen.findByRole('heading', { name: 'Корзина пуста' })).toBeVisible()
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина' })).toBeVisible()
   })
@@ -70,11 +112,16 @@ describe('cart flow', () => {
     await screen.findByRole('heading', { level: 1, name: product.name })
     await userEvent.click(screen.getByRole('button', { name: 'Добавить в корзину' }))
     await screen.findByRole('status')
-    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 1 товар' }))
+    await userEvent.click(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 1 товар' }),
+    )
     await screen.findByRole('heading', { level: 1, name: 'Корзина' })
     await userEvent.click(screen.getByRole('button', { name: 'Очистить корзину' }))
     expect(await screen.findByRole('heading', { name: 'Корзина пуста' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Перейти в каталог' })).toHaveAttribute('href', '/catalog')
+    expect(screen.getByRole('link', { name: 'Перейти в каталог' })).toHaveAttribute(
+      'href',
+      '/catalog',
+    )
   })
 
   it('shows a safe loading error and retries the cart request', async () => {
@@ -82,7 +129,10 @@ describe('cart flow', () => {
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       const url = new URL(input.toString())
       if (url.pathname.endsWith('/cart') && (init?.method ?? 'GET') === 'GET' && fail) {
-        return Response.json({ error: { code: 'UNAVAILABLE', message: 'private cart detail' } }, { status: 503 })
+        return Response.json(
+          { error: { code: 'UNAVAILABLE', message: 'private cart detail' } },
+          { status: 503 },
+        )
       }
       return transport(input, init)
     })
@@ -106,49 +156,87 @@ describe('cart flow', () => {
     await userEvent.click(increase)
     await userEvent.click(screen.getByRole('button', { name: 'Добавить в корзину' }))
     await screen.findByRole('status')
-    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 5 товаров' }))
-    const cartIncrease = await screen.findByRole('button', { name: `Увеличить количество товара «${product.name}»` })
+    await userEvent.click(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 5 товаров' }),
+    )
+    const cartIncrease = await screen.findByRole('button', {
+      name: `Увеличить количество товара «${product.name}»`,
+    })
     await userEvent.click(cartIncrease)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Выбранное количество недоступно. Корзина обновлена по данным магазина.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Выбранное количество недоступно. Корзина обновлена по данным магазина.',
+    )
     expect(screen.getByLabelText('Текущее количество')).toHaveTextContent('5')
-    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 5 товаров' })).toBeVisible()
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 5 товаров' }),
+    ).toBeVisible()
   })
 
   it('marks an unavailable item and disables quantity changes', async () => {
     const product = productFixtures[1]!
-    vi.mocked(fetch).mockResolvedValue(Response.json({
-      items: [{ sku_id: 21, product_slug: product.slug, name: product.name, image_url: product.image_url, quantity: 2, unit_price: '255.00', line_total: '510.00', available: false }],
-      total_quantity: 2,
-      total: '510.00',
-      currency: 'RUB',
-    }))
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({
+        items: [
+          {
+            sku_id: 21,
+            product_slug: product.slug,
+            name: product.name,
+            image_url: product.image_url,
+            quantity: 2,
+            unit_price: '255.00',
+            line_total: '510.00',
+            available: false,
+          },
+        ],
+        total_quantity: 2,
+        total: '510.00',
+        currency: 'RUB',
+      }),
+    )
     setup('/cart')
     expect(await screen.findByText('Нет в наличии')).toBeVisible()
     expect(screen.getByText('В корзине есть недоступные товары.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Перейти к оформлению' })).toBeDisabled()
     expect(screen.queryByRole('link', { name: 'Перейти к оформлению' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: `Уменьшить количество товара «${product.name}»` })).toBeDisabled()
-    expect(screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` })).toBeDisabled()
-    expect(screen.getByRole('button', { name: `Удалить товар «${product.name}» из корзины` })).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: `Уменьшить количество товара «${product.name}»` }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: `Удалить товар «${product.name}» из корзины` }),
+    ).toBeEnabled()
   })
 
   it('serializes overlapping changes so an older response cannot replace the final cart', async () => {
     const product = productFixtures[1]!
     let resolveUpdate!: (response: Response) => void
-    const updateResponse = new Promise<Response>((resolve) => { resolveUpdate = resolve })
+    const updateResponse = new Promise<Response>((resolve) => {
+      resolveUpdate = resolve
+    })
     const mutations: string[] = []
     document.cookie = 'csrf_token=test-token; Path=/'
     vi.mocked(fetch).mockImplementation((input, init) => {
       const url = new URL(input.toString())
       const method = init?.method ?? 'GET'
-      if (url.pathname.endsWith('/cart') && method === 'GET') return Promise.resolve(Response.json(cartFor(product, 1)))
-      if (url.pathname.endsWith('/cart/items/21') && method === 'PATCH') { mutations.push('PATCH'); return updateResponse }
-      if (url.pathname.endsWith('/cart') && method === 'DELETE') { mutations.push('DELETE'); return Promise.resolve(Response.json(emptyCart)) }
+      if (url.pathname.endsWith('/cart') && method === 'GET')
+        return Promise.resolve(Response.json(cartFor(product, 1)))
+      if (url.pathname.endsWith('/cart/items/21') && method === 'PATCH') {
+        mutations.push('PATCH')
+        return updateResponse
+      }
+      if (url.pathname.endsWith('/cart') && method === 'DELETE') {
+        mutations.push('DELETE')
+        return Promise.resolve(Response.json(emptyCart))
+      }
       return Promise.reject(new Error(`Unexpected request: ${method} ${url.pathname}`))
     })
     setup('/cart')
     await screen.findByRole('heading', { level: 2, name: product.name })
-    await userEvent.click(screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` }))
+    await userEvent.click(
+      screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` }),
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Очистить корзину' }))
     expect(mutations).toEqual(['PATCH'])
     resolveUpdate(Response.json(cartFor(product, 2)))
@@ -163,7 +251,8 @@ describe('cart flow', () => {
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       const url = new URL(input.toString())
       const method = init?.method ?? 'GET'
-      if (url.pathname.endsWith('/cart') && method === 'GET') return Response.json(cartFor(product, serverQuantity))
+      if (url.pathname.endsWith('/cart') && method === 'GET')
+        return Response.json(cartFor(product, serverQuantity))
       if (url.pathname.endsWith('/cart/items/21') && method === 'PATCH') {
         serverQuantity = 2
         throw new TypeError('response lost')
@@ -172,10 +261,14 @@ describe('cart flow', () => {
     })
     setup('/cart')
     await screen.findByRole('heading', { level: 2, name: product.name })
-    await userEvent.click(screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` }))
+    await userEvent.click(
+      screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` }),
+    )
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось подтвердить изменение.')
     await waitFor(() => expect(screen.getByLabelText('Текущее количество')).toHaveTextContent('2'))
-    expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 2 товара' })).toBeVisible()
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 2 товара' }),
+    ).toBeVisible()
   })
 
   it('keeps the last loaded cart visible when error recovery is also offline', async () => {
@@ -185,13 +278,22 @@ describe('cart flow', () => {
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       const url = new URL(input.toString())
       const method = init?.method ?? 'GET'
-      if (url.pathname.endsWith('/cart') && method === 'GET' && firstRead) { firstRead = false; return Response.json(cartFor(product, 1)) }
+      if (url.pathname.endsWith('/cart') && method === 'GET' && firstRead) {
+        firstRead = false
+        return Response.json(cartFor(product, 1))
+      }
       throw new TypeError('offline')
     })
     setup('/cart')
     await screen.findByRole('heading', { level: 2, name: product.name })
-    await userEvent.click(screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` }))
-    expect(await screen.findByText('Не удалось обновить корзину. Показаны последние загруженные данные.')).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: `Увеличить количество товара «${product.name}»` }),
+    )
+    expect(
+      await screen.findByText(
+        'Не удалось обновить корзину. Показаны последние загруженные данные.',
+      ),
+    ).toBeVisible()
     expect(screen.getByRole('heading', { level: 2, name: product.name })).toBeVisible()
     expect(screen.getByLabelText('Текущее количество')).toHaveTextContent('1')
   })

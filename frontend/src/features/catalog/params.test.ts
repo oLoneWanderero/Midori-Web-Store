@@ -3,14 +3,22 @@ import { categorySearch, priceValue, readCatalogParams, writeCatalogParams } fro
 
 describe('catalog URL parameters', () => {
   it('round-trips a complete search with normalized prices', () => {
-    const value = readCatalogParams(new URLSearchParams('q= Чай &brand=aki&country=JP&price_min=10,5&price_max=1200&in_stock=true&sort=price_desc&page=3'))
+    const value = readCatalogParams(
+      new URLSearchParams(
+        'q= Чай &brand=aki&country=JP&price_min=10,5&price_max=1200&in_stock=true&sort=price_desc&page=3',
+      ),
+    )
     expect(value).toMatchObject({ q: 'Чай', price_min: '10.50', price_max: '1200.00', page: 3 })
     expect(readCatalogParams(writeCatalogParams(value))).toEqual(value)
     expect(categorySearch(writeCatalogParams(value))).not.toContain('page=')
     expect(categorySearch(writeCatalogParams(value))).toContain('brand=aki')
   })
   it('removes invalid filters, reversed prices and invalid pagination', () => {
-    const value = readCatalogParams(new URLSearchParams('brand=../bad&country=no&price_min=90&price_max=10&sort=invalid&page=-3&in_stock=false'))
+    const value = readCatalogParams(
+      new URLSearchParams(
+        'brand=../bad&country=no&price_min=90&price_max=10&sort=invalid&page=-3&in_stock=false',
+      ),
+    )
     expect(writeCatalogParams(value).toString()).toBe('')
     expect(priceValue('1e3')).toBeUndefined()
     expect(priceValue('-1')).toBeUndefined()
