@@ -77,4 +77,4 @@ def test_settings_are_cached_and_immutable(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv("APP_PORT", "8001")
     assert get_settings() is settings
     with pytest.raises(ValidationError, match="frozen"):
-        settings.port = 8002
+        settings.port = 8002  # type: ignore[misc]  # Verify runtime immutability as well.

@@ -21,10 +21,21 @@ Midori-Web-Store/
 │   │   │   ├── logging.py
 │   │   │   └── request_logging.py
 │   │   ├── db/
+│   │   │   ├── __init__.py
+│   │   │   ├── base.py
+│   │   │   └── session.py
 │   │   └── management/
-│   ├── alembic/versions/
+│   │       ├── __init__.py
+│   │       └── migrate.py
+│   ├── alembic/
+│   │   ├── env.py
+│   │   ├── script.py.mako
+│   │   └── versions/0001_baseline.py
+│   ├── alembic.ini
 │   ├── tests/
-│   ├── scripts/check.py
+│   ├── scripts/
+│   │   ├── check.py
+│   │   └── check_postgres.py
 │   ├── .python-version
 │   ├── pyproject.toml
 │   ├── requirements.lock
@@ -85,7 +96,7 @@ Midori-Web-Store/
 └── README.md
 ```
 
-Корневой `.env.example` содержит настройки backend без секретов. Настройки приложения уже используются, параметры БД и следующих функций пока зарезервированы. Настройки frontend находятся в `frontend/.env.example` и описаны в [frontend README](../frontend/README.md).
+Корневой `.env.example` содержит настройки backend без секретов. Настройки приложения и `DATABASE_URL` уже используются; параметры следующих функций пока зарезервированы. Подключение PostgreSQL и миграции описаны в [backend README](../backend/README.md). Настройки frontend находятся в `frontend/.env.example` и описаны в [frontend README](../frontend/README.md).
 
 Точки входа React и FastAPI, зависимости, lock-файлы и конфигурации проверок реализованы. Backend Dockerfile и Compose-конфигурации добавляются вместе с соответствующим рабочим окружением.
 

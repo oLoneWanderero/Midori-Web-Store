@@ -5,9 +5,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings, get_settings
 from app.core.request_logging import RequestLoggingMiddleware
+from app.db.session import Database
 
 logger = logging.getLogger("midori.application")
 
@@ -17,6 +19,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        database = Database.from_settings(settings)
+        app.state.database = database
         logger.info(
             "Application started",
             extra={"event": "application_started", "environment": settings.environment},
@@ -24,6 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            await run_in_threadpool(database.dispose)
             logger.info(
                 "Application stopped",
                 extra={"event": "application_stopped", "environment": settings.environment},
