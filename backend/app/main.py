@@ -1,0 +1,43 @@
+"""FastAPI application factory."""
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.core.config import Settings, get_settings
+from app.core.request_logging import RequestLoggingMiddleware
+
+logger = logging.getLogger("midori.application")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings if settings is not None else get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        logger.info(
+            "Application started",
+            extra={"event": "application_started", "environment": settings.environment},
+        )
+        try:
+            yield
+        finally:
+            logger.info(
+                "Application stopped",
+                extra={"event": "application_stopped", "environment": settings.environment},
+            )
+
+    app = FastAPI(
+        title="Midori API",
+        version="0.1.0",
+        docs_url="/docs" if settings.docs_enabled else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
+        debug=False,
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.add_middleware(RequestLoggingMiddleware)
+    return app

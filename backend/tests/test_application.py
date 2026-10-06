@@ -1,0 +1,119 @@
+import json
+import logging
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import Settings
+from app.core.logging import JsonFormatter
+from app.main import create_app
+
+
+def request_entries(caplog: pytest.LogCaptureFixture) -> list[dict[str, object]]:
+    return [
+        json.loads(JsonFormatter().format(record))
+        for record in caplog.records
+        if record.name == "midori.requests"
+    ]
+
+
+def test_development_docs_and_schema() -> None:
+    with TestClient(create_app(Settings())) as client:
+        assert client.get("/docs").status_code == 200
+        schema = client.get("/openapi.json").json()
+        assert schema["info"]["title"] == "Midori API"
+        assert schema["paths"] == {}
+        assert client.get("/").status_code == 404
+
+
+def test_production_disables_docs_and_debug() -> None:
+    app = create_app(Settings(environment="production"))
+    assert not app.debug
+    with TestClient(app) as client:
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            assert client.get(path).status_code == 404
+
+
+def test_lifespan_logs_start_and_stop(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="midori.application")
+    with TestClient(create_app(Settings(environment="test"))):
+        pass
+    events = [json.loads(JsonFormatter().format(record)) for record in caplog.records]
+    assert [entry["event"] for entry in events] == [
+        "application_started",
+        "application_stopped",
+    ]
+    assert all(entry["environment"] == "test" for entry in events)
+
+
+def test_request_log_uses_route_template_and_omits_private_data(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    app = create_app(Settings())
+
+    @app.post("/orders/{order_id}")
+    def sample_order(order_id: str) -> dict[str, str]:
+        return {"id": order_id}
+
+    caplog.set_level(logging.INFO, logger="midori.requests")
+    with TestClient(app) as client:
+        response = client.post(
+            "/orders/private-order-token?email=private-email@example.com",
+            json={"phone": "private-phone", "password": "private-password"},
+            headers={"Authorization": "Bearer private-auth", "Cookie": "session=private-cookie"},
+        )
+    assert response.status_code == 200
+    entries = request_entries(caplog)
+    assert len(entries) == 1
+    assert entries[0]["route"] == "/orders/{order_id}"
+    assert entries[0]["method"] == "POST"
+    assert entries[0]["status"] == 200
+    duration = entries[0]["duration_ms"]
+    assert isinstance(duration, (float, int)) and duration >= 0
+    assert "private-" not in json.dumps(entries)
+
+
+def test_unmatched_route_is_not_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="midori.requests")
+    with TestClient(create_app(Settings())) as client:
+        assert client.get("/private-token?phone=private-phone").status_code == 404
+    entries = request_entries(caplog)
+    assert entries[0]["route"] is None
+    assert entries[0]["status"] == 404
+    assert "private-" not in json.dumps(entries)
+
+
+def test_exception_log_omits_exception_message_and_traceback(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    app = create_app(Settings())
+
+    @app.get("/failure/{token}")
+    def failure(token: str) -> None:
+        raise ValueError(f"private-email@example.com: {token}")
+
+    caplog.set_level(logging.INFO, logger="midori.requests")
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get("/failure/private-token")
+    assert response.status_code == 500
+    assert response.text == "Internal Server Error"
+    entries = request_entries(caplog)
+    assert entries[0]["event"] == "request_failed"
+    assert entries[0]["exception_type"] == "ValueError"
+    assert entries[0]["status"] == 500
+    assert "private-" not in json.dumps(entries)
+
+
+def test_validation_log_omits_invalid_payload(caplog: pytest.LogCaptureFixture) -> None:
+    app = create_app(Settings())
+
+    @app.post("/quantity")
+    def quantity(value: int) -> dict[str, int]:
+        return {"value": value}
+
+    caplog.set_level(logging.INFO, logger="midori.requests")
+    with TestClient(app) as client:
+        assert client.post("/quantity?value=private-secret").status_code == 422
+    entries = request_entries(caplog)
+    assert entries[0]["status"] == 422
+    assert "private-secret" not in json.dumps(entries)

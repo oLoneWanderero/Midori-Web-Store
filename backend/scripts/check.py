@@ -26,13 +26,6 @@ def main() -> int:
             cwd=backend_directory,
             check=False,
         )
-        if (
-            command == ("pytest",)
-            and result.returncode == 5
-            and not (backend_directory / "app" / "main.py").exists()
-        ):
-            print("No backend tests collected: the application is not implemented yet.", flush=True)
-            continue
         if result.returncode != 0:
             return result.returncode
     return 0
