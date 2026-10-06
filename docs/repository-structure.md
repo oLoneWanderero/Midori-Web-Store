@@ -9,11 +9,17 @@ Midori-Web-Store/
 │   │   ├── __init__.py
 │   │   ├── __main__.py
 │   │   ├── main.py
-│   │   ├── api/v1/
-│   │   │   ├── staff/
-│   │   │   └── admin/
+│   │   ├── api/
+│   │   │   ├── __init__.py
+│   │   │   └── v1/
+│   │   │       ├── __init__.py
+│   │   │       ├── health.py
+│   │   │       ├── staff/
+│   │   │       └── admin/
 │   │   ├── models/
 │   │   ├── schemas/
+│   │   │   ├── __init__.py
+│   │   │   └── health.py
 │   │   ├── services/
 │   │   ├── core/
 │   │   │   ├── __init__.py

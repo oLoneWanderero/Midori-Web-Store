@@ -121,6 +121,52 @@ def test_request_session_cleanup_after_success_and_exception(database_settings: 
             ]
 
 
+def test_readiness_uses_postgres_and_returns_connections(database_settings: Settings) -> None:
+    settings = database_settings.model_copy(update={"db_pool_size": 1, "db_max_overflow": 0})
+    app = create_app(settings)
+    with TestClient(app) as client:
+        for _ in range(3):
+            response = client.get("/api/v1/health/ready")
+            assert response.status_code == 200
+            assert response.json() == {"status": "ok"}
+            assert response.headers["Cache-Control"] == "no-store"
+
+        # The single pool slot remains available after each readiness request.
+        database: Database = app.state.database
+        with database.engine.connect() as connection:
+            assert connection.scalar(text("SELECT 1")) == 1
+
+
+def test_readiness_recovers_after_pool_exhaustion(database_settings: Settings) -> None:
+    settings = database_settings.model_copy(
+        update={"db_pool_size": 1, "db_max_overflow": 0, "db_pool_timeout": 1}
+    )
+    app = create_app(settings)
+    with TestClient(app) as client:
+        database: Database = app.state.database
+        with database.engine.connect():
+            assert client.get("/api/v1/health/live").status_code == 200
+            response = client.get("/api/v1/health/ready")
+            assert response.status_code == 503
+            assert response.json() == {"status": "unavailable"}
+            assert client.get("/api/v1/health/live").status_code == 200
+        assert client.get("/api/v1/health/ready").status_code == 200
+
+
+def test_readiness_fails_for_missing_database(database_settings: Settings) -> None:
+    database_name = f"missing_{uuid4().hex}"
+    url = make_url(database_settings.database_url.get_secret_value()).set(database=database_name)
+    settings = database_settings.model_copy(
+        update={"database_url": SecretStr(url.render_as_string(hide_password=False))}
+    )
+    with TestClient(create_app(settings)) as client:
+        response = client.get("/api/v1/health/ready")
+        assert response.status_code == 503
+        assert response.json() == {"status": "unavailable"}
+        assert client.get("/api/v1/health/live").status_code == 200
+        assert database_name not in response.text
+
+
 def test_migration_command_uses_environment_and_exits_cleanly(
     database: Database, database_settings: Settings
 ) -> None:

@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from starlette.concurrency import run_in_threadpool
 
+from app.api.v1 import router as api_router
 from app.core.config import Settings, get_settings
 from app.core.request_logging import RequestLoggingMiddleware
 from app.db.session import Database
@@ -45,4 +46,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.add_middleware(RequestLoggingMiddleware)
+    app.include_router(api_router)
     return app

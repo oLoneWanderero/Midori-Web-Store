@@ -22,7 +22,7 @@ def test_development_docs_and_schema() -> None:
         assert client.get("/docs").status_code == 200
         schema = client.get("/openapi.json").json()
         assert schema["info"]["title"] == "Midori API"
-        assert schema["paths"] == {}
+        assert set(schema["paths"]) == {"/api/v1/health/live", "/api/v1/health/ready"}
         assert client.get("/").status_code == 404
 
 
