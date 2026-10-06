@@ -19,7 +19,7 @@
   --color-focus-gap: #ffffff;
 
   /* Typography: native Cyrillic-capable fonts, no external font requests */
-  --font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;

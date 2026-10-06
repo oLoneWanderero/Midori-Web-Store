@@ -7,30 +7,32 @@ import type { CurrentUser } from '../../entities/user/model'
 import { parseCartMergeSummary } from './cart-merge'
 import type { CartMergeSummary } from './cart-merge'
 
-const email = z.string()
+const email = z
+  .string()
   .trim()
   .min(1, 'Введите электронную почту.')
   .max(254, 'Электронная почта слишком длинная.')
   .email('Введите корректную электронную почту.')
 
-const password = z.string()
-  .min(1, 'Введите пароль.')
-  .max(128, 'Пароль слишком длинный.')
+const password = z.string().min(1, 'Введите пароль.').max(128, 'Пароль слишком длинный.')
 
 export const loginSchema = z.object({ email, password })
 
-export const registerSchema = z.object({
-  name: z.string()
-    .trim()
-    .min(2, 'Введите имя длиной не менее 2 символов.')
-    .max(100, 'Имя слишком длинное.'),
-  email,
-  password: password.min(8, 'Пароль должен содержать не менее 8 символов.'),
-  passwordConfirm: z.string().min(1, 'Повторите пароль.'),
-}).refine(({ password: value, passwordConfirm }) => value === passwordConfirm, {
-  message: 'Пароли не совпадают.',
-  path: ['passwordConfirm'],
-})
+export const registerSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Введите имя длиной не менее 2 символов.')
+      .max(100, 'Имя слишком длинное.'),
+    email,
+    password: password.min(8, 'Пароль должен содержать не менее 8 символов.'),
+    passwordConfirm: z.string().min(1, 'Повторите пароль.'),
+  })
+  .refine(({ password: value, passwordConfirm }) => value === passwordConfirm, {
+    message: 'Пароли не совпадают.',
+    path: ['passwordConfirm'],
+  })
 
 export type LoginValues = z.infer<typeof loginSchema>
 export type RegisterValues = z.infer<typeof registerSchema>
@@ -70,7 +72,11 @@ export async function login(values: LoginValues): Promise<LoginResult> {
 export async function register(values: RegisterValues) {
   await api.request('/auth/register', {
     method: 'POST',
-    body: { name: values.name.trim(), email: values.email.trim().toLowerCase(), password: values.password },
+    body: {
+      name: values.name.trim(),
+      email: values.email.trim().toLowerCase(),
+      password: values.password,
+    },
   })
 }
 
@@ -127,17 +133,30 @@ function safeFieldErrors(details: unknown) {
 }
 
 export function presentAuthError(error: unknown): AuthErrorPresentation {
-  if (!(error instanceof ApiError)) return { message: 'Не удалось отправить форму. Попробуйте ещё раз.', fields: {} }
+  if (!(error instanceof ApiError))
+    return { message: 'Не удалось отправить форму. Попробуйте ещё раз.', fields: {} }
 
   const fields = safeFieldErrors(error.details)
   if (Object.keys(fields).length > 0) return { fields }
 
   if (error.code === 'INVALID_CREDENTIALS') return { message: 'Неверная почта или пароль.', fields }
-  if (error.code === 'AUTH_SESSION_MISSING') return { message: 'Не удалось подтвердить вход. Попробуйте ещё раз.', fields }
-  if (error.code === 'EMAIL_ALREADY_REGISTERED') return { fields: { email: 'Аккаунт с такой почтой уже существует.' } }
-  if (error.code === 'ACCOUNT_BLOCKED') return { message: 'Доступ к аккаунту ограничен. Обратитесь в магазин.', fields }
-  if (error.code === 'RATE_LIMITED' || error.status === 429) return { message: 'Слишком много попыток. Подождите и попробуйте ещё раз.', fields }
-  if (error.code === 'NETWORK_ERROR') return { message: 'Не удалось связаться с сервером. Проверьте соединение и попробуйте ещё раз.', fields }
-  if (error.code === 'CSRF_REQUIRED' || error.code === 'CSRF_INVALID') return { message: 'Не удалось защитить отправку формы. Обновите страницу и попробуйте ещё раз.', fields }
+  if (error.code === 'AUTH_SESSION_MISSING')
+    return { message: 'Не удалось подтвердить вход. Попробуйте ещё раз.', fields }
+  if (error.code === 'EMAIL_ALREADY_REGISTERED')
+    return { fields: { email: 'Аккаунт с такой почтой уже существует.' } }
+  if (error.code === 'ACCOUNT_BLOCKED')
+    return { message: 'Доступ к аккаунту ограничен. Обратитесь в магазин.', fields }
+  if (error.code === 'RATE_LIMITED' || error.status === 429)
+    return { message: 'Слишком много попыток. Подождите и попробуйте ещё раз.', fields }
+  if (error.code === 'NETWORK_ERROR')
+    return {
+      message: 'Не удалось связаться с сервером. Проверьте соединение и попробуйте ещё раз.',
+      fields,
+    }
+  if (error.code === 'CSRF_REQUIRED' || error.code === 'CSRF_INVALID')
+    return {
+      message: 'Не удалось защитить отправку формы. Обновите страницу и попробуйте ещё раз.',
+      fields,
+    }
   return { message: 'Не удалось отправить форму. Попробуйте ещё раз.', fields }
 }

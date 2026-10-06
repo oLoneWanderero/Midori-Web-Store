@@ -3,7 +3,9 @@ import { parseCurrentUser } from './model'
 
 describe('current user model', () => {
   it('accepts a safe current-user representation', () => {
-    expect(parseCurrentUser({ id: 7, name: ' Анна ', email: 'anna@example.com', role: 'CUSTOMER' })).toEqual({ id: 7, name: 'Анна', email: 'anna@example.com', role: 'CUSTOMER' })
+    expect(
+      parseCurrentUser({ id: 7, name: ' Анна ', email: 'anna@example.com', role: 'CUSTOMER' }),
+    ).toEqual({ id: 7, name: 'Анна', email: 'anna@example.com', role: 'CUSTOMER' })
   })
 
   it.each([

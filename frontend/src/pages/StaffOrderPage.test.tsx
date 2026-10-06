@@ -7,11 +7,19 @@ import { routes } from '../app/router/routes'
 import { createFixtureTransport } from '../shared/api/testing/transport'
 
 function setup(path = '/staff/orders/218', transport = createFixtureTransport()) {
-  const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
+  const fetchMock = vi
+    .fn()
+    .mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
   vi.stubGlobal('fetch', fetchMock)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return { router, fetchMock }
 }
 
@@ -40,8 +48,14 @@ describe('staff order details', () => {
     expect(items.getByText(/700,00.*₽/)).toBeVisible()
 
     const details = within(screen.getByRole('complementary', { name: 'Сведения о заказе' }))
-    expect(details.getByRole('link', { name: '+7 (914) 123-45-67' })).toHaveAttribute('href', 'tel:+79141234567')
-    expect(details.getByRole('link', { name: 'customer218@example.com' })).toHaveAttribute('href', 'mailto:customer218@example.com')
+    expect(details.getByRole('link', { name: '+7 (914) 123-45-67' })).toHaveAttribute(
+      'href',
+      'tel:+79141234567',
+    )
+    expect(details.getByRole('link', { name: 'customer218@example.com' })).toHaveAttribute(
+      'href',
+      'mailto:customer218@example.com',
+    )
     expect(details.getByText('50000000-0000-4000-8000-000000000218')).toBeVisible()
 
     const history = within(screen.getByRole('region', { name: 'История заказа' }))
@@ -65,7 +79,10 @@ describe('staff order details', () => {
   it('uses one safe not-found state for unknown and malformed identifiers', async () => {
     const { router, fetchMock } = setup('/staff/orders/999')
     expect(await screen.findByRole('heading', { name: 'Заказ не найден' })).toBeVisible()
-    const detailCalls = () => fetchMock.mock.calls.filter(([input]) => /\/staff\/orders\/\d+$/.test(new URL(input.toString()).pathname))
+    const detailCalls = () =>
+      fetchMock.mock.calls.filter(([input]) =>
+        /\/staff\/orders\/\d+$/.test(new URL(input.toString()).pathname),
+      )
     expect(detailCalls()).toHaveLength(1)
 
     await router.navigate('/staff/orders/not-an-id')
@@ -78,7 +95,11 @@ describe('staff order details', () => {
     let fails = true
     setup('/staff/orders/218', async (input, init) => {
       const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
-      if (path.endsWith('/staff/orders/218') && fails) return Response.json({ error: { code: 'UNAVAILABLE', message: 'private database detail' } }, { status: 503 })
+      if (path.endsWith('/staff/orders/218') && fails)
+        return Response.json(
+          { error: { code: 'UNAVAILABLE', message: 'private database detail' } },
+          { status: 503 },
+        )
       return fixture(input, init)
     })
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить заказ')
@@ -97,8 +118,23 @@ describe('staff order details', () => {
       if (!path.endsWith('/staff/orders/218')) return response
       detailReads += 1
       if (detailReads === 1) return response
-      const value = await response.json() as { history: unknown[] }
-      return Response.json({ ...value, status: 'COMPLETED', reserved_until: null, history: [...value.history, { id: 2189, status: 'COMPLETED', created_at: '2026-09-26T08:15:00Z', actor_type: 'STAFF', actor_name: 'Ирина Морозова' }] })
+      const value = (await response.json()) as { history: { created_at: string }[] }
+      const lastEventTime = Date.parse(value.history.at(-1)!.created_at)
+      return Response.json({
+        ...value,
+        status: 'COMPLETED',
+        reserved_until: null,
+        history: [
+          ...value.history,
+          {
+            id: 2189,
+            status: 'COMPLETED',
+            created_at: new Date(lastEventTime + 1).toISOString(),
+            actor_type: 'STAFF',
+            actor_name: 'Ирина Морозова',
+          },
+        ],
+      })
     })
     expect((await screen.findAllByText('Готов к получению'))[0]).toBeVisible()
     await router.navigate('/staff')
@@ -121,7 +157,9 @@ describe('staff order details', () => {
     expect(await actions.findByText('Сборка заказа начата.')).toBeVisible()
     expect(actions.getByRole('button', { name: 'Отметить готовым' })).toBeVisible()
     expect(actions.queryByRole('button', { name: 'Начать сборку' })).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'История заказа' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(
+      within(screen.getByRole('region', { name: 'История заказа' })).getAllByRole('listitem'),
+    ).toHaveLength(2)
   })
 
   it('reads the latest order after another employee wins the command race', async () => {
@@ -132,14 +170,25 @@ describe('staff order details', () => {
       if (path.endsWith('/staff/orders/220/start-assembling') && init?.method === 'POST') {
         commandCalls += 1
         await fixture(input, init)
-        return Response.json({ error: { code: 'ORDER_STATE_CONFLICT', message: 'state changed', details: { current_status: 'ASSEMBLING' } } }, { status: 409 })
+        return Response.json(
+          {
+            error: {
+              code: 'ORDER_STATE_CONFLICT',
+              message: 'state changed',
+              details: { current_status: 'ASSEMBLING' },
+            },
+          },
+          { status: 409 },
+        )
       }
       return fixture(input, init)
     })
     const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
     await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
 
-    expect(await actions.findByText('Состояние заказа изменилось. Показаны актуальные данные.')).toBeVisible()
+    expect(
+      await actions.findByText('Состояние заказа изменилось. Показаны актуальные данные.'),
+    ).toBeVisible()
     expect(actions.getByRole('button', { name: 'Отметить готовым' })).toBeVisible()
     expect(screen.getAllByText('Собирается')[0]).toBeVisible()
     expect(commandCalls).toBe(1)
@@ -150,7 +199,8 @@ describe('staff order details', () => {
     let commandCalls = 0
     setup('/staff/orders/220', async (input, init) => {
       const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
-      if (path.endsWith('/staff/orders/220/start-assembling') && init?.method === 'POST') commandCalls += 1
+      if (path.endsWith('/staff/orders/220/start-assembling') && init?.method === 'POST')
+        commandCalls += 1
       return fixture(input, init)
     })
     const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
@@ -177,7 +227,9 @@ describe('staff order details', () => {
     const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
     await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
 
-    expect(await actions.findByText('Сборка заказа начата. Состояние подтверждено после проверки.')).toBeVisible()
+    expect(
+      await actions.findByText('Сборка заказа начата. Состояние подтверждено после проверки.'),
+    ).toBeVisible()
     expect(actions.getByRole('button', { name: 'Отметить готовым' })).toBeVisible()
     expect(commandCalls).toBe(1)
   })
@@ -194,14 +246,19 @@ describe('staff order details', () => {
         throw new TypeError('response lost')
       }
       if (path.endsWith('/staff/orders/220') && commandSent && reconciliationUnavailable) {
-        return Response.json({ error: { code: 'UNAVAILABLE', message: 'private detail' } }, { status: 503 })
+        return Response.json(
+          { error: { code: 'UNAVAILABLE', message: 'private detail' } },
+          { status: 503 },
+        )
       }
       return fixture(input, init)
     })
     const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
     await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
 
-    expect(await actions.findByRole('alert')).toHaveTextContent('Результат команды не удалось проверить')
+    expect(await actions.findByRole('alert')).toHaveTextContent(
+      'Результат команды не удалось проверить',
+    )
     expect(actions.getByRole('button', { name: 'Начать сборку' })).toBeDisabled()
     const refresh = actions.getByRole('button', { name: 'Обновить данные' })
     reconciliationUnavailable = false
@@ -219,22 +276,44 @@ describe('staff order details', () => {
       const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
       if (path.endsWith('/staff/orders/220/start-assembling') && init?.method === 'POST') {
         expired = true
-        return Response.json({ error: { code: 'ORDER_STATE_CONFLICT', message: 'expired', details: { current_status: 'EXPIRED' } } }, { status: 409 })
+        return Response.json(
+          {
+            error: {
+              code: 'ORDER_STATE_CONFLICT',
+              message: 'expired',
+              details: { current_status: 'EXPIRED' },
+            },
+          },
+          { status: 409 },
+        )
       }
       const response = await fixture(input, init)
-      if (!expired || !path.endsWith('/staff/orders/220') || init?.method === 'POST') return response
-      const value = await response.json() as { history: unknown[] }
+      if (!expired || !path.endsWith('/staff/orders/220') || init?.method === 'POST')
+        return response
+      const value = (await response.json()) as { history: { created_at: string }[] }
+      const lastEventTime = Date.parse(value.history.at(-1)!.created_at)
       return Response.json({
         ...value,
         status: 'EXPIRED',
         reserved_until: null,
-        history: [...value.history, { id: 2209, status: 'EXPIRED', created_at: '2026-09-30T05:00:00Z', actor_type: 'SYSTEM', actor_name: null }],
+        history: [
+          ...value.history,
+          {
+            id: 2209,
+            status: 'EXPIRED',
+            created_at: new Date(lastEventTime + 1).toISOString(),
+            actor_type: 'SYSTEM',
+            actor_name: null,
+          },
+        ],
       })
     })
     const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
     await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
 
-    expect(await actions.findByText('Срок резерва истёк. Показаны актуальные данные заказа.')).toBeVisible()
+    expect(
+      await actions.findByText('Срок резерва истёк. Показаны актуальные данные заказа.'),
+    ).toBeVisible()
     expect(actions.getByText('Для текущего статуса действий нет.')).toBeVisible()
     expect(screen.getAllByText('Срок резерва истёк')[0]).toBeVisible()
     expect(screen.getByText('Система')).toBeVisible()
@@ -244,10 +323,14 @@ describe('staff order details', () => {
     setup('/staff/orders/219')
     const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
     await userEvent.click(actions.getByRole('button', { name: 'Отметить готовым' }))
-    expect(await actions.findByText('Заказ отмечен готовым к получению. Срок резерва обновлён.')).toBeVisible()
+    expect(
+      await actions.findByText('Заказ отмечен готовым к получению. Срок резерва обновлён.'),
+    ).toBeVisible()
     expect(actions.getByRole('button', { name: 'Подтвердить выдачу' })).toBeVisible()
     expect(screen.getAllByText('Готов к получению')[0]).toBeVisible()
-    expect(within(screen.getByRole('region', { name: 'История заказа' })).getAllByRole('listitem')).toHaveLength(3)
+    expect(
+      within(screen.getByRole('region', { name: 'История заказа' })).getAllByRole('listitem'),
+    ).toHaveLength(3)
   })
 
   it('confirms handoff in a dialog before completing an order', async () => {
@@ -292,12 +375,18 @@ describe('staff order details', () => {
     let fails = true
     setup('/staff/orders/220', async (input, init) => {
       const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
-      if (path.endsWith('/staff/orders/220/start-assembling') && fails) return Response.json({ error: { code: 'UNAVAILABLE', message: 'private database detail' } }, { status: 503 })
+      if (path.endsWith('/staff/orders/220/start-assembling') && fails)
+        return Response.json(
+          { error: { code: 'UNAVAILABLE', message: 'private database detail' } },
+          { status: 503 },
+        )
       return fixture(input, init)
     })
     const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))
     await userEvent.click(actions.getByRole('button', { name: 'Начать сборку' }))
-    expect(await actions.findByRole('alert')).toHaveTextContent('Не удалось изменить состояние заказа')
+    expect(await actions.findByRole('alert')).toHaveTextContent(
+      'Не удалось изменить состояние заказа',
+    )
     expect(actions.queryByText('private database detail')).not.toBeInTheDocument()
 
     fails = false
@@ -309,7 +398,11 @@ describe('staff order details', () => {
     const fixture = createFixtureTransport()
     const { router } = setup('/staff/orders/220', async (input, init) => {
       const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
-      if (path.endsWith('/staff/orders/220/start-assembling')) return Response.json({ error: { code: 'SESSION_EXPIRED', message: 'private session detail' } }, { status: 401 })
+      if (path.endsWith('/staff/orders/220/start-assembling'))
+        return Response.json(
+          { error: { code: 'SESSION_EXPIRED', message: 'private session detail' } },
+          { status: 401 },
+        )
       return fixture(input, init)
     })
     const actions = within(await screen.findByRole('region', { name: 'Действия с заказом' }))

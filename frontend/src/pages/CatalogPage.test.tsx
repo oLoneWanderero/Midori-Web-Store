@@ -8,57 +8,94 @@ import { categoryFixture } from '../shared/api/testing/categories'
 import { filterFixture, fixtureProductPage } from '../shared/api/testing/products'
 
 function renderCatalog(path = '/catalog') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } } })
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+  })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return router
 }
 
 describe('catalog navigation', () => {
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL) => {
-      const url = new URL(input.toString())
-      return Promise.resolve(Response.json(url.pathname.endsWith('/cart') ? { items: [], total_quantity: 0, total: '0.00', currency: 'RUB' } : url.pathname.endsWith('/categories') ? categoryFixture : url.pathname.endsWith('/filters') ? filterFixture : fixtureProductPage(url.searchParams)))
-    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((input: RequestInfo | URL) => {
+        const url = new URL(input.toString())
+        return Promise.resolve(
+          Response.json(
+            url.pathname.endsWith('/cart')
+              ? { items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }
+              : url.pathname.endsWith('/categories')
+                ? categoryFixture
+                : url.pathname.endsWith('/filters')
+                  ? filterFixture
+                  : fixtureProductPage(url.searchParams),
+          ),
+        )
+      }),
+    )
   })
   afterEach(() => vi.unstubAllGlobals())
 
   it('loads through the API client and navigates down and back through ancestors', async () => {
     const router = renderCatalog('/catalog/cleansing')
     expect(await screen.findByRole('heading', { level: 1, name: 'Очищение' })).toBeVisible()
-    const fetchCall = vi.mocked(fetch).mock.calls.find(([input]) => input.toString().endsWith('/categories'))
+    const fetchCall = vi
+      .mocked(fetch)
+      .mock.calls.find(([input]) => input.toString().endsWith('/categories'))
     expect(fetchCall?.[0].toString()).toContain('/api/v1/categories')
-    expect(fetchCall?.[1]).toMatchObject({ credentials: 'include', method: 'GET', signal: expect.any(AbortSignal) })
+    expect(fetchCall?.[1]).toMatchObject({
+      credentials: 'include',
+      method: 'GET',
+      signal: expect.any(AbortSignal),
+    })
     const crumbs = within(screen.getByRole('navigation', { name: 'Хлебные крошки' }))
     expect(crumbs.getByText('Очищение')).toHaveAttribute('aria-current', 'page')
     await userEvent.click(crumbs.getByRole('link', { name: 'Уход за лицом' }))
     expect(router.state.location.pathname).toBe('/catalog/face')
     expect(screen.getByRole('main')).toHaveFocus()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Уход за лицом')
-    await act(async () => { await router.navigate(-1) })
+    await act(async () => {
+      await router.navigate(-1)
+    })
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Очищение')
-    expect(vi.mocked(fetch).mock.calls.filter(([input]) => input.toString().endsWith('/categories'))).toHaveLength(1)
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([input]) => input.toString().endsWith('/categories')),
+    ).toHaveLength(1)
   })
 
   it('marks the selected category in the category navigation', async () => {
     renderCatalog('/catalog/care')
     await screen.findByRole('heading', { level: 1, name: 'Уход и красота' })
     const nav = within(screen.getByRole('navigation', { name: 'Категории каталога' }))
-    expect(nav.getByRole('link', { name: 'Уход и красота' })).toHaveAttribute('aria-current', 'page')
+    expect(nav.getByRole('link', { name: 'Уход и красота' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
     expect(screen.getByRole('heading', { name: 'Подкатегории' })).toBeVisible()
   })
 
   it('shows a missing category only after receiving a valid category list', async () => {
     renderCatalog('/catalog/unknown')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Категория не найдена' })).toBeVisible()
-    for (const link of screen.getAllByRole('link', { name: 'Все разделы' })) expect(link).toHaveAttribute('href', '/catalog')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Категория не найдена' }),
+    ).toBeVisible()
+    for (const link of screen.getAllByRole('link', { name: 'Все разделы' }))
+      expect(link).toHaveAttribute('href', '/catalog')
   })
 
   it('shows an empty category list without claiming that products are absent', async () => {
-    vi.mocked(fetch).mockImplementation(async (input) => new URL(input.toString()).pathname.endsWith('/cart')
-      ? Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
-      : Response.json({ items: [] }))
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      new URL(input.toString()).pathname.endsWith('/cart')
+        ? Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+        : Response.json({ items: [] }),
+    )
     renderCatalog()
     expect(await screen.findByRole('heading', { name: 'В каталоге нет разделов' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: /товаров нет/i })).not.toBeInTheDocument()
@@ -68,12 +105,22 @@ describe('catalog navigation', () => {
     let failCategories = true
     vi.mocked(fetch).mockImplementation(async (input) => {
       const url = new URL(input.toString())
-      if (url.pathname.endsWith('/cart')) return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+      if (url.pathname.endsWith('/cart'))
+        return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
       if (url.pathname.endsWith('/categories') && failCategories) {
         failCategories = false
-        return Response.json({ error: { code: 'UNAVAILABLE', message: 'private server detail' } }, { status: 503 })
+        return Response.json(
+          { error: { code: 'UNAVAILABLE', message: 'private server detail' } },
+          { status: 503 },
+        )
       }
-      return Response.json(url.pathname.endsWith('/categories') ? categoryFixture : url.pathname.endsWith('/filters') ? filterFixture : fixtureProductPage(url.searchParams))
+      return Response.json(
+        url.pathname.endsWith('/categories')
+          ? categoryFixture
+          : url.pathname.endsWith('/filters')
+            ? filterFixture
+            : fixtureProductPage(url.searchParams),
+      )
     })
     renderCatalog('/catalog/care')
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить каталог')
@@ -87,14 +134,22 @@ describe('catalog navigation', () => {
     let signal: AbortSignal | null | undefined
     vi.mocked(fetch).mockImplementation((input, init) => {
       const path = new URL(input.toString()).pathname
-      if (path.endsWith('/cart')) return Promise.resolve(Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }))
-      if (path.endsWith('/auth/me')) return Promise.resolve(Response.json({ error: { code: 'AUTH_REQUIRED' } }, { status: 401 }))
+      if (path.endsWith('/cart'))
+        return Promise.resolve(
+          Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }),
+        )
+      if (path.endsWith('/auth/me'))
+        return Promise.resolve(Response.json({ error: { code: 'AUTH_REQUIRED' } }, { status: 401 }))
       signal = init?.signal
-      return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+      return new Promise((_resolve, reject) =>
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))),
+      )
     })
     const router = renderCatalog()
     expect(screen.getByRole('status')).toHaveTextContent('Загружаем категории')
-    await act(async () => { await router.navigate('/') })
+    await act(async () => {
+      await router.navigate('/')
+    })
     expect(signal?.aborted).toBe(true)
   })
 })

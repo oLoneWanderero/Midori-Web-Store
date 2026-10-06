@@ -1,6 +1,21 @@
-.ui-preview { padding-block: var(--page-padding-block); }
-.ui-preview > section { margin-top: var(--space-10); }
-.ui-preview h2 { margin-bottom: var(--space-5); }
-.ui-preview__row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.ui-preview__stack { display: grid; gap: var(--space-5); }
-.ui-preview__stack > .ui-button { justify-self: start; }
+.ui-preview {
+  padding-block: var(--page-padding-block);
+}
+.ui-preview > section {
+  margin-top: var(--space-10);
+}
+.ui-preview h2 {
+  margin-bottom: var(--space-5);
+}
+.ui-preview__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.ui-preview__stack {
+  display: grid;
+  gap: var(--space-5);
+}
+.ui-preview__stack > .ui-button {
+  justify-self: start;
+}

@@ -34,30 +34,71 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="container header-main">
         <Brand />
-        <NavLink className="ui-button ui-button--primary catalog-trigger" to="/catalog"><Icon name="grid" /><span>Каталог</span></NavLink>
+        <NavLink className="ui-button ui-button--primary catalog-trigger" to="/catalog">
+          <Icon name="grid" />
+          <span>Каталог</span>
+        </NavLink>
         <SearchForm key={query} initialQuery={query} />
         <div className="header-actions">
-          <NavLink className="header-action profile-action" to={profileUrl}><Icon name="user" /><span>Профиль</span></NavLink>
+          <NavLink className="header-action profile-action" to={profileUrl}>
+            <Icon name="user" />
+            <span>Профиль</span>
+          </NavLink>
           <CartLink className="header-action" leading={<Icon name="bag" />} />
-          <Button variant="ghost" className="menu-trigger icon-button" aria-label="Открыть меню" aria-expanded={menuOpen} aria-controls="mobile-navigation" onClick={() => setMenuOpen(true)}><Icon name="menu" /></Button>
+          <Button
+            variant="ghost"
+            className="menu-trigger icon-button"
+            aria-label="Открыть меню"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
+            onClick={() => setMenuOpen(true)}
+          >
+            <Icon name="menu" />
+          </Button>
         </div>
       </div>
-      <div className="header-nav"><nav className="container header-nav__inner" aria-label="Основная навигация">
-        <NavLink ref={desktopNavigationRef} to="/" end>Главная</NavLink>
-        <NavLink to="/pickup">Как получить заказ</NavLink>
-        {staffAccess && <NavLink to="/staff">Сотрудникам</NavLink>}
-        {adminAccess && <NavLink to="/admin">Администрирование</NavLink>}
-      </nav></div>
-      <Drawer id="mobile-navigation" title="Меню" open={menuOpen} onOpenChange={setMenuOpen} fallbackFocusRef={desktopNavigationRef}>
-          <nav className="mobile-menu__nav" aria-label="Мобильная навигация">
-            <NavLink to="/" end onClick={() => setMenuOpen(false)}>Главная <Icon name="arrow" /></NavLink>
-            <NavLink to="/catalog" onClick={() => setMenuOpen(false)}>Каталог <Icon name="arrow" /></NavLink>
-            <NavLink to="/pickup" onClick={() => setMenuOpen(false)}>Как получить заказ <Icon name="arrow" /></NavLink>
-            {staffAccess && <NavLink to="/staff" onClick={() => setMenuOpen(false)}>Сотрудникам <Icon name="arrow" /></NavLink>}
-            {adminAccess && <NavLink to="/admin" onClick={() => setMenuOpen(false)}>Администрирование <Icon name="arrow" /></NavLink>}
-            <NavLink to={profileUrl} onClick={() => setMenuOpen(false)}>Профиль <Icon name="arrow" /></NavLink>
-            <CartLink trailing={<Icon name="arrow" />} onClick={() => setMenuOpen(false)} />
-          </nav>
+      <div className="header-nav">
+        <nav className="container header-nav__inner" aria-label="Основная навигация">
+          <NavLink ref={desktopNavigationRef} to="/" end>
+            Главная
+          </NavLink>
+          <NavLink to="/pickup">Как получить заказ</NavLink>
+          {staffAccess && <NavLink to="/staff">Сотрудникам</NavLink>}
+          {adminAccess && <NavLink to="/admin">Администрирование</NavLink>}
+        </nav>
+      </div>
+      <Drawer
+        id="mobile-navigation"
+        title="Меню"
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        fallbackFocusRef={desktopNavigationRef}
+      >
+        <nav className="mobile-menu__nav" aria-label="Мобильная навигация">
+          <NavLink to="/" end onClick={() => setMenuOpen(false)}>
+            Главная <Icon name="arrow" />
+          </NavLink>
+          <NavLink to="/catalog" onClick={() => setMenuOpen(false)}>
+            Каталог <Icon name="arrow" />
+          </NavLink>
+          <NavLink to="/pickup" onClick={() => setMenuOpen(false)}>
+            Как получить заказ <Icon name="arrow" />
+          </NavLink>
+          {staffAccess && (
+            <NavLink to="/staff" onClick={() => setMenuOpen(false)}>
+              Сотрудникам <Icon name="arrow" />
+            </NavLink>
+          )}
+          {adminAccess && (
+            <NavLink to="/admin" onClick={() => setMenuOpen(false)}>
+              Администрирование <Icon name="arrow" />
+            </NavLink>
+          )}
+          <NavLink to={profileUrl} onClick={() => setMenuOpen(false)}>
+            Профиль <Icon name="arrow" />
+          </NavLink>
+          <CartLink trailing={<Icon name="arrow" />} onClick={() => setMenuOpen(false)} />
+        </nav>
       </Drawer>
     </header>
   )

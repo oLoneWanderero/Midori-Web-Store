@@ -7,19 +7,32 @@ import { routes } from '../../app/router/routes'
 import { createFixtureTransport } from '../../shared/api/testing/transport'
 
 const emptyCart = { items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }
-const user = (role: 'CUSTOMER' | 'STAFF' | 'ADMIN') => ({ id: 7, name: 'Анна Соколова', email: 'anna@example.com', role })
+const user = (role: 'CUSTOMER' | 'STAFF' | 'ADMIN') => ({
+  id: 7,
+  name: 'Анна Соколова',
+  email: 'anna@example.com',
+  role,
+})
 
 function setup(path: string, me: () => Promise<Response>) {
   const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
     const pathname = new URL(input.toString()).pathname
     if (pathname.endsWith('/auth/me')) return me()
     if (pathname.endsWith('/cart')) return Promise.resolve(Response.json(emptyCart))
-    return Promise.resolve(Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'test' } }, { status: 501 }))
+    return Promise.resolve(
+      Response.json({ error: { code: 'NOT_IMPLEMENTED', message: 'test' } }, { status: 501 }),
+    )
   })
   vi.stubGlobal('fetch', fetchMock)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return { router, fetchMock }
 }
 
@@ -51,40 +64,78 @@ describe('protected routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeVisible()
     if (role === 'ADMIN') {
       const navigation = within(screen.getByRole('navigation', { name: 'Основная навигация' }))
-      expect(navigation.getByRole('link', { name: 'Сотрудникам' })).toHaveAttribute('href', '/staff')
-      expect(navigation.getByRole('link', { name: 'Администрирование' })).toHaveAttribute('href', '/admin')
+      expect(navigation.getByRole('link', { name: 'Сотрудникам' })).toHaveAttribute(
+        'href',
+        '/staff',
+      )
+      expect(navigation.getByRole('link', { name: 'Администрирование' })).toHaveAttribute(
+        'href',
+        '/admin',
+      )
     }
   })
 
   it('shows an expired-session state and preserves the requested page for login', async () => {
-    const { router } = setup('/staff?status=ready', async () => Response.json({ error: { code: 'SESSION_EXPIRED', message: 'private detail' } }, { status: 401 }))
+    const { router } = setup('/staff?status=ready', async () =>
+      Response.json(
+        { error: { code: 'SESSION_EXPIRED', message: 'private detail' } },
+        { status: 401 },
+      ),
+    )
     expect(await screen.findByRole('heading', { level: 1, name: 'Сеанс завершен' })).toBeVisible()
     expect(screen.queryByText('private detail')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Войти снова' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Вход' })).toBeVisible()
     expect(screen.getByText('Сеанс завершен. Войдите снова, чтобы продолжить.')).toBeVisible()
-    expect(router.state.location.state).toMatchObject({ returnTo: '/staff?status=ready', reason: 'expired' })
+    expect(router.state.location.state).toMatchObject({
+      returnTo: '/staff?status=ready',
+      reason: 'expired',
+    })
   })
 
   it('shows a blocked-account state without exposing the server message', async () => {
-    setup('/profile', async () => Response.json({ error: { code: 'ACCOUNT_BLOCKED', message: 'private moderation detail' } }, { status: 403 }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Доступ к аккаунту ограничен' })).toBeVisible()
+    setup('/profile', async () =>
+      Response.json(
+        { error: { code: 'ACCOUNT_BLOCKED', message: 'private moderation detail' } },
+        { status: 403 },
+      ),
+    )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Доступ к аккаунту ограничен' }),
+    ).toBeVisible()
     expect(screen.queryByText('private moderation detail')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Перейти в каталог' })).toHaveAttribute('href', '/catalog')
+    expect(screen.getByRole('link', { name: 'Перейти в каталог' })).toHaveAttribute(
+      'href',
+      '/catalog',
+    )
   })
 
   it('shows a safe forbidden state for a server-side 403', async () => {
-    setup('/profile', async () => Response.json({ error: { code: 'FORBIDDEN', message: 'private policy detail' } }, { status: 403 }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Недостаточно прав' })).toBeVisible()
+    setup('/profile', async () =>
+      Response.json(
+        { error: { code: 'FORBIDDEN', message: 'private policy detail' } },
+        { status: 403 },
+      ),
+    )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Недостаточно прав' }),
+    ).toBeVisible()
     expect(screen.queryByText('private policy detail')).not.toBeInTheDocument()
   })
 
   it('recovers from an unavailable access check', async () => {
     let failed = true
-    setup('/staff', async () => failed
-      ? Response.json({ error: { code: 'UNAVAILABLE', message: 'private infrastructure detail' } }, { status: 503 })
-      : Response.json(user('STAFF')))
-    expect(await screen.findByRole('heading', { name: 'Не удалось проверить доступ' })).toBeVisible()
+    setup('/staff', async () =>
+      failed
+        ? Response.json(
+            { error: { code: 'UNAVAILABLE', message: 'private infrastructure detail' } },
+            { status: 503 },
+          )
+        : Response.json(user('STAFF')),
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Не удалось проверить доступ' }),
+    ).toBeVisible()
     expect(screen.queryByText('private infrastructure detail')).not.toBeInTheDocument()
     failed = false
     await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
@@ -93,10 +144,23 @@ describe('protected routes', () => {
 
   it('returns to a protected route after login and then applies its role check', async () => {
     const transport = createFixtureTransport()
-    vi.stubGlobal('fetch', vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init)))
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
+          transport(input, init),
+        ),
+    )
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
     const router = createMemoryRouter(routes, { initialEntries: ['/staff'] })
-    render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
 
     expect(await screen.findByText('Войдите, чтобы открыть эту страницу.')).toBeVisible()
     const main = within(screen.getByRole('main'))
@@ -105,6 +169,8 @@ describe('protected routes', () => {
     await userEvent.click(main.getByRole('button', { name: 'Войти' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/staff'))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Недостаточно прав' })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Недостаточно прав' }),
+    ).toBeVisible()
   })
 })

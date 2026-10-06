@@ -7,22 +7,39 @@ import { routes } from '../app/router/routes'
 import { fixtureProductDetail, productFixtures } from '../shared/api/testing/products'
 
 function setup(slug: string, state?: unknown) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } } })
-  const router = createMemoryRouter(routes, { initialEntries: [{ pathname: `/products/${slug}`, state }] })
-  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+  })
+  const router = createMemoryRouter(routes, {
+    initialEntries: [{ pathname: `/products/${slug}`, state }],
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return router
 }
 
 describe('product page', () => {
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
-    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
-      const url = new URL(input.toString())
-      if (url.pathname.endsWith('/cart')) return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
-      const slug = url.pathname.split('/').at(-1)!
-      const detail = fixtureProductDetail(slug)
-      return detail ? Response.json(detail) : Response.json({ error: { code: 'NOT_FOUND', message: 'private detail' } }, { status: 404 })
-    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+        const url = new URL(input.toString())
+        if (url.pathname.endsWith('/cart'))
+          return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+        const slug = url.pathname.split('/').at(-1)!
+        const detail = fixtureProductDetail(slug)
+        return detail
+          ? Response.json(detail)
+          : Response.json(
+              { error: { code: 'NOT_FOUND', message: 'private detail' } },
+              { status: 404 },
+            )
+      }),
+    )
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -31,13 +48,25 @@ describe('product page', () => {
     const detail = fixtureProductDetail(source.slug)!
     setup(source.slug, { catalogUrl: '/catalog/cleansing?country=JP' })
     expect(await screen.findByRole('heading', { level: 1, name: source.name })).toBeVisible()
-    expect(vi.mocked(fetch).mock.calls.some(([input]) => input.toString().includes(`/api/v1/products/${source.slug}`))).toBe(true)
-    expect(screen.getByRole('link', { name: /К результатам/ })).toHaveAttribute('href', '/catalog/cleansing?country=JP')
-    expect(screen.getByRole('link', { name: detail.category.name })).toHaveAttribute('href', `/catalog/${detail.category.slug}`)
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([input]) => input.toString().includes(`/api/v1/products/${source.slug}`)),
+    ).toBe(true)
+    expect(screen.getByRole('link', { name: /К результатам/ })).toHaveAttribute(
+      'href',
+      '/catalog/cleansing?country=JP',
+    )
+    expect(screen.getByRole('link', { name: detail.category.name })).toHaveAttribute(
+      'href',
+      `/catalog/${detail.category.slug}`,
+    )
     const image = screen.getByRole('img', { name: detail.images[0]!.alt })
     expect(image).toHaveAttribute('src', detail.images[0]!.url)
     fireEvent.error(image)
-    expect(screen.getByRole('img', { name: `Изображение товара «${source.name}» недоступно` })).toHaveAttribute('src', '/images/product-placeholder.svg')
+    expect(
+      screen.getByRole('img', { name: `Изображение товара «${source.name}» недоступно` }),
+    ).toHaveAttribute('src', '/images/product-placeholder.svg')
     expect(screen.queryByRole('button', { name: /Показать изображение/ })).not.toBeInTheDocument()
   })
 
@@ -50,8 +79,12 @@ describe('product page', () => {
     const quantity = screen.getByLabelText('Количество')
     await userEvent.click(screen.getByRole('button', { name: 'Увеличить количество' }))
     expect(quantity).toHaveValue(2)
-    expect(screen.getByLabelText(new RegExp(`Цена ${Number(detail.sku.price).toLocaleString('ru-RU')}`))).toBeVisible()
-    expect(within(screen.getByText('Артикул').closest('div')!).getByText(detail.sku.sku)).toBeVisible()
+    expect(
+      screen.getByLabelText(new RegExp(`Цена ${Number(detail.sku.price).toLocaleString('ru-RU')}`)),
+    ).toBeVisible()
+    expect(
+      within(screen.getByText('Артикул').closest('div')!).getByText(detail.sku.sku),
+    ).toBeVisible()
     expect(screen.queryByText('Упаковка')).not.toBeInTheDocument()
     expect(screen.getByText('В наличии')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Аллергены' })).not.toBeInTheDocument()
@@ -88,7 +121,11 @@ describe('product page', () => {
   it('rejects an invalid slug without sending a request', async () => {
     setup('Invalid_slug')
     expect(await screen.findByRole('heading', { name: 'Товар не найден' })).toBeVisible()
-    expect(vi.mocked(fetch).mock.calls.some(([input]) => input.toString().includes('/products/Invalid_slug'))).toBe(false)
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([input]) => input.toString().includes('/products/Invalid_slug')),
+    ).toBe(false)
   })
 
   it('announces loading and cancels the request when leaving the product', async () => {
@@ -96,15 +133,23 @@ describe('product page', () => {
     let signal: AbortSignal | null | undefined
     vi.mocked(fetch).mockImplementation((input, init) => {
       const path = new URL(input.toString()).pathname
-      if (path.endsWith('/cart')) return Promise.resolve(Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }))
-      if (path.endsWith('/auth/me')) return Promise.resolve(Response.json({ error: { code: 'AUTH_REQUIRED' } }, { status: 401 }))
+      if (path.endsWith('/cart'))
+        return Promise.resolve(
+          Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' }),
+        )
+      if (path.endsWith('/auth/me'))
+        return Promise.resolve(Response.json({ error: { code: 'AUTH_REQUIRED' } }, { status: 401 }))
       signal = init?.signal
-      return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+      return new Promise((_resolve, reject) =>
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))),
+      )
     })
     const router = setup(source.slug)
     expect(screen.getByRole('status')).toHaveTextContent('Загружаем товар')
     await waitFor(() => expect(signal).toBeDefined())
-    await act(async () => { await router.navigate('/') })
+    await act(async () => {
+      await router.navigate('/')
+    })
     expect(signal?.aborted).toBe(true)
   })
 
@@ -112,9 +157,13 @@ describe('product page', () => {
     const source = productFixtures[1]!
     let fail = true
     vi.mocked(fetch).mockImplementation(async (input) => {
-      if (new URL(input.toString()).pathname.endsWith('/cart')) return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+      if (new URL(input.toString()).pathname.endsWith('/cart'))
+        return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
       return fail
-        ? Response.json({ error: { code: 'UNAVAILABLE', message: 'private server detail' } }, { status: 503 })
+        ? Response.json(
+            { error: { code: 'UNAVAILABLE', message: 'private server detail' } },
+            { status: 503 },
+          )
         : Response.json(fixtureProductDetail(source.slug))
     })
     setup(source.slug)
@@ -132,21 +181,32 @@ describe('product page', () => {
     let finishOld: ((response: Response) => void) | undefined
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       const url = new URL(input.toString())
-      if (url.pathname.endsWith('/cart')) return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+      if (url.pathname.endsWith('/cart'))
+        return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
       const slug = url.pathname.split('/').at(-1)!
       if (slug === oldProduct.slug) {
         oldSignal = init?.signal
-        return new Promise<Response>((resolve) => { finishOld = resolve })
+        return new Promise<Response>((resolve) => {
+          finishOld = resolve
+        })
       }
       return Response.json(fixtureProductDetail(slug))
     })
     const router = setup(oldProduct.slug)
     await waitFor(() => expect(finishOld).toBeDefined())
-    await act(async () => { await router.navigate(`/products/${currentProduct.slug}`) })
-    expect(await screen.findByRole('heading', { level: 1, name: currentProduct.name })).toBeVisible()
+    await act(async () => {
+      await router.navigate(`/products/${currentProduct.slug}`)
+    })
+    expect(
+      await screen.findByRole('heading', { level: 1, name: currentProduct.name }),
+    ).toBeVisible()
     expect(oldSignal?.aborted).toBe(true)
-    await act(async () => { finishOld?.(Response.json(fixtureProductDetail(oldProduct.slug))) })
+    await act(async () => {
+      finishOld?.(Response.json(fixtureProductDetail(oldProduct.slug)))
+    })
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(currentProduct.name)
-    expect(screen.queryByRole('heading', { level: 1, name: oldProduct.name })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { level: 1, name: oldProduct.name }),
+    ).not.toBeInTheDocument()
   })
 })

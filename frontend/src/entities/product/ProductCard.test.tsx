@@ -3,8 +3,21 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ProductCard } from './ProductCard'
 
-const product = { id: 1, slug: 'facial-cleansing-foam-aki-1', name: 'Пенка для умывания Aki', brand: 'Aki', country: 'Япония', price: '480.00', image_url: '/images/products/care.jpg', available: true }
-const view = (value = product) => <MemoryRouter><ProductCard product={value} catalogUrl="/catalog/cleansing?country=JP" /></MemoryRouter>
+const product = {
+  id: 1,
+  slug: 'facial-cleansing-foam-aki-1',
+  name: 'Пенка для умывания Aki',
+  brand: 'Aki',
+  country: 'Япония',
+  price: '480.00',
+  image_url: '/images/products/care.jpg',
+  available: true,
+}
+const view = (value = product) => (
+  <MemoryRouter>
+    <ProductCard product={value} catalogUrl="/catalog/cleansing?country=JP" />
+  </MemoryRouter>
+)
 
 describe('ProductCard', () => {
   it('shows an image, price, and availability without an exact stock count or cart action', () => {
@@ -18,7 +31,10 @@ describe('ProductCard', () => {
     expect(screen.getByText('В наличии')).toBeVisible()
     expect(screen.queryByText(/\d+\s*(шт|ед)/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: `Открыть товар «${product.name}»` })).toHaveAttribute('href', `/products/${product.slug}`)
+    expect(screen.getByRole('link', { name: `Открыть товар «${product.name}»` })).toHaveAttribute(
+      'href',
+      `/products/${product.slug}`,
+    )
   })
 
   it('shows the unavailable state and replaces a failed image', () => {

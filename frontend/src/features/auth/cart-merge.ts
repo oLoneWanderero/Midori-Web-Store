@@ -5,11 +5,19 @@ export type CartMergeSummary = {
   removedItemCount: number
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 999
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const count = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 999
 
 export function parseCartMergeSummary(value: unknown): CartMergeSummary {
-  if (!isRecord(value) || !count(value.guest_item_count) || !count(value.merged_item_count) || !count(value.adjusted_item_count) || !count(value.removed_item_count)) {
+  if (
+    !isRecord(value) ||
+    !count(value.guest_item_count) ||
+    !count(value.merged_item_count) ||
+    !count(value.adjusted_item_count) ||
+    !count(value.removed_item_count)
+  ) {
     throw new Error('Invalid cart merge summary')
   }
   const summary = {
@@ -18,7 +26,10 @@ export function parseCartMergeSummary(value: unknown): CartMergeSummary {
     adjustedItemCount: value.adjusted_item_count,
     removedItemCount: value.removed_item_count,
   }
-  if (summary.mergedItemCount + summary.adjustedItemCount + summary.removedItemCount !== summary.guestItemCount) {
+  if (
+    summary.mergedItemCount + summary.adjustedItemCount + summary.removedItemCount !==
+    summary.guestItemCount
+  ) {
     throw new Error('Invalid cart merge summary')
   }
   return summary

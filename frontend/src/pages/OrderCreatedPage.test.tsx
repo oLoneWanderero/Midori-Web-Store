@@ -34,7 +34,10 @@ function mockPageRequests(orderResponse: PublicOrderResponse) {
     const path = new URL(input.toString()).pathname
     if (path.endsWith('/cart')) return Response.json(emptyCart)
     if (path.endsWith('/auth/me')) {
-      return Response.json({ error: { code: 'AUTH_REQUIRED', message: 'Authentication required' } }, { status: 401 })
+      return Response.json(
+        { error: { code: 'AUTH_REQUIRED', message: 'Authentication required' } },
+        { status: 401 },
+      )
     }
     if (path.includes('/orders/public/')) return orderResponse()
     throw new Error(`Unexpected request: ${path}`)
@@ -42,13 +45,19 @@ function mockPageRequests(orderResponse: PublicOrderResponse) {
 }
 
 function publicOrderRequests() {
-  return vi.mocked(fetch).mock.calls.filter(([input]) => new URL(input.toString()).pathname.includes('/orders/public/'))
+  return vi
+    .mocked(fetch)
+    .mock.calls.filter(([input]) => new URL(input.toString()).pathname.includes('/orders/public/'))
 }
 
 function setup(path = `/order/${publicId}`) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return router
 }
 
@@ -71,13 +80,15 @@ describe('public order page', () => {
   })
 
   it('loads status, positions, total, creation date and reservation without private contacts', async () => {
-    mockPageRequests(() => Response.json({
-      ...publicOrder,
-      customer_name: 'Скрытое имя',
-      phone: '+7 999 000-00-00',
-      email: 'private@example.com',
-      comment: 'private comment',
-    }))
+    mockPageRequests(() =>
+      Response.json({
+        ...publicOrder,
+        customer_name: 'Скрытое имя',
+        phone: '+7 999 000-00-00',
+        email: 'private@example.com',
+        comment: 'private comment',
+      }),
+    )
     setup()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Заказ 30000000' })).toBeVisible()
@@ -104,7 +115,12 @@ describe('public order page', () => {
   })
 
   it('shows the same safe not-found state for an unknown or malformed public id', async () => {
-    mockPageRequests(() => Response.json({ error: { code: 'ORDER_NOT_FOUND', message: 'private lookup detail' } }, { status: 404 }))
+    mockPageRequests(() =>
+      Response.json(
+        { error: { code: 'ORDER_NOT_FOUND', message: 'private lookup detail' } },
+        { status: 404 },
+      ),
+    )
     const router = setup()
     expect(await screen.findByRole('heading', { name: 'Заказ не найден' })).toBeVisible()
     expect(screen.queryByText('private lookup detail')).not.toBeInTheDocument()
@@ -116,9 +132,14 @@ describe('public order page', () => {
 
   it('keeps server errors safe and retries the read', async () => {
     let fails = true
-    mockPageRequests(() => fails
-      ? Response.json({ error: { code: 'UNAVAILABLE', message: 'private infrastructure detail' } }, { status: 503 })
-      : Response.json(publicOrder))
+    mockPageRequests(() =>
+      fails
+        ? Response.json(
+            { error: { code: 'UNAVAILABLE', message: 'private infrastructure detail' } },
+            { status: 503 },
+          )
+        : Response.json(publicOrder),
+    )
     setup()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить заказ')
@@ -138,12 +159,20 @@ describe('public order page', () => {
 
   it('loads the current status again after returning to the page', async () => {
     let status = 'NEW'
-    mockPageRequests(() => Response.json({ ...publicOrder, status, reserved_until: status === 'COMPLETED' ? null : publicOrder.reserved_until }))
+    mockPageRequests(() =>
+      Response.json({
+        ...publicOrder,
+        status,
+        reserved_until: status === 'COMPLETED' ? null : publicOrder.reserved_until,
+      }),
+    )
     const router = setup()
     expect(await screen.findByText('Принят')).toBeVisible()
 
     await router.navigate('/')
-    expect(await screen.findByRole('heading', { name: /Ближе к Азии.*Маленькие открытия/ })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: /Ближе к Азии.*Маленькие открытия/ }),
+    ).toBeVisible()
     status = 'COMPLETED'
     await router.navigate(`/order/${publicId}`)
 
@@ -153,18 +182,27 @@ describe('public order page', () => {
 
   it('keeps the last confirmed order visible if a background refresh fails', async () => {
     let fails = false
-    mockPageRequests(() => fails
-      ? Response.json({ error: { code: 'UNAVAILABLE', message: 'private refresh detail' } }, { status: 503 })
-      : Response.json(publicOrder))
+    mockPageRequests(() =>
+      fails
+        ? Response.json(
+            { error: { code: 'UNAVAILABLE', message: 'private refresh detail' } },
+            { status: 503 },
+          )
+        : Response.json(publicOrder),
+    )
     const router = setup()
     expect(await screen.findByText('Принят')).toBeVisible()
 
     await router.navigate('/')
-    expect(await screen.findByRole('heading', { name: /Ближе к Азии.*Маленькие открытия/ })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: /Ближе к Азии.*Маленькие открытия/ }),
+    ).toBeVisible()
     fails = true
     await router.navigate(`/order/${publicId}`)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Показаны последние загруженные сведения')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Показаны последние загруженные сведения',
+    )
     expect(screen.getByRole('heading', { level: 1, name: 'Заказ 30000000' })).toBeVisible()
     expect(screen.queryByText('private refresh detail')).not.toBeInTheDocument()
   })

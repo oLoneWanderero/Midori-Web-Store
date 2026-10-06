@@ -6,7 +6,9 @@ describe('API client', () => {
   it('uses the configured URL, query parameters and session cookies', async () => {
     const transport = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ items: [] }))
     const client = createApiClient({ baseUrl: '/api/v1/', transport })
-    await expect(client.request('/products', { query: new URLSearchParams({ q: 'чай' }) })).resolves.toEqual({ items: [] })
+    await expect(
+      client.request('/products', { query: new URLSearchParams({ q: 'чай' }) }),
+    ).resolves.toEqual({ items: [] })
     const [url, init] = transport.mock.calls[0]!
     expect(new URL(String(url)).pathname).toBe('/api/v1/products')
     expect(new URL(String(url)).searchParams.get('q')).toBe('чай')
@@ -15,15 +17,40 @@ describe('API client', () => {
   })
 
   it('reads the current CSRF token for every mutation', async () => {
-    const transport = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 204 }))
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => new Response(null, { status: 204 }))
     let token = 'first-token'
     const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => token })
     await client.request('/cart/items', { method: 'POST', body: { sku_id: 1, quantity: 2 } })
     token = 'rotated-token'
     await client.request('/cart', { method: 'DELETE' })
-    expect(new Headers(transport.mock.calls[0]![1]?.headers).get('X-CSRF-Token')).toBe('first-token')
-    expect(new Headers(transport.mock.calls[1]![1]?.headers).get('X-CSRF-Token')).toBe('rotated-token')
+    expect(new Headers(transport.mock.calls[0]![1]?.headers).get('X-CSRF-Token')).toBe(
+      'first-token',
+    )
+    expect(new Headers(transport.mock.calls[1]![1]?.headers).get('X-CSRF-Token')).toBe(
+      'rotated-token',
+    )
     expect(transport.mock.calls[0]![1]?.body).toBe('{"sku_id":1,"quantity":2}')
+  })
+
+  it('sends FormData without overriding the multipart content type', async () => {
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ uploaded: true }))
+    const client = createApiClient({
+      baseUrl: '/api/v1',
+      transport,
+      getCsrfToken: () => 'csrf-token',
+    })
+    const body = new FormData()
+    body.append('files', new File(['image'], 'product.webp', { type: 'image/webp' }))
+
+    await expect(
+      client.request('/staff/products/1/images', { method: 'POST', body }),
+    ).resolves.toEqual({ uploaded: true })
+    const init = transport.mock.calls[0]![1]
+    expect(init?.body).toBe(body)
+    expect(new Headers(init?.headers).has('Content-Type')).toBe(false)
+    expect(new Headers(init?.headers).get('X-CSRF-Token')).toBe('csrf-token')
   })
 
   it('prepares a guest session before the first mutation and reuses its CSRF token', async () => {
@@ -71,13 +98,19 @@ describe('API client', () => {
     expect(transport).toHaveBeenCalledTimes(1)
     finishSession?.()
     await Promise.all([add, clear])
-    expect(transport.mock.calls.filter(([input]) => new URL(input.toString()).pathname.endsWith('/auth/csrf'))).toHaveLength(1)
+    expect(
+      transport.mock.calls.filter(([input]) =>
+        new URL(input.toString()).pathname.endsWith('/auth/csrf'),
+      ),
+    ).toHaveLength(1)
   })
 
   it('does not send a mutation when session setup returns no CSRF token', async () => {
     const transport = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
     const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => undefined })
-    await expect(client.request('/orders', { method: 'POST' })).rejects.toMatchObject({ code: 'CSRF_REQUIRED' })
+    await expect(client.request('/orders', { method: 'POST' })).rejects.toMatchObject({
+      code: 'CSRF_REQUIRED',
+    })
     expect(transport).toHaveBeenCalledTimes(1)
     expect(new URL(transport.mock.calls[0]![0].toString()).pathname).toBe('/api/v1/auth/csrf')
   })
@@ -89,13 +122,19 @@ describe('API client', () => {
       const path = new URL(input.toString()).pathname
       if (path.endsWith('/auth/csrf')) {
         attempts += 1
-        if (attempts === 1) return Response.json({ error: { code: 'UNAVAILABLE', message: 'Попробуйте ещё раз.' } }, { status: 503 })
+        if (attempts === 1)
+          return Response.json(
+            { error: { code: 'UNAVAILABLE', message: 'Попробуйте ещё раз.' } },
+            { status: 503 },
+          )
         token = 'retry-csrf-token'
       }
       return new Response(null, { status: 204 })
     })
     const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => token })
-    await expect(client.request('/cart/items', { method: 'POST' })).rejects.toMatchObject({ status: 503 })
+    await expect(client.request('/cart/items', { method: 'POST' })).rejects.toMatchObject({
+      status: 503,
+    })
     await expect(client.request('/cart/items', { method: 'POST' })).resolves.toBeUndefined()
     expect(attempts).toBe(2)
   })
@@ -105,29 +144,62 @@ describe('API client', () => {
     controller.abort()
     const transport = vi.fn<typeof fetch>()
     const client = createApiClient({ baseUrl: '/api/v1', transport, getCsrfToken: () => undefined })
-    await expect(client.request('/cart/items', { method: 'POST', signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(
+      client.request('/cart/items', { method: 'POST', signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' })
     expect(transport).not.toHaveBeenCalled()
   })
 
   it.each([401, 403, 409, 422])('preserves a domain error with status %i', async (status) => {
-    const transport = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ error: { code: 'DOMAIN_ERROR', message: 'Ошибка запроса', details: { field: 'quantity' } } }, { status }))
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json(
+        {
+          error: {
+            code: 'DOMAIN_ERROR',
+            message: 'Ошибка запроса',
+            details: { field: 'quantity' },
+          },
+        },
+        { status },
+      ),
+    )
     const client = createApiClient({ baseUrl: '/api/v1', transport })
-    await expect(client.request('/cart')).rejects.toMatchObject({ status, code: 'DOMAIN_ERROR', details: { field: 'quantity' } })
+    await expect(client.request('/cart')).rejects.toMatchObject({
+      status,
+      code: 'DOMAIN_ERROR',
+      details: { field: 'quantity' },
+    })
     expect(transport).toHaveBeenCalledTimes(1)
   })
 
   it('normalizes an HTML proxy error without exposing its contents', async () => {
-    const client = createApiClient({ baseUrl: '/api/v1', transport: async () => new Response('<html>private proxy details</html>', { status: 502 }) })
-    await expect(client.request('/products')).rejects.toMatchObject({ status: 502, code: 'HTTP_ERROR', message: 'Не удалось выполнить запрос. Попробуйте еще раз.' })
+    const client = createApiClient({
+      baseUrl: '/api/v1',
+      transport: async () => new Response('<html>private proxy details</html>', { status: 502 }),
+    })
+    await expect(client.request('/products')).rejects.toMatchObject({
+      status: 502,
+      code: 'HTTP_ERROR',
+      message: 'Не удалось выполнить запрос. Попробуйте еще раз.',
+    })
   })
 
-  it.each(['<html>SPA fallback</html>', ''])('rejects invalid successful JSON: %s', async (body) => {
-    const client = createApiClient({ baseUrl: '/api/v1', transport: async () => new Response(body) })
-    await expect(client.request('/products')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
-  })
+  it.each(['<html>SPA fallback</html>', ''])(
+    'rejects invalid successful JSON: %s',
+    async (body) => {
+      const client = createApiClient({
+        baseUrl: '/api/v1',
+        transport: async () => new Response(body),
+      })
+      await expect(client.request('/products')).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+    },
+  )
 
   it('accepts a response without content', async () => {
-    const client = createApiClient({ baseUrl: '/api/v1', transport: async () => new Response(null, { status: 204 }) })
+    const client = createApiClient({
+      baseUrl: '/api/v1',
+      transport: async () => new Response(null, { status: 204 }),
+    })
     await expect(client.request('/cart')).resolves.toBeUndefined()
   })
 
@@ -147,10 +219,13 @@ describe('API client', () => {
     expect(transport.mock.calls[0]![1]?.signal).toBe(controller.signal)
   })
 
-  it.each(['https://other.example/orders', '//other.example/orders', '/../orders'])('rejects paths outside the API: %s', async (path) => {
-    const transport = vi.fn<typeof fetch>()
-    const client = createApiClient({ baseUrl: '/api/v1', transport })
-    await expect(client.request(path)).rejects.toThrow('API path')
-    expect(transport).not.toHaveBeenCalled()
-  })
+  it.each(['https://other.example/orders', '//other.example/orders', '/../orders'])(
+    'rejects paths outside the API: %s',
+    async (path) => {
+      const transport = vi.fn<typeof fetch>()
+      const client = createApiClient({ baseUrl: '/api/v1', transport })
+      await expect(client.request(path)).rejects.toThrow('API path')
+      expect(transport).not.toHaveBeenCalled()
+    },
+  )
 })

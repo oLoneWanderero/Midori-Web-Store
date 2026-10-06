@@ -2,7 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { parseCart } from './model'
 
 const cart = {
-  items: [{ sku_id: 11, product_slug: 'green-tea-aki-1', name: 'Чай зелёный Aki', image_url: '/images/products/tea.jpg', quantity: 2, unit_price: '180.00', line_total: '360.00', available: true }],
+  items: [
+    {
+      sku_id: 11,
+      product_slug: 'green-tea-aki-1',
+      name: 'Чай зелёный Aki',
+      image_url: '/images/products/tea.jpg',
+      quantity: 2,
+      unit_price: '180.00',
+      line_total: '360.00',
+      available: true,
+    },
+  ],
   total_quantity: 2,
   total: '360.00',
   currency: 'RUB',

@@ -3,8 +3,18 @@ import { parseCartMergeSummary, readCartMergeNavigationState } from './cart-merg
 
 describe('cart merge summary', () => {
   it('accepts a consistent server summary and a trusted navigation copy', () => {
-    const summary = parseCartMergeSummary({ guest_item_count: 3, merged_item_count: 1, adjusted_item_count: 1, removed_item_count: 1 })
-    expect(summary).toEqual({ guestItemCount: 3, mergedItemCount: 1, adjustedItemCount: 1, removedItemCount: 1 })
+    const summary = parseCartMergeSummary({
+      guest_item_count: 3,
+      merged_item_count: 1,
+      adjusted_item_count: 1,
+      removed_item_count: 1,
+    })
+    expect(summary).toEqual({
+      guestItemCount: 3,
+      mergedItemCount: 1,
+      adjustedItemCount: 1,
+      removedItemCount: 1,
+    })
     expect(readCartMergeNavigationState({ cartMerge: summary })).toEqual(summary)
   })
 
@@ -17,7 +27,25 @@ describe('cart merge summary', () => {
   })
 
   it('ignores an empty or untrusted navigation summary', () => {
-    expect(readCartMergeNavigationState({ cartMerge: { guestItemCount: 0, mergedItemCount: 0, adjustedItemCount: 0, removedItemCount: 0 } })).toBeUndefined()
-    expect(readCartMergeNavigationState({ cartMerge: { guestItemCount: 1, mergedItemCount: 100, adjustedItemCount: 0, removedItemCount: 0 } })).toBeUndefined()
+    expect(
+      readCartMergeNavigationState({
+        cartMerge: {
+          guestItemCount: 0,
+          mergedItemCount: 0,
+          adjustedItemCount: 0,
+          removedItemCount: 0,
+        },
+      }),
+    ).toBeUndefined()
+    expect(
+      readCartMergeNavigationState({
+        cartMerge: {
+          guestItemCount: 1,
+          mergedItemCount: 100,
+          adjustedItemCount: 0,
+          removedItemCount: 0,
+        },
+      }),
+    ).toBeUndefined()
   })
 })

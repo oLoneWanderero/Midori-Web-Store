@@ -22,30 +22,136 @@ export const routes: RouteObject[] = [
       { path: '/catalog/:categorySlug', element: <CatalogPage /> },
       { path: '/products/:productSlug', element: <ProductPage /> },
       { path: '/cart', element: <CartPage /> },
-      { path: '/checkout', lazy: async () => ({ Component: (await import('../../pages/CheckoutPage')).CheckoutPage }) },
-      { path: '/order/:publicId', lazy: async () => ({ Component: (await import('../../pages/OrderCreatedPage')).OrderCreatedPage }) },
-      { path: '/login', lazy: async () => ({ Component: (await import('../../pages/LoginPage')).LoginPage }) },
-      { path: '/register', lazy: async () => ({ Component: (await import('../../pages/RegisterPage')).RegisterPage }) },
+      {
+        path: '/checkout',
+        lazy: async () => ({ Component: (await import('../../pages/CheckoutPage')).CheckoutPage }),
+      },
+      {
+        path: '/order/:publicId',
+        lazy: async () => ({
+          Component: (await import('../../pages/OrderCreatedPage')).OrderCreatedPage,
+        }),
+      },
+      {
+        path: '/login',
+        lazy: async () => ({ Component: (await import('../../pages/LoginPage')).LoginPage }),
+      },
+      {
+        path: '/register',
+        lazy: async () => ({ Component: (await import('../../pages/RegisterPage')).RegisterPage }),
+      },
       {
         element: <AccessGate />,
         children: [
-          { path: '/profile', lazy: async () => ({ Component: (await import('../../pages/ProfilePage')).ProfilePage }) },
-          { path: '/profile/orders', lazy: async () => ({ Component: (await import('../../pages/ProfileOrdersPage')).ProfileOrdersPage }) },
-          { path: '/profile/orders/:orderId', lazy: async () => ({ Component: (await import('../../pages/ProfileOrderPage')).ProfileOrderPage }) },
+          {
+            path: '/profile',
+            lazy: async () => ({
+              Component: (await import('../../pages/ProfilePage')).ProfilePage,
+            }),
+          },
+          {
+            path: '/profile/orders',
+            lazy: async () => ({
+              Component: (await import('../../pages/ProfileOrdersPage')).ProfileOrdersPage,
+            }),
+          },
+          {
+            path: '/profile/orders/:orderId',
+            lazy: async () => ({
+              Component: (await import('../../pages/ProfileOrderPage')).ProfileOrderPage,
+            }),
+          },
         ],
       },
       {
         element: <AccessGate roles={['STAFF', 'ADMIN']} />,
         children: [
-          { path: '/staff', lazy: async () => ({ Component: (await import('../../pages/StaffOrdersPage')).StaffOrdersPage }) },
-          { path: '/staff/orders/:orderId', lazy: async () => ({ Component: (await import('../../pages/StaffOrderPage')).StaffOrderPage }) },
+          {
+            path: '/staff',
+            lazy: async () => ({
+              Component: (await import('../../pages/StaffOrdersPage')).StaffOrdersPage,
+            }),
+          },
+          {
+            path: '/staff/orders/:orderId',
+            lazy: async () => ({
+              Component: (await import('../../pages/StaffOrderPage')).StaffOrderPage,
+            }),
+          },
+          {
+            path: '/staff/products',
+            lazy: async () => ({
+              Component: (await import('../../pages/StaffProductsPage')).StaffProductsPage,
+            }),
+          },
+          {
+            path: '/staff/products/new',
+            lazy: async () => ({
+              Component: (await import('../../pages/StaffProductEditorPage'))
+                .StaffProductEditorPage,
+            }),
+          },
+          {
+            path: '/staff/products/:productId',
+            lazy: async () => ({
+              Component: (await import('../../pages/StaffProductEditorPage'))
+                .StaffProductEditorPage,
+            }),
+          },
+          {
+            path: '/staff/inventory',
+            lazy: async () => ({
+              Component: (await import('../../pages/StaffInventoryPage')).StaffInventoryPage,
+            }),
+          },
+          {
+            path: '/staff/inventory/:skuId',
+            lazy: async () => ({
+              Component: (await import('../../pages/StaffInventoryDetailPage'))
+                .StaffInventoryDetailPage,
+            }),
+          },
+          {
+            path: '/staff/brands',
+            lazy: async () => ({
+              Component: (await import('../../pages/StaffBrandsPage')).StaffBrandsPage,
+            }),
+          },
         ],
       },
       {
         element: <AccessGate roles={['ADMIN']} />,
-        children: [{ path: '/admin', lazy: async () => ({ Component: (await import('../../pages/RoleLandingPage')).AdminHomePage }) }],
+        children: [
+          {
+            path: '/admin',
+            lazy: async () => ({
+              Component: (await import('../../pages/AdminHomePage')).AdminHomePage,
+            }),
+          },
+          {
+            path: '/admin/categories',
+            lazy: async () => ({
+              Component: (await import('../../pages/AdminCategoriesPage')).AdminCategoriesPage,
+            }),
+          },
+          {
+            path: '/admin/users',
+            lazy: async () => ({
+              Component: (await import('../../pages/AdminUsersPage')).AdminUsersPage,
+            }),
+          },
+        ],
       },
-      ...(import.meta.env.DEV ? [{ path: '/dev/ui', lazy: async () => ({ Component: (await import('../../pages/UiPreviewPage')).UiPreviewPage }) }] : []),
+      ...(import.meta.env.DEV
+        ? [
+            {
+              path: '/dev/ui',
+              lazy: async () => ({
+                Component: (await import('../../pages/UiPreviewPage')).UiPreviewPage,
+              }),
+            },
+          ]
+        : []),
       { path: '*', element: <NotFoundPage /> },
     ],
   },

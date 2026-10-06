@@ -7,11 +7,19 @@ import { routes } from '../app/router/routes'
 import { createFixtureTransport } from '../shared/api/testing/transport'
 
 function setup(path = '/staff', transport = createFixtureTransport()) {
-  const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
+  const fetchMock = vi
+    .fn()
+    .mockImplementation((input: RequestInfo | URL, init?: RequestInit) => transport(input, init))
   vi.stubGlobal('fetch', fetchMock)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>)
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return { router, fetchMock }
 }
 
@@ -39,7 +47,9 @@ describe('staff order queue', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Следующая' }))
     expect(await screen.findByText('Страница 2')).toBeVisible()
     expect(router.state.location.search).toBe('?page=2')
-    expect(within(screen.getByRole('region', { name: 'Заказы магазина' })).getAllByRole('article')).toHaveLength(3)
+    expect(
+      within(screen.getByRole('region', { name: 'Заказы магазина' })).getAllByRole('article'),
+    ).toHaveLength(3)
   })
 
   it('filters by status, resets the page and preserves the filter in pagination links', async () => {
@@ -50,7 +60,14 @@ describe('staff order queue', () => {
     await screen.findByText('ЗАКАЗ №218')
     expect(router.state.location.search).toBe('?status=ready')
     const requestUrls = fetchMock.mock.calls.map(([input]) => new URL(input.toString()))
-    expect(requestUrls.some((url) => url.pathname.endsWith('/staff/orders') && url.searchParams.get('status') === 'READY' && url.searchParams.get('page') === '1')).toBe(true)
+    expect(
+      requestUrls.some(
+        (url) =>
+          url.pathname.endsWith('/staff/orders') &&
+          url.searchParams.get('status') === 'READY' &&
+          url.searchParams.get('page') === '1',
+      ),
+    ).toBe(true)
     const queue = within(screen.getByRole('region', { name: 'Заказы магазина' }))
     expect(queue.getAllByRole('article')).toHaveLength(3)
     expect(queue.getAllByText('Готов к получению')).toHaveLength(3)
@@ -58,7 +75,9 @@ describe('staff order queue', () => {
 
   it('shows a useful empty state for a filtered queue', async () => {
     setup('/staff?status=ready', createFixtureTransport('empty'))
-    expect(await screen.findByRole('heading', { name: 'Нет заказов с таким статусом' })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'Нет заказов с таким статусом' }),
+    ).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Показать все заказы' }))
     expect(screen.getByLabelText('Статус заказа')).toHaveValue('')
   })
@@ -67,7 +86,9 @@ describe('staff order queue', () => {
     const { router } = setup('/staff?status=ready&page=2')
     expect(await screen.findByText('ЗАКАЗ №218')).toBeVisible()
     expect(router.state.location.search).toBe('?status=ready')
-    expect(within(screen.getByRole('region', { name: 'Заказы магазина' })).getAllByRole('article')).toHaveLength(3)
+    expect(
+      within(screen.getByRole('region', { name: 'Заказы магазина' })).getAllByRole('article'),
+    ).toHaveLength(3)
   })
 
   it('keeps service errors private and retries the queue', async () => {
@@ -75,7 +96,11 @@ describe('staff order queue', () => {
     let fails = true
     setup('/staff', async (input, init) => {
       const path = new URL(input instanceof Request ? input.url : input.toString()).pathname
-      if (path.endsWith('/staff/orders') && fails) return Response.json({ error: { code: 'UNAVAILABLE', message: 'private database detail' } }, { status: 503 })
+      if (path.endsWith('/staff/orders') && fails)
+        return Response.json(
+          { error: { code: 'UNAVAILABLE', message: 'private database detail' } },
+          { status: 503 },
+        )
       return fixture(input, init)
     })
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить заказы')

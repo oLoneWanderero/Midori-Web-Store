@@ -3,12 +3,16 @@
 @import '../shared/ui/ui.css';
 @import './layout/layout.css';
 
-.welcome, .message-page {
+.welcome,
+.message-page {
   min-height: 55svh;
   padding-block: var(--page-padding-block);
 }
 
-.welcome { display: flex; flex-direction: column; }
+.welcome {
+  display: flex;
+  flex-direction: column;
+}
 .wordmark {
   display: inline-block;
   width: 18rem;
@@ -17,16 +21,33 @@
   background: url('/images/brand/midori-store-logo.png') center 42% / 113% auto no-repeat;
   mix-blend-mode: multiply;
 }
-.welcome__body { margin-block: auto; padding-block: var(--section-space); }
+.welcome__body {
+  margin-block: auto;
+  padding-block: var(--section-space);
+}
 .eyebrow {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-label);
 }
-.welcome h1 { font-size: var(--font-size-display); margin-block: var(--space-6); }
-.intro { max-width: var(--measure-text); color: var(--color-text-muted); font-size: var(--font-size-lead); }
-.message-page { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
-.message-page h1 { margin-block: var(--space-6); }
+.welcome h1 {
+  font-size: var(--font-size-display);
+  margin-block: var(--space-6);
+}
+.intro {
+  max-width: var(--measure-text);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-lead);
+}
+.message-page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+}
+.message-page h1 {
+  margin-block: var(--space-6);
+}
 .action-link {
   display: inline-flex;
   align-items: center;
@@ -40,5 +61,9 @@
   text-decoration: none;
   font-weight: var(--font-weight-semibold);
 }
-.action-link:hover { background: var(--color-brand-hover); }
-.action-link:active { background: var(--color-brand-active); }
+.action-link:hover {
+  background: var(--color-brand-hover);
+}
+.action-link:active {
+  background: var(--color-brand-active);
+}

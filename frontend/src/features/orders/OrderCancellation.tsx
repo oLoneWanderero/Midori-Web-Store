@@ -1,7 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { accountOrderQuery, accountOrderQueryKey, accountOrdersQueryKey, canCancelAccountOrder, cancelAccountOrder } from '../../entities/order/account'
+import {
+  accountOrderQuery,
+  accountOrderQueryKey,
+  accountOrdersQueryKey,
+  canCancelAccountOrder,
+  cancelAccountOrder,
+} from '../../entities/order/account'
 import type { AccountOrder } from '../../entities/order/account'
 import { clearAuthenticatedSession } from '../auth/session-cache'
 import { Button, Dialog } from '../../shared/ui'
@@ -35,7 +41,10 @@ export function OrderCancellation({ order }: { order: AccountOrder }) {
     } catch (error) {
       if (cancellationIssue(error) === 'session-expired') {
         clearAuthenticatedSession(queryClient)
-        navigate('/login', { replace: true, state: { returnTo: `/profile/orders/${orderId}`, reason: 'expired' } })
+        navigate('/login', {
+          replace: true,
+          state: { returnTo: `/profile/orders/${orderId}`, reason: 'expired' },
+        })
       }
     } finally {
       setRefreshing(false)
@@ -57,12 +66,19 @@ export function OrderCancellation({ order }: { order: AccountOrder }) {
       if (issue === 'session-expired') {
         setOpen(false)
         clearAuthenticatedSession(queryClient)
-        navigate('/login', { replace: true, state: { returnTo: `/profile/orders/${orderId}`, reason: 'expired' } })
+        navigate('/login', {
+          replace: true,
+          state: { returnTo: `/profile/orders/${orderId}`, reason: 'expired' },
+        })
         return
       }
       if (issue === 'conflict' || issue === 'not-found') {
         setOpen(false)
-        setNotice(issue === 'conflict' ? 'Состояние заказа изменилось. Показаны актуальные данные.' : undefined)
+        setNotice(
+          issue === 'conflict'
+            ? 'Состояние заказа изменилось. Показаны актуальные данные.'
+            : undefined,
+        )
         await refreshOrder()
         return
       }
@@ -70,15 +86,58 @@ export function OrderCancellation({ order }: { order: AccountOrder }) {
     }
   }
 
-  return <div className="profile-order-cancel">
-    {notice && <p className="profile-order-cancel__notice" role="status">{notice}</p>}
-    {canCancel && <Button variant="secondary" className="profile-order-cancel__trigger" disabled={refreshing} onClick={() => { setNotice(undefined); setOpen(true) }}>Отменить заказ</Button>}
-    <Dialog open={open && canCancel} onOpenChange={changeOpen} initialFocusRef={keepOrderRef} title={`Отменить заказ №${order.id}?`} description="После отмены резерв товаров будет снят. Восстановить заказ не получится.">
-      {dialogError && <p className="profile-order-cancel__error" role="alert">{dialogError}</p>}
-      <div className="profile-order-cancel__dialog-actions">
-        <Button ref={keepOrderRef} variant="secondary" disabled={mutation.isPending} onClick={() => changeOpen(false)}>Оставить заказ</Button>
-        <Button className="profile-order-cancel__confirm" loading={mutation.isPending} onClick={() => { void confirmCancellation() }}>Подтвердить отмену</Button>
-      </div>
-    </Dialog>
-  </div>
+  return (
+    <div className="profile-order-cancel">
+      {notice && (
+        <p className="profile-order-cancel__notice" role="status">
+          {notice}
+        </p>
+      )}
+      {canCancel && (
+        <Button
+          variant="secondary"
+          className="profile-order-cancel__trigger"
+          disabled={refreshing}
+          onClick={() => {
+            setNotice(undefined)
+            setOpen(true)
+          }}
+        >
+          Отменить заказ
+        </Button>
+      )}
+      <Dialog
+        open={open && canCancel}
+        onOpenChange={changeOpen}
+        initialFocusRef={keepOrderRef}
+        title={`Отменить заказ №${order.id}?`}
+        description="После отмены резерв товаров будет снят. Восстановить заказ не получится."
+      >
+        {dialogError && (
+          <p className="profile-order-cancel__error" role="alert">
+            {dialogError}
+          </p>
+        )}
+        <div className="profile-order-cancel__dialog-actions">
+          <Button
+            ref={keepOrderRef}
+            variant="secondary"
+            disabled={mutation.isPending}
+            onClick={() => changeOpen(false)}
+          >
+            Оставить заказ
+          </Button>
+          <Button
+            className="profile-order-cancel__confirm"
+            loading={mutation.isPending}
+            onClick={() => {
+              void confirmCancellation()
+            }}
+          >
+            Подтвердить отмену
+          </Button>
+        </div>
+      </Dialog>
+    </div>
+  )
 }
