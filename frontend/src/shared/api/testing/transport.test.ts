@@ -919,8 +919,9 @@ describe('catalog fixture transport', () => {
 
   it('expires a staff order before applying a late command', async () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'))
+    const activeAt = Date.now()
     const transport = createFixtureTransport()
+    vi.setSystemTime(activeAt + 14 * 24 * 60 * 60 * 1000)
     const settle = async (request: Promise<Response>) => {
       await vi.runAllTimersAsync()
       return request

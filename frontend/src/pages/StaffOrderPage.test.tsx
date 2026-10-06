@@ -118,7 +118,8 @@ describe('staff order details', () => {
       if (!path.endsWith('/staff/orders/218')) return response
       detailReads += 1
       if (detailReads === 1) return response
-      const value = (await response.json()) as { history: unknown[] }
+      const value = (await response.json()) as { history: { created_at: string }[] }
+      const lastEventTime = Date.parse(value.history.at(-1)!.created_at)
       return Response.json({
         ...value,
         status: 'COMPLETED',
@@ -128,7 +129,7 @@ describe('staff order details', () => {
           {
             id: 2189,
             status: 'COMPLETED',
-            created_at: '2026-09-26T08:15:00Z',
+            created_at: new Date(lastEventTime + 1).toISOString(),
             actor_type: 'STAFF',
             actor_name: 'Ирина Морозова',
           },
@@ -289,7 +290,8 @@ describe('staff order details', () => {
       const response = await fixture(input, init)
       if (!expired || !path.endsWith('/staff/orders/220') || init?.method === 'POST')
         return response
-      const value = (await response.json()) as { history: unknown[] }
+      const value = (await response.json()) as { history: { created_at: string }[] }
+      const lastEventTime = Date.parse(value.history.at(-1)!.created_at)
       return Response.json({
         ...value,
         status: 'EXPIRED',
@@ -299,7 +301,7 @@ describe('staff order details', () => {
           {
             id: 2209,
             status: 'EXPIRED',
-            created_at: '2026-09-30T05:00:00Z',
+            created_at: new Date(lastEventTime + 1).toISOString(),
             actor_type: 'SYSTEM',
             actor_name: null,
           },

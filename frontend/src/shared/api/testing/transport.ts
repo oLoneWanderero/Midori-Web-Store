@@ -87,100 +87,106 @@ const staffOrderStatuses = [
   'COMPLETED',
   'NEW',
 ] as const
-const seededStaffOrders: FixtureStaffOrder[] = staffOrderStatuses.map((status, index) => {
-  const id = 220 - index
-  const createdAt = new Date(Date.UTC(2026, 8, 28 - index, 2 + (index % 5), 15))
-  const activeReservation = status === 'NEW' || status === 'ASSEMBLING' || status === 'READY'
-  const reservedUntil = new Date(Date.UTC(2026, 9, 2 + (index % 5), 2 + (index % 5), 15))
-  const quantity = (index % 4) + 1
-  const unitPrice = 450 + index * 125
-  const transitionStatuses: FixtureOrderStatus[] =
-    status === 'NEW'
-      ? ['NEW']
-      : status === 'ASSEMBLING'
-        ? ['NEW', 'ASSEMBLING']
-        : status === 'READY'
-          ? ['NEW', 'ASSEMBLING', 'READY']
-          : status === 'COMPLETED'
-            ? ['NEW', 'ASSEMBLING', 'READY', 'COMPLETED']
-            : ['NEW', status]
-  const customerName =
-    index % 3 === 0 ? 'Анна Соколова' : index % 3 === 1 ? 'Елена Ким' : 'Максим Орлов'
-  return {
-    id,
-    public_id: `50000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
-    status,
-    created_at: createdAt.toISOString(),
-    reserved_until: activeReservation ? reservedUntil.toISOString() : null,
-    items: [
-      {
-        sku_id: 1000 + id,
-        article: `MID-${id}`,
-        name: index % 2 === 0 ? 'Витамин C Aki' : 'Гель для умывания Mori',
-        quantity,
-        unit_price: `${unitPrice}.00`,
-        line_total: `${unitPrice * quantity}.00`,
-      },
-    ],
-    total_quantity: quantity,
-    total: `${unitPrice * quantity}.00`,
-    currency: 'RUB',
-    customer_name: customerName,
-    phone: index % 2 === 0 ? '+7 (914) 123-45-67' : '+7 (999) 555-20-20',
-    email: index % 4 === 0 ? null : `customer${id}@example.com`,
-    comment: index % 3 === 0 ? 'Позвоните перед выдачей' : null,
-    payment_method: 'PAY_ON_PICKUP',
-    fulfillment_method: 'PICKUP',
-    history: transitionStatuses.map((historyStatus, historyIndex) => ({
-      id: id * 10 + historyIndex,
-      status: historyStatus,
-      created_at: new Date(createdAt.getTime() + historyIndex * 60 * 60 * 1000).toISOString(),
-      actor_type:
-        historyIndex === 0 ? 'CUSTOMER' : historyStatus === 'EXPIRED' ? 'SYSTEM' : 'STAFF',
-      actor_name:
-        historyIndex === 0 ? customerName : historyStatus === 'EXPIRED' ? null : 'Ирина Морозова',
-    })),
-  }
-})
+const dayInMilliseconds = 24 * 60 * 60 * 1000
 
-const seededAccountOrders: FixtureAccountOrder[] = [
-  {
-    id: 102,
-    public_id: '40000000-0000-4000-8000-000000000002',
-    status: 'READY',
-    created_at: '2026-09-24T03:30:00Z',
-    reserved_until: '2026-09-30T03:30:00Z',
-    items: [{ name: 'Витамин C Aki', quantity: 1, unit_price: '1305.00', line_total: '1305.00' }],
-    total_quantity: 1,
-    total: '1305.00',
-    currency: 'RUB',
-    customer_name: 'Анна Соколова',
-    phone: '+7 (914) 123-45-67',
-    email: 'customer@example.com',
-    comment: 'Позвоните перед выдачей',
-    payment_method: 'PAY_ON_PICKUP',
-    fulfillment_method: 'PICKUP',
-  },
-  {
-    id: 101,
-    public_id: '40000000-0000-4000-8000-000000000001',
-    status: 'COMPLETED',
-    created_at: '2026-09-10T05:00:00Z',
-    reserved_until: null,
-    items: [
-      { name: 'Гель для умывания Mori', quantity: 2, unit_price: '255.00', line_total: '510.00' },
-    ],
-    total_quantity: 2,
-    total: '510.00',
-    currency: 'RUB',
-    customer_name: 'Анна Соколова',
-    phone: '+7 (914) 123-45-67',
-    email: 'customer@example.com',
-    comment: null,
-    payment_method: 'PAY_ON_PICKUP',
-    fulfillment_method: 'PICKUP',
-  },
-]
+function createSeededStaffOrders(referenceTime: number): FixtureStaffOrder[] {
+  return staffOrderStatuses.map((status, index) => {
+    const id = 220 - index
+    const createdAt = new Date(referenceTime - (index + 1) * dayInMilliseconds)
+    const activeReservation = status === 'NEW' || status === 'ASSEMBLING' || status === 'READY'
+    const reservedUntil = new Date(referenceTime + ((index % 5) + 1) * dayInMilliseconds)
+    const quantity = (index % 4) + 1
+    const unitPrice = 450 + index * 125
+    const transitionStatuses: FixtureOrderStatus[] =
+      status === 'NEW'
+        ? ['NEW']
+        : status === 'ASSEMBLING'
+          ? ['NEW', 'ASSEMBLING']
+          : status === 'READY'
+            ? ['NEW', 'ASSEMBLING', 'READY']
+            : status === 'COMPLETED'
+              ? ['NEW', 'ASSEMBLING', 'READY', 'COMPLETED']
+              : ['NEW', status]
+    const customerName =
+      index % 3 === 0 ? 'Анна Соколова' : index % 3 === 1 ? 'Елена Ким' : 'Максим Орлов'
+    return {
+      id,
+      public_id: `50000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
+      status,
+      created_at: createdAt.toISOString(),
+      reserved_until: activeReservation ? reservedUntil.toISOString() : null,
+      items: [
+        {
+          sku_id: 1000 + id,
+          article: `MID-${id}`,
+          name: index % 2 === 0 ? 'Витамин C Aki' : 'Гель для умывания Mori',
+          quantity,
+          unit_price: `${unitPrice}.00`,
+          line_total: `${unitPrice * quantity}.00`,
+        },
+      ],
+      total_quantity: quantity,
+      total: `${unitPrice * quantity}.00`,
+      currency: 'RUB',
+      customer_name: customerName,
+      phone: index % 2 === 0 ? '+7 (914) 123-45-67' : '+7 (999) 555-20-20',
+      email: index % 4 === 0 ? null : `customer${id}@example.com`,
+      comment: index % 3 === 0 ? 'Позвоните перед выдачей' : null,
+      payment_method: 'PAY_ON_PICKUP',
+      fulfillment_method: 'PICKUP',
+      history: transitionStatuses.map((historyStatus, historyIndex) => ({
+        id: id * 10 + historyIndex,
+        status: historyStatus,
+        created_at: new Date(createdAt.getTime() + historyIndex * 60 * 60 * 1000).toISOString(),
+        actor_type:
+          historyIndex === 0 ? 'CUSTOMER' : historyStatus === 'EXPIRED' ? 'SYSTEM' : 'STAFF',
+        actor_name:
+          historyIndex === 0 ? customerName : historyStatus === 'EXPIRED' ? null : 'Ирина Морозова',
+      })),
+    }
+  })
+}
+
+function createSeededAccountOrders(referenceTime: number): FixtureAccountOrder[] {
+  return [
+    {
+      id: 102,
+      public_id: '40000000-0000-4000-8000-000000000002',
+      status: 'READY',
+      created_at: new Date(referenceTime - dayInMilliseconds).toISOString(),
+      reserved_until: new Date(referenceTime + dayInMilliseconds).toISOString(),
+      items: [{ name: 'Витамин C Aki', quantity: 1, unit_price: '1305.00', line_total: '1305.00' }],
+      total_quantity: 1,
+      total: '1305.00',
+      currency: 'RUB',
+      customer_name: 'Анна Соколова',
+      phone: '+7 (914) 123-45-67',
+      email: 'customer@example.com',
+      comment: 'Позвоните перед выдачей',
+      payment_method: 'PAY_ON_PICKUP',
+      fulfillment_method: 'PICKUP',
+    },
+    {
+      id: 101,
+      public_id: '40000000-0000-4000-8000-000000000001',
+      status: 'COMPLETED',
+      created_at: new Date(referenceTime - 14 * dayInMilliseconds).toISOString(),
+      reserved_until: null,
+      items: [
+        { name: 'Гель для умывания Mori', quantity: 2, unit_price: '255.00', line_total: '510.00' },
+      ],
+      total_quantity: 2,
+      total: '510.00',
+      currency: 'RUB',
+      customer_name: 'Анна Соколова',
+      phone: '+7 (914) 123-45-67',
+      email: 'customer@example.com',
+      comment: null,
+      payment_method: 'PAY_ON_PICKUP',
+      fulfillment_method: 'PICKUP',
+    },
+  ]
+}
 
 function readCookie(name: string) {
   if (typeof document === 'undefined') return undefined
@@ -362,7 +368,7 @@ function isFixtureAccountOrder(value: unknown): value is FixtureAccountOrder {
   )
 }
 
-function storedAccountOrders(storage: FixtureCartStorage | undefined) {
+function storedAccountOrders(storage: FixtureCartStorage | undefined, referenceTime: number) {
   if (storage) {
     try {
       const value = JSON.parse(storage.getItem(fixtureAccountOrdersStorageKey) ?? 'null') as unknown
@@ -371,7 +377,7 @@ function storedAccountOrders(storage: FixtureCartStorage | undefined) {
       /* Seeded orders remain available. */
     }
   }
-  return seededAccountOrders.map((order) => ({
+  return createSeededAccountOrders(referenceTime).map((order) => ({
     ...order,
     items: order.items.map((item) => ({ ...item })),
   }))
@@ -381,6 +387,7 @@ export function createFixtureTransport(
   scenario: CatalogScenario = 'success',
   storage?: FixtureCartStorage,
 ): Transport {
+  const referenceTime = Date.now()
   const productCounter: { current?: (kind: 'category' | 'brand', id: number) => number } = {}
   const catalogManagementFixture = createCatalogManagementFixture(
     (kind, id) => productCounter.current?.(kind, id) ?? 0,
@@ -398,8 +405,8 @@ export function createFixtureTransport(
     staff: { ...fixtureProfiles.staff },
     admin: { ...fixtureProfiles.admin },
   }
-  const accountOrderRecords = storedAccountOrders(storage)
-  const staffOrderRecords = seededStaffOrders.map((order) => ({
+  const accountOrderRecords = storedAccountOrders(storage, referenceTime)
+  const staffOrderRecords = createSeededStaffOrders(referenceTime).map((order) => ({
     ...order,
     items: order.items.map((item) => ({ ...item })),
     history: order.history.map((entry) => ({ ...entry })),
