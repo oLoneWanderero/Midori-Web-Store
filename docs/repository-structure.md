@@ -1,11 +1,12 @@
 # Структура репозитория
 
-Структура соответствует базовой архитектуре. Пустые каталоги содержат `.gitkeep`, чтобы сохраняться при клонировании. Frontend содержит рабочее приложение; backend и Nginx пока представлены каркасом каталогов.
+Структура соответствует базовой архитектуре. Пустые каталоги содержат `.gitkeep`, чтобы сохраняться при клонировании. Frontend содержит рабочее приложение; в backend настроены Python-проект и проверки, Nginx пока представлен каркасом каталогов.
 
 ```text
 Midori-Web-Store/
 ├── backend/
 │   ├── app/
+│   │   ├── __init__.py
 │   │   ├── api/v1/
 │   │   │   ├── staff/
 │   │   │   └── admin/
@@ -17,6 +18,11 @@ Midori-Web-Store/
 │   │   └── management/
 │   ├── alembic/versions/
 │   ├── tests/
+│   ├── scripts/check.py
+│   ├── .python-version
+│   ├── pyproject.toml
+│   ├── requirements.lock
+│   ├── requirements-dev.lock
 │   └── README.md
 ├── frontend/
 │   ├── .env.example

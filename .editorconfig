@@ -10,7 +10,7 @@ indent_style = space
 [*.{js,json,md,ts,tsx,css,html,yml,yaml}]
 indent_size = 2
 
-[*.py]
+[*.{py,toml}]
 indent_size = 4
 
 [*.md]
