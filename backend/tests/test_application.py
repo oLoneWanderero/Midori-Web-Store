@@ -96,7 +96,7 @@ def test_exception_log_omits_exception_message_and_traceback(
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.get("/failure/private-token")
     assert response.status_code == 500
-    assert response.text == "Internal Server Error"
+    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
     entries = request_entries(caplog)
     assert entries[0]["event"] == "request_failed"
     assert entries[0]["exception_type"] == "ValueError"

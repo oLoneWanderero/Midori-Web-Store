@@ -8,6 +8,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.errors import ApiError, error_response_docs
+from app.core.request_context import request_id_context
 from app.db.session import get_session
 from app.schemas.health import HealthResponse
 
@@ -32,10 +34,9 @@ async def live(response: Response) -> HealthResponse:
     summary="Check that PostgreSQL is reachable",
     operation_id="health_ready",
     responses={
-        status.HTTP_503_SERVICE_UNAVAILABLE: {
-            "model": HealthResponse,
-            "description": "The database connection is unavailable",
-        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: error_response_docs(
+            "The database connection is unavailable"
+        ),
     },
 )
 def ready(
@@ -48,8 +49,15 @@ def ready(
     except SQLAlchemyError as error:
         logger.warning(
             "Database readiness check failed",
-            extra={"event": "database_unavailable", "exception_type": type(error).__name__},
+            extra={
+                "event": "database_unavailable",
+                "exception_type": type(error).__name__,
+                "request_id": request_id_context.get(),
+            },
         )
-        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return HealthResponse(status="unavailable")
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "UNAVAILABLE",
+            "Сервис временно недоступен. Попробуйте ещё раз.",
+        ) from None
     return HealthResponse(status="ok")

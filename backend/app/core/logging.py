@@ -10,11 +10,11 @@ from app.core.config import Settings
 EVENT_FIELDS: dict[str, tuple[str, ...]] = {
     "application_started": ("environment",),
     "application_stopped": ("environment",),
-    "request_completed": ("method", "route", "status", "duration_ms"),
-    "request_failed": ("method", "route", "status", "duration_ms", "exception_type"),
+    "request_completed": ("method", "route", "status", "duration_ms", "request_id"),
+    "request_failed": ("method", "route", "status", "duration_ms", "exception_type", "request_id"),
     "migration_failed": ("exception_type",),
     "migration_completed": (),
-    "database_unavailable": ("exception_type",),
+    "database_unavailable": ("exception_type", "request_id"),
 }
 
 

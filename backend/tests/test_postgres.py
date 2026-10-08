@@ -148,7 +148,8 @@ def test_readiness_recovers_after_pool_exhaustion(database_settings: Settings) -
             assert client.get("/api/v1/health/live").status_code == 200
             response = client.get("/api/v1/health/ready")
             assert response.status_code == 503
-            assert response.json() == {"status": "unavailable"}
+            assert response.json()["error"]["code"] == "UNAVAILABLE"
+            assert response.json()["request_id"] == response.headers["X-Request-ID"]
             assert client.get("/api/v1/health/live").status_code == 200
         assert client.get("/api/v1/health/ready").status_code == 200
 
@@ -162,7 +163,8 @@ def test_readiness_fails_for_missing_database(database_settings: Settings) -> No
     with TestClient(create_app(settings)) as client:
         response = client.get("/api/v1/health/ready")
         assert response.status_code == 503
-        assert response.json() == {"status": "unavailable"}
+        assert response.json()["error"]["code"] == "UNAVAILABLE"
+        assert response.json()["request_id"] == response.headers["X-Request-ID"]
         assert client.get("/api/v1/health/live").status_code == 200
         assert database_name not in response.text
 

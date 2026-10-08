@@ -57,13 +57,19 @@ def test_readiness_detects_refused_connection_without_disclosure(
             assert client.get("/api/v1/health/live").status_code == 200
 
     assert response.status_code == 503
-    assert response.json() == {"status": "unavailable"}
+    assert response.json()["error"] == {
+        "code": "UNAVAILABLE",
+        "message": "Сервис временно недоступен. Попробуйте ещё раз.",
+        "details": {},
+    }
+    assert response.json()["request_id"] == response.headers["X-Request-ID"]
     assert response.headers["Cache-Control"] == "no-store"
     assert "private-" not in response.text
     entries = [json.loads(JsonFormatter().format(record)) for record in caplog.records]
     errors = [entry for entry in entries if entry["event"] == "database_unavailable"]
     assert len(errors) == 1
     assert errors[0]["exception_type"] == "OperationalError"
+    assert errors[0]["request_id"] == response.headers["X-Request-ID"]
     assert "private-" not in json.dumps(entries)
 
 
@@ -73,7 +79,7 @@ def test_openapi_describes_success_and_unavailability() -> None:
     assert paths["/api/v1/health/live"]["get"]["operationId"] == "health_live"
     readiness = paths["/api/v1/health/ready"]["get"]
     assert readiness["operationId"] == "health_ready"
-    for status in ("200", "503"):
+    for status, model in (("200", "HealthResponse"), ("503", "ErrorResponse")):
         assert readiness["responses"][status]["content"]["application/json"]["schema"] == {
-            "$ref": "#/components/schemas/HealthResponse",
+            "$ref": f"#/components/schemas/{model}",
         }
