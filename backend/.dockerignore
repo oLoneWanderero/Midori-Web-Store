@@ -11,6 +11,7 @@
 !pyproject.toml
 !README.md
 !.python-version
+!openapi.json
 !requirements-linux.lock
 !requirements-dev-linux.lock
 **/__pycache__/

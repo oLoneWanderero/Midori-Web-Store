@@ -145,6 +145,12 @@ export const routes: RouteObject[] = [
       ...(import.meta.env.DEV
         ? [
             {
+              path: '/dev/api',
+              lazy: async () => ({
+                Component: (await import('../../pages/ApiPreviewPage')).ApiPreviewPage,
+              }),
+            },
+            {
               path: '/dev/ui',
               lazy: async () => ({
                 Component: (await import('../../pages/UiPreviewPage')).UiPreviewPage,

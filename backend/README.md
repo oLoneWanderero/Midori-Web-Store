@@ -343,7 +343,7 @@ HTTP-статус, длительность в миллисекундах и `re
 .\.venv\Scripts\python.exe backend/scripts/check.py
 ```
 
-Она проверяет версию Python, форматирование Ruff, правила Ruff, строгие типы mypy
+Она проверяет версию Python, актуальность OpenAPI, форматирование Ruff, правила Ruff, строгие типы mypy
 и запускает pytest. Mypy проверяет приложение, команды разработки, миграции и тесты.
 Отсутствие тестов и ошибки проверок завершают команду с ненулевым кодом.
 
@@ -380,6 +380,28 @@ HTTP-статус, длительность в миллисекундах и `re
 Настройки инструментов находятся в `pyproject.toml`: отступы 4 пробела,
 длина строки 100 символов, Python 3.14, проверка импортов, строгие маркеры
 pytest и предупреждения как ошибки. Проверки запускаются локально.
+
+## Экспорт OpenAPI
+
+Из каталога `backend`:
+
+```powershell
+../.venv/Scripts/python.exe -m app.management.export_openapi
+../.venv/Scripts/python.exe -m app.management.export_openapi --check
+```
+
+Первая команда сохраняет детерминированный контракт в `backend/openapi.json`,
+вторая проверяет его без записи и завершает работу с ошибкой при расхождении.
+Экспорт не читает `.env`, не запускает приложение и не требует работающей PostgreSQL.
+Параметр `--output <путь>` позволяет сохранить контракт в другой файл.
+Контракт описывает только реализованные маршруты, ответы и общие ошибки API.
+
+После изменения API из каталога `frontend` выполните `npm run api:generate`:
+команда экспортирует OpenAPI через корневую `.venv` и создает TypeScript-типы.
+Проверка всей цепочки — `npm run api:check`. OpenAPI и сгенерированные типы
+коммитятся вместе с изменениями API. Подробнее — [frontend README](../frontend/README.md#контракт-backend-и-генерация-типов).
+Страница frontend `/dev/api` в разработке выполняет настоящие запросы к health endpoints,
+независимо от режима тестовых данных витрины.
 
 ## Обновление зависимостей
 
@@ -429,6 +451,7 @@ python -m piptools compile --extra dev --constraint requirements-dev.lock --cons
 | `alembic.ini`, `alembic/env.py` | Настройки и окружение миграций без учетных данных |
 | `app/management/migrate.py` | Явное применение, откат и проверка миграций |
 | `app/management/container.py` | Контейнерные команды и URL внутренней PostgreSQL |
+| `app/management/export_openapi.py`, `openapi.json` | Экспорт и сохраненный контракт реализованного API |
 | `app/management/` | Создание администратора, истечение резервов, очистка |
 | `alembic/versions/` | Миграции БД |
 | `tests/` | Проверки реализованных функций |
@@ -443,6 +466,7 @@ python -m piptools compile --extra dev --constraint requirements-dev.lock --cons
 настоящую отдельную PostgreSQL. Реализованы liveness и readiness с безопасным ответом
 при отказе БД. Ошибки имеют единый JSON-формат; ответы и логи связаны request ID.
 Настроены CORS, trusted hosts и локальный Docker Compose с отдельными миграциями.
-Следующий этап — BE-01.7: экспорт OpenAPI, генерация типов и запрос frontend к API.
+Добавлены экспорт OpenAPI, генерация TypeScript-типов и проверка настоящего соединения frontend с health endpoints.
+BE-01 завершен. Следующий этап — BE-02.1: модели пользователей и сессий.
 
 См. [архитектуру](../docs/architecture.md) и [план](../docs/roadmap.md).
