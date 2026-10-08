@@ -20,7 +20,9 @@ def request_entries(caplog: pytest.LogCaptureFixture) -> list[dict[str, object]]
 
 def test_development_docs_and_schema() -> None:
     with TestClient(create_app(Settings())) as client:
-        assert client.get("/docs").status_code == 200
+        docs = client.get("/docs")
+        assert docs.status_code == 200
+        assert "requestInterceptor: prepareCsrf" in docs.text
         schema = client.get("/openapi.json").json()
         assert schema["info"]["title"] == "Midori API"
         assert set(schema["paths"]) == {
@@ -34,6 +36,24 @@ def test_development_docs_and_schema() -> None:
             "/api/v1/auth/logout-all",
         }
         assert client.get("/").status_code == 404
+
+
+def test_docs_configuration_supports_proxy_prefix_and_custom_cookie() -> None:
+    app = create_app(Settings(csrf_cookie_name="custom_csrf"))
+    with TestClient(app, root_path="/midori") as client:
+        docs = client.get("/docs")
+    assert docs.status_code == 200
+    assert '"openapiUrl": "/midori/openapi.json"' in docs.text
+    assert '"csrfUrl": "/midori/api/v1/auth/csrf"' in docs.text
+    assert '"csrfCookieName": "custom_csrf"' in docs.text
+
+
+def test_docs_configuration_cannot_close_the_script_element() -> None:
+    app = create_app(Settings())
+    with TestClient(app, root_path="/</script><script>unexpected()</script>") as client:
+        docs = client.get("/docs")
+    assert "<script>unexpected()" not in docs.text
+    assert "\\u003c/script\\u003e" in docs.text
 
 
 def test_production_disables_docs_and_debug() -> None:

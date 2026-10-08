@@ -8,7 +8,7 @@ x-backend-environment: &backend-environment
   POSTGRES_USER: ${POSTGRES_USER:-midori}
   POSTGRES_DB: ${POSTGRES_DB:-midori}
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env}
-  CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}'
+  CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173","http://localhost:8000","http://127.0.0.1:8000"]}'
   TRUSTED_HOSTS: '${TRUSTED_HOSTS:-["localhost","127.0.0.1","[::1]"]}'
   DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
   DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-5}
