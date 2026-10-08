@@ -3,7 +3,7 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 from uuid import UUID
 
@@ -94,10 +94,12 @@ def test_http_errors_have_safe_json_and_preserve_headers(
     assert "private-" not in response.text
 
 
-def test_framework_404_405_and_head_use_the_contract(app: FastAPI) -> None:
+def test_framework_404_405_and_head_use_the_contract(
+    app: FastAPI, mutation_headers: Callable[[TestClient], dict[str, str]]
+) -> None:
     with TestClient(app) as client:
         missing = client.get("/missing/private-token")
-        wrong_method = client.post("/api/v1/health/live")
+        wrong_method = client.post("/api/v1/health/live", headers=mutation_headers(client))
         head = client.head("/missing")
     assert missing.status_code == 404
     assert missing.json()["error"]["code"] == "NOT_FOUND"
@@ -108,7 +110,9 @@ def test_framework_404_405_and_head_use_the_contract(app: FastAPI) -> None:
     assert UUID(head.headers["X-Request-ID"]).version == 4
 
 
-def test_domain_error_returns_explicit_public_fields(app: FastAPI) -> None:
+def test_domain_error_returns_explicit_public_fields(
+    app: FastAPI, mutation_headers: Callable[[TestClient], dict[str, str]]
+) -> None:
     @app.post("/conflict")
     def conflict() -> None:
         raise ApiError(
@@ -120,7 +124,7 @@ def test_domain_error_returns_explicit_public_fields(app: FastAPI) -> None:
         )
 
     with TestClient(app) as client:
-        response = client.post("/conflict")
+        response = client.post("/conflict", headers=mutation_headers(client))
     assert response.status_code == 409
     assert response.json() == {
         "error": {
@@ -156,6 +160,7 @@ def test_validation_only_returns_declared_fields_and_safe_codes(
     payload: dict[str, object],
     fields: dict[str, str],
     caplog: pytest.LogCaptureFixture,
+    mutation_headers: Callable[[TestClient], dict[str, str]],
 ) -> None:
     @app.post("/input")
     def input_route(value: Input) -> Input:
@@ -163,7 +168,7 @@ def test_validation_only_returns_declared_fields_and_safe_codes(
 
     caplog.set_level(logging.INFO)
     with TestClient(app) as client:
-        response = client.post("/input", json=payload)
+        response = client.post("/input", json=payload, headers=mutation_headers(client))
     body = response.json()
     assert response.status_code == 422
     assert body["error"]["code"] == "VALIDATION_ERROR"
@@ -198,7 +203,9 @@ def test_query_path_header_cookie_and_dependency_validation(app: FastAPI) -> Non
     assert "private-" not in response.text
 
 
-def test_malformed_json_does_not_echo_body_or_parser_context(app: FastAPI) -> None:
+def test_malformed_json_does_not_echo_body_or_parser_context(
+    app: FastAPI, mutation_headers: Callable[[TestClient], dict[str, str]]
+) -> None:
     @app.post("/json")
     def json_route(value: Input) -> Input:
         return value
@@ -207,7 +214,7 @@ def test_malformed_json_does_not_echo_body_or_parser_context(app: FastAPI) -> No
         response = client.post(
             "/json",
             content='{"password": "private-password",',
-            headers={"Content-Type": "application/json"},
+            headers={**mutation_headers(client), "Content-Type": "application/json"},
         )
     assert response.status_code == 422
     assert response.json()["error"]["details"] == {"fields": {}}

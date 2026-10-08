@@ -14,6 +14,7 @@ Midori-Web-Store/
 │   │   │   └── v1/
 │   │   │       ├── __init__.py
 │   │   │       ├── health.py
+│   │   │       ├── auth.py
 │   │   │       ├── staff/
 │   │   │       └── admin/
 │   │   ├── models/
@@ -27,6 +28,8 @@ Midori-Web-Store/
 │   │   ├── core/
 │   │   │   ├── __init__.py
 │   │   │   ├── config.py
+│   │   │   ├── csrf.py
+│   │   │   ├── csrf_middleware.py
 │   │   │   ├── errors.py
 │   │   │   ├── http.py
 │   │   │   ├── logging.py

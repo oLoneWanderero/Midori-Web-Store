@@ -28,6 +28,7 @@ def test_default_policy_does_not_allow_arbitrary_origins_or_hosts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("TRUSTED_HOSTS")
+    monkeypatch.delenv("CORS_ORIGINS")
     settings = Settings()
     assert settings.cors_origins == ()
     assert settings.trusted_hosts == ("localhost", "127.0.0.1", "[::1]")

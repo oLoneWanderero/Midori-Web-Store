@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
@@ -85,16 +86,19 @@ def test_connections_use_utc_and_return_to_pool(database: Database) -> None:
         assert connection.scalar(text("SELECT 1")) == 1
 
 
-def test_request_session_cleanup_after_success_and_exception(database_settings: Settings) -> None:
+def test_request_session_cleanup_after_success_and_exception(
+    database_settings: Settings, mutation_headers: Callable[[TestClient], dict[str, str]]
+) -> None:
     app = create_app(database_settings)
     register_probe_routes(app)
     with TestClient(app, raise_server_exceptions=False) as client:
         database: Database = app.state.database
         with database.engine.begin() as connection:
             connection.execute(text("CREATE TABLE transaction_probe (id INTEGER PRIMARY KEY)"))
-        assert client.post("/probe/1").status_code == 200
-        assert client.post("/probe/2?fail=true").status_code == 500
-        assert client.post("/probe/3?commit=true").status_code == 200
+        headers = mutation_headers(client)
+        assert client.post("/probe/1", headers=headers).status_code == 200
+        assert client.post("/probe/2?fail=true", headers=headers).status_code == 500
+        assert client.post("/probe/3?commit=true", headers=headers).status_code == 200
         with database.engine.connect() as connection:
             assert connection.execute(text("SELECT id FROM transaction_probe")).scalars().all() == [
                 3

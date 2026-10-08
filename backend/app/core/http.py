@@ -6,6 +6,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp
 
 from app.core.config import Settings
+from app.core.csrf import CSRF_HEADER
+from app.core.csrf_middleware import CsrfMiddleware
 from app.core.request_context import REQUEST_ID_HEADER
 from app.core.request_logging import RequestLoggingMiddleware
 
@@ -15,11 +17,11 @@ class Application(FastAPI):
         settings: Settings = self.state.settings
         # CORS must wrap ServerErrorMiddleware so browser clients can also read 500 responses.
         browser_app = CORSMiddleware(
-            super().build_middleware_stack(),
+            CsrfMiddleware(super().build_middleware_stack(), settings),
             allow_origins=settings.cors_origins,
             allow_credentials=True,
             allow_methods=("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"),
-            allow_headers=("Content-Type", "X-CSRF-Token", "Idempotency-Key", REQUEST_ID_HEADER),
+            allow_headers=("Content-Type", CSRF_HEADER, "Idempotency-Key", REQUEST_ID_HEADER),
             expose_headers=(REQUEST_ID_HEADER,),
         )
         trusted_app = TrustedHostMiddleware(

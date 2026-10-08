@@ -1,5 +1,6 @@
 import json
 import logging
+from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,7 +23,11 @@ def test_development_docs_and_schema() -> None:
         assert client.get("/docs").status_code == 200
         schema = client.get("/openapi.json").json()
         assert schema["info"]["title"] == "Midori API"
-        assert set(schema["paths"]) == {"/api/v1/health/live", "/api/v1/health/ready"}
+        assert set(schema["paths"]) == {
+            "/api/v1/health/live",
+            "/api/v1/health/ready",
+            "/api/v1/auth/csrf",
+        }
         assert client.get("/").status_code == 404
 
 
@@ -48,6 +53,7 @@ def test_lifespan_logs_start_and_stop(caplog: pytest.LogCaptureFixture) -> None:
 
 def test_request_log_uses_route_template_and_omits_private_data(
     caplog: pytest.LogCaptureFixture,
+    mutation_headers: Callable[[TestClient], dict[str, str]],
 ) -> None:
     app = create_app(Settings())
 
@@ -57,10 +63,13 @@ def test_request_log_uses_route_template_and_omits_private_data(
 
     caplog.set_level(logging.INFO, logger="midori.requests")
     with TestClient(app) as client:
+        headers = mutation_headers(client)
+        caplog.clear()
+        client.cookies.set("session", "private-cookie")
         response = client.post(
             "/orders/private-order-token?email=private-email@example.com",
             json={"phone": "private-phone", "password": "private-password"},
-            headers={"Authorization": "Bearer private-auth", "Cookie": "session=private-cookie"},
+            headers={**headers, "Authorization": "Bearer private-auth"},
         )
     assert response.status_code == 200
     entries = request_entries(caplog)
@@ -104,7 +113,10 @@ def test_exception_log_omits_exception_message_and_traceback(
     assert "private-" not in json.dumps(entries)
 
 
-def test_validation_log_omits_invalid_payload(caplog: pytest.LogCaptureFixture) -> None:
+def test_validation_log_omits_invalid_payload(
+    caplog: pytest.LogCaptureFixture,
+    mutation_headers: Callable[[TestClient], dict[str, str]],
+) -> None:
     app = create_app(Settings())
 
     @app.post("/quantity")
@@ -113,7 +125,9 @@ def test_validation_log_omits_invalid_payload(caplog: pytest.LogCaptureFixture) 
 
     caplog.set_level(logging.INFO, logger="midori.requests")
     with TestClient(app) as client:
-        assert client.post("/quantity?value=private-secret").status_code == 422
+        headers = mutation_headers(client)
+        caplog.clear()
+        assert client.post("/quantity?value=private-secret", headers=headers).status_code == 422
     entries = request_entries(caplog)
     assert entries[0]["status"] == 422
     assert "private-secret" not in json.dumps(entries)

@@ -6,7 +6,7 @@ from ipaddress import IPv4Address, IPv6Address
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AnyHttpUrl, Field, IPvAnyAddress, SecretStr, field_validator
+from pydantic import AnyHttpUrl, Field, IPvAnyAddress, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, ge=1, le=65535, validation_alias="APP_PORT")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     database_url: SecretStr
+    csrf_secret_key: SecretStr = Field(min_length=32, max_length=512)
+    session_cookie_name: str = "midori_session"
+    guest_session_cookie_name: str = "midori_guest_session"
+    guest_session_expire_hours: int = Field(default=720, ge=1, le=8760)
+    csrf_cookie_name: str = "csrf_token"
     db_pool_size: int = Field(default=5, ge=1, le=50)
     db_max_overflow: int = Field(default=5, ge=0, le=50)
     db_pool_timeout: int = Field(default=10, ge=1, le=120)
@@ -36,6 +41,31 @@ class Settings(BaseSettings):
     trusted_hosts: tuple[str, ...] = Field(
         default=("localhost", "127.0.0.1", "[::1]"), min_length=1
     )
+
+    @field_validator("session_cookie_name", "guest_session_cookie_name", "csrf_cookie_name")
+    @classmethod
+    def validate_cookie_name(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value):
+            raise ValueError(
+                "Cookie names must contain only letters, digits, hyphens or underscores"
+            )
+        # Prefixes have browser-enforced semantics; the readable CSRF cookie uses Path=/.
+        if value.startswith("__"):
+            raise ValueError("Reserved cookie prefixes are not supported")
+        return value
+
+    @model_validator(mode="after")
+    def validate_distinct_cookie_names(self) -> Settings:
+        if (
+            len({self.session_cookie_name, self.guest_session_cookie_name, self.csrf_cookie_name})
+            != 3
+        ):
+            raise ValueError("Session, guest and CSRF cookie names must differ")
+        return self
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.environment == "production"
 
     @field_validator("cors_origins")
     @classmethod

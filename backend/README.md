@@ -44,14 +44,15 @@ Set-Location backend
 
 Сервер доступен по `http://127.0.0.1:8000`. В development и test документация
 находится на `/docs`, схема — на `/openapi.json`. В production оба адреса отключены.
-Остановка — `Ctrl+C`. Перед запуском настройте `DATABASE_URL` по инструкции ниже.
-Бизнес-маршруты еще не добавлены: `/` возвращает 404. OpenAPI описывает проверки
-`/api/v1/health/live` и `/api/v1/health/ready`.
+Остановка — `Ctrl+C`. Перед запуском настройте `DATABASE_URL` и `CSRF_SECRET_KEY`.
+`/` возвращает 404. OpenAPI описывает `/api/v1/health/live`, `/api/v1/health/ready`
+и подготовку защитных cookies через `GET /api/v1/auth/csrf`.
 
 ### Настройки окружения
 
 Для локальных настроек можно скопировать корневой `.env.example` в `.env`,
-если этот файл еще не создан. `DATABASE_URL` обязателен; у остальных настроек есть значения по умолчанию.
+если этот файл еще не создан. `DATABASE_URL` и `CSRF_SECRET_KEY` обязательны;
+остальные настройки имеют значения по умолчанию.
 Путь к `.env` определяется относительно репозитория и не зависит от рабочего каталога.
 Переменные процесса имеют приоритет над `.env`; после изменения нужен перезапуск.
 `.env` исключен из Git. Пароли и токены не записывают в исходный код или шаблон.
@@ -63,6 +64,11 @@ Set-Location backend
 | `APP_PORT` | `8000` | Целое число от 1 до 65535 |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
 | `DATABASE_URL` | Обязателен | `postgresql+psycopg://user:password@host:port/database` |
+| `CSRF_SECRET_KEY` | Обязателен | Случайный секрет от 32 до 512 символов, общий для процессов API |
+| `SESSION_COOKIE_NAME` | `midori_session` | Имя пользовательской cookie для привязки CSRF |
+| `GUEST_SESSION_COOKIE_NAME` | `midori_guest_session` | Имя HttpOnly-cookie гостя |
+| `GUEST_SESSION_EXPIRE_HOURS` | `720` | Срок гостя, от 1 до 8760 часов |
+| `CSRF_COOKIE_NAME` | `csrf_token` | Имя читаемой CSRF-cookie; должно совпадать с настройкой клиента |
 | `DB_POOL_SIZE` | `5` | Число постоянных соединений, от 1 до 50 |
 | `DB_MAX_OVERFLOW` | `5` | Дополнительные соединения, от 0 до 50 |
 | `DB_POOL_TIMEOUT` | `10` | Ожидание соединения из пула, от 1 до 120 секунд |
@@ -80,8 +86,10 @@ $env:APP_PORT = "8001"
 Неверные настройки останавливают запуск. Сообщение содержит названия проблемных полей
 без их значений. URL хранится в `SecretStr` и скрывается при отображении настроек.
 Переменные `POSTGRES_*` предназначены для настройки сервера БД и локального Compose;
-при запуске через `python -m app` используется `DATABASE_URL`. Настройки сессий и следующих функций
-в `.env.example` пока зарезервированы.
+при запуске через `python -m app` используется `DATABASE_URL`. Настройки следующих
+функций отделены в `.env.example` от работающих параметров. Имена трех защитных cookies
+должны различаться. В production cookies имеют `Secure`; локальный HTTP допускается
+только в development/test.
 
 ## Доступ из браузера и допустимые хосты
 
@@ -106,15 +114,20 @@ CORS разрешает cookies, основные методы REST, загол�
 Request ID и запись в журнале присутствуют в обоих случаях. Для разрешенного origin
 заголовки CORS сохраняются на ошибках API, включая необработанные исключения с 500.
 
-CORS ограничивает чтение ответа браузером, а не исполнение запроса: обычный запрос
-от неизвестного origin может достичь API. Проверки сессии, прав и CSRF реализуются
-отдельно в BE-02. Порядок middleware описан в
+CORS ограничивает чтение ответа браузером. Все изменяющие запросы дополнительно
+проверяются CSRF middleware: источник из `CORS_ORIGINS`, подписанная гостевая cookie,
+совпадение CSRF-cookie/header и привязка подписи к сессии. Отказ возвращает
+`403 CSRF_INVALID` до чтения тела и выполнения маршрута. Для мутаций обязателен Origin
+либо Referer, включая запросы на тот же origin. Проверка входа и прав добавляется
+отдельно. Алгоритм и настройка клиента описаны в [защите браузерных запросов](../docs/browser-security.md).
+Порядок внешнего CORS описан в
 [документации Starlette](https://www.starlette.io/middleware/#corsmiddleware).
 
 ## Локальный запуск в Docker Compose
 
 Нужен запущенный Docker Desktop с Linux-контейнерами. В корне репозитория создайте
-`.env` из `.env.example`, если он отсутствует, и задайте непустой `POSTGRES_PASSWORD`.
+`.env` из `.env.example`, если он отсутствует, и задайте непустой `POSTGRES_PASSWORD`
+и случайный `CSRF_SECRET_KEY` длиной не менее 32 символов.
 Пароль указывают как обычное значение dotenv; специальные символы при необходимости
 заключают в одинарные кавычки. Контейнерная команда сама кодирует его для URL.
 `POSTGRES_USER` и `POSTGRES_DB` по умолчанию равны `midori`.
@@ -235,8 +248,9 @@ DATABASE_URL="postgresql+psycopg://midori:<URL-encoded-password>@127.0.0.1:5432/
 доступны `verify_password` и `password_needs_rehash`.
 `app.core.session_tokens.generate_session_token` создает 256-битный случайный токен;
 `hash_session_token` вычисляет SHA-256 для хранения и поиска в БД.
-Эти функции не логируют секреты. Cookie, CSRF и маршруты авторизации добавляются
-последующими срезами; модели сами по себе не выполняют вход или проверку прав.
+Эти функции не логируют секреты. Гостевая cookie и CSRF реализованы отдельно;
+маршруты авторизации добавляются следующими срезами. Модели сами по себе не выполняют
+вход или проверку прав.
 
 Поля и ограничения описаны в [схеме БД](../docs/database.md).
 
@@ -458,6 +472,7 @@ python -m piptools compile --extra dev --constraint requirements-dev.lock --cons
 | `app/__main__.py` | Запуск Uvicorn с настройками и JSON-логами |
 | `app/api/v1/` | Публичные и пользовательские маршруты REST API |
 | `app/api/v1/health.py` | Проверки процесса API и доступности PostgreSQL |
+| `app/api/v1/auth.py` | Подготовка защитных cookies через `GET /auth/csrf` |
 | `app/api/v1/staff/` | Маршруты для сотрудников |
 | `app/api/v1/admin/` | Маршруты администратора |
 | `app/models/` | Модели SQLAlchemy |
@@ -466,6 +481,7 @@ python -m piptools compile --extra dev --constraint requirements-dev.lock --cons
 | `app/services/` | Бизнес-операции и границы транзакций |
 | `app/core/` | Настройки, безопасность, ошибки и логирование |
 | `app/core/passwords.py`, `app/core/session_tokens.py` | Argon2id и случайные токены с SHA-256-хешем |
+| `app/core/csrf.py`, `app/core/csrf_middleware.py` | Подписи гостя и CSRF, проверка источника и защита всех мутаций |
 | `app/core/errors.py`, `app/schemas/errors.py` | Обработчики и публичный формат ошибок API |
 | `app/core/request_context.py` | Идентификатор запроса для ответов и логов |
 | `app/core/http.py` | Порядок trusted hosts, CORS, обработки ошибок и журнала запросов |
@@ -489,7 +505,8 @@ python -m piptools compile --extra dev --constraint requirements-dev.lock --cons
 при отказе БД. Ошибки имеют единый JSON-формат; ответы и логи связаны request ID.
 Настроены CORS, trusted hosts и локальный Docker Compose с отдельными миграциями.
 Добавлены экспорт OpenAPI, генерация TypeScript-типов и проверка настоящего соединения frontend с health endpoints.
-BE-01 и BE-02.1 завершены. Добавлены модели пользователей и сессий, миграция,
-Argon2id и хеширование токенов. Следующий этап — BE-02.2: гостевая cookie и CSRF.
+BE-01 и BE-02.1–BE-02.2 завершены. Добавлены модели пользователей и сессий, миграция,
+Argon2id, хеширование токенов, подписанная гостевая cookie и общая защита CSRF.
+Следующий этап — BE-02.3: регистрация, вход, выход и срок пользовательских сессий.
 
 См. [архитектуру](../docs/architecture.md) и [план](../docs/roadmap.md).

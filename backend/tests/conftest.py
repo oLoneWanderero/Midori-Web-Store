@@ -1,13 +1,14 @@
 """Keep tests independent from the developer's environment and local secrets."""
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
@@ -30,14 +31,31 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "DB_CONNECT_TIMEOUT",
         "CORS_ORIGINS",
         "TRUSTED_HOSTS",
+        "CSRF_SECRET_KEY",
+        "SESSION_COOKIE_NAME",
+        "GUEST_SESSION_COOKIE_NAME",
+        "GUEST_SESSION_EXPIRE_HOURS",
+        "CSRF_COOKIE_NAME",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://test:test-password@127.0.0.1/test")
     monkeypatch.setenv("TRUSTED_HOSTS", '["localhost", "127.0.0.1", "[::1]", "testserver"]')
+    monkeypatch.setenv("CORS_ORIGINS", '["http://testserver"]')
+    monkeypatch.setenv("CSRF_SECRET_KEY", "test-only-secret-key-not-for-deployment")
     monkeypatch.setitem(Settings.model_config, "env_file", None)
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def mutation_headers() -> Callable[[TestClient], dict[str, str]]:
+    def prepare(client: TestClient) -> dict[str, str]:
+        response = client.get("/api/v1/auth/csrf")
+        assert response.status_code == 204
+        return {"Origin": "http://testserver", "X-CSRF-Token": client.cookies["csrf_token"]}
+
+    return prepare
 
 
 @pytest.fixture
