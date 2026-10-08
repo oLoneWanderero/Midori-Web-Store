@@ -182,3 +182,35 @@ def prepare_csrf(request: Request, response: Response, settings: Settings) -> No
         )
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie, Origin, Referer"
+
+
+def rotate_security_context(
+    response: Response, settings: Settings, session_token: str | None
+) -> None:
+    """Issue fresh guest/CSRF cookies bound to the state after a committed login or logout."""
+    guest_token = create_guest_token(settings)
+    guest_age = settings.guest_session_expire_hours * 3600
+    set_security_cookie(
+        response,
+        settings.guest_session_cookie_name,
+        guest_token,
+        settings,
+        http_only=True,
+        max_age=guest_age,
+    )
+    binding = (
+        "user:" + hash_session_token(session_token)
+        if session_token is not None
+        else "guest:" + hashlib.sha256(guest_token.encode("ascii")).hexdigest()
+    )
+    csrf_age = min(guest_age, settings.session_expire_hours * 3600) if session_token else guest_age
+    set_security_cookie(
+        response,
+        settings.csrf_cookie_name,
+        create_csrf_token(binding, settings),
+        settings,
+        http_only=False,
+        max_age=csrf_age,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Vary"] = "Cookie"

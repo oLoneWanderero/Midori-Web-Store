@@ -33,6 +33,7 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "TRUSTED_HOSTS",
         "CSRF_SECRET_KEY",
         "SESSION_COOKIE_NAME",
+        "SESSION_EXPIRE_HOURS",
         "GUEST_SESSION_COOKIE_NAME",
         "GUEST_SESSION_EXPIRE_HOURS",
         "CSRF_COOKIE_NAME",

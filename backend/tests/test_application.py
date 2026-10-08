@@ -27,6 +27,11 @@ def test_development_docs_and_schema() -> None:
             "/api/v1/health/live",
             "/api/v1/health/ready",
             "/api/v1/auth/csrf",
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/me",
+            "/api/v1/auth/logout",
+            "/api/v1/auth/logout-all",
         }
         assert client.get("/").status_code == 404
 

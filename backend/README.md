@@ -8,7 +8,7 @@
 Виртуальное окружение `.venv` находится в корне репозитория и не хранится в Git.
 
 Рабочие зависимости: FastAPI, Pydantic Settings, SQLAlchemy 2, psycopg 3,
-Alembic, Uvicorn и argon2-cffi. Инструменты разработки: pytest, HTTPX2, Ruff, mypy и pip-tools.
+Alembic, Uvicorn, argon2-cffi и email-validator. Инструменты разработки: pytest, HTTPX2, Ruff, mypy и pip-tools.
 Прямые зависимости заданы в `pyproject.toml`; точные версии всех зависимостей
 и хеши пакетов записаны в `requirements.lock` и `requirements-dev.lock`.
 Второй файл включает рабочие зависимости и инструменты разработки.
@@ -46,7 +46,8 @@ Set-Location backend
 находится на `/docs`, схема — на `/openapi.json`. В production оба адреса отключены.
 Остановка — `Ctrl+C`. Перед запуском настройте `DATABASE_URL` и `CSRF_SECRET_KEY`.
 `/` возвращает 404. OpenAPI описывает `/api/v1/health/live`, `/api/v1/health/ready`
-и подготовку защитных cookies через `GET /api/v1/auth/csrf`.
+и auth-маршруты: `/auth/csrf`, `/auth/register`, `/auth/login`, `/auth/me`,
+`/auth/logout`, `/auth/logout-all` под префиксом `/api/v1`.
 
 ### Настройки окружения
 
@@ -66,6 +67,7 @@ Set-Location backend
 | `DATABASE_URL` | Обязателен | `postgresql+psycopg://user:password@host:port/database` |
 | `CSRF_SECRET_KEY` | Обязателен | Случайный секрет от 32 до 512 символов, общий для процессов API |
 | `SESSION_COOKIE_NAME` | `midori_session` | Имя пользовательской cookie для привязки CSRF |
+| `SESSION_EXPIRE_HOURS` | `24` | Фиксированный срок пользовательской сессии, от 1 до 720 часов |
 | `GUEST_SESSION_COOKIE_NAME` | `midori_guest_session` | Имя HttpOnly-cookie гостя |
 | `GUEST_SESSION_EXPIRE_HOURS` | `720` | Срок гостя, от 1 до 8760 часов |
 | `CSRF_COOKIE_NAME` | `csrf_token` | Имя читаемой CSRF-cookie; должно совпадать с настройкой клиента |
@@ -248,9 +250,9 @@ DATABASE_URL="postgresql+psycopg://midori:<URL-encoded-password>@127.0.0.1:5432/
 доступны `verify_password` и `password_needs_rehash`.
 `app.core.session_tokens.generate_session_token` создает 256-битный случайный токен;
 `hash_session_token` вычисляет SHA-256 для хранения и поиска в БД.
-Эти функции не логируют секреты. Гостевая cookie и CSRF реализованы отдельно;
-маршруты авторизации добавляются следующими срезами. Модели сами по себе не выполняют
-вход или проверку прав.
+Эти функции не логируют секреты. Гостевая cookie и CSRF реализованы отдельно. Модели сами по себе не выполняют
+вход или проверку прав. Маршруты регистрации, входа, восстановления сессии и выхода
+реализованы в BE-02.3; правила и ответы — в [контракте auth](../docs/auth-api.md).
 
 Поля и ограничения описаны в [схеме БД](../docs/database.md).
 
@@ -472,7 +474,8 @@ python -m piptools compile --extra dev --constraint requirements-dev.lock --cons
 | `app/__main__.py` | Запуск Uvicorn с настройками и JSON-логами |
 | `app/api/v1/` | Публичные и пользовательские маршруты REST API |
 | `app/api/v1/health.py` | Проверки процесса API и доступности PostgreSQL |
-| `app/api/v1/auth.py` | Подготовка защитных cookies через `GET /auth/csrf` |
+| `app/api/v1/auth.py`, `app/schemas/auth.py` | HTTP-контракт регистрации, входа, текущего аккаунта, выходов и CSRF |
+| `app/services/auth.py` | Транзакции регистрации, пользовательских сессий и отзыва |
 | `app/api/v1/staff/` | Маршруты для сотрудников |
 | `app/api/v1/admin/` | Маршруты администратора |
 | `app/models/` | Модели SQLAlchemy |
@@ -505,8 +508,9 @@ python -m piptools compile --extra dev --constraint requirements-dev.lock --cons
 при отказе БД. Ошибки имеют единый JSON-формат; ответы и логи связаны request ID.
 Настроены CORS, trusted hosts и локальный Docker Compose с отдельными миграциями.
 Добавлены экспорт OpenAPI, генерация TypeScript-типов и проверка настоящего соединения frontend с health endpoints.
-BE-01 и BE-02.1–BE-02.2 завершены. Добавлены модели пользователей и сессий, миграция,
-Argon2id, хеширование токенов, подписанная гостевая cookie и общая защита CSRF.
-Следующий этап — BE-02.3: регистрация, вход, выход и срок пользовательских сессий.
+BE-01 и BE-02.1–BE-02.3 завершены. Добавлены модели пользователей и сессий, миграция,
+Argon2id, хеширование токенов, гостевая cookie, CSRF, регистрация, вход, восстановление
+сессии, выход с одного и всех устройств. Проверены истечение и ротация cookies.
+Следующий этап — BE-02.4: чтение и редактирование профиля `/me`.
 
 См. [архитектуру](../docs/architecture.md) и [план](../docs/roadmap.md).

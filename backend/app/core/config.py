@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     database_url: SecretStr
     csrf_secret_key: SecretStr = Field(min_length=32, max_length=512)
     session_cookie_name: str = "midori_session"
+    session_expire_hours: int = Field(default=24, ge=1, le=720)
     guest_session_cookie_name: str = "midori_guest_session"
     guest_session_expire_hours: int = Field(default=720, ge=1, le=8760)
     csrf_cookie_name: str = "csrf_token"

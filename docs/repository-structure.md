@@ -23,8 +23,11 @@ Midori-Web-Store/
 │   │   ├── schemas/
 │   │   │   ├── __init__.py
 │   │   │   ├── health.py
-│   │   │   └── errors.py
+│   │   │   ├── errors.py
+│   │   │   └── auth.py
 │   │   ├── services/
+│   │   │   ├── __init__.py
+│   │   │   └── auth.py
 │   │   ├── core/
 │   │   │   ├── __init__.py
 │   │   │   ├── config.py
