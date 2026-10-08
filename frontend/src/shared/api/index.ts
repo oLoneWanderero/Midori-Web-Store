@@ -20,12 +20,17 @@ const fixtureTransport =
       })
     : undefined
 
+const fetchTransport: Transport = (input, init) => globalThis.fetch(input, init)
+const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+
+export const backendApi = createApiClient({ baseUrl, transport: fetchTransport })
+
 const transport: Transport = fixtureTransport
   ? async (input, init) => (await fixtureTransport)(input, init)
-  : (input, init) => globalThis.fetch(input, init)
+  : fetchTransport
 
 export const api = createApiClient({
-  baseUrl: import.meta.env.VITE_API_BASE_URL || '/api/v1',
+  baseUrl,
   transport,
 })
 export { ApiError } from './errors'

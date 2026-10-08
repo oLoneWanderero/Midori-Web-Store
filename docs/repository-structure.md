@@ -1,22 +1,51 @@
 # Структура репозитория
 
-Структура соответствует базовой архитектуре. Пустые каталоги содержат `.gitkeep`, чтобы сохраняться при клонировании. Frontend содержит рабочее приложение; backend и Nginx пока представлены каркасом каталогов.
+Структура соответствует базовой архитектуре. Пустые каталоги содержат `.gitkeep`, чтобы сохраняться при клонировании. Frontend содержит рабочее приложение; в backend реализованы приложение FastAPI, конфигурация, логи и проверки, Nginx пока представлен каркасом каталогов.
 
 ```text
 Midori-Web-Store/
 ├── backend/
 │   ├── app/
-│   │   ├── api/v1/
-│   │   │   ├── staff/
-│   │   │   └── admin/
+│   │   ├── __init__.py
+│   │   ├── __main__.py
+│   │   ├── main.py
+│   │   ├── api/
+│   │   │   ├── __init__.py
+│   │   │   └── v1/
+│   │   │       ├── __init__.py
+│   │   │       ├── health.py
+│   │   │       ├── staff/
+│   │   │       └── admin/
 │   │   ├── models/
 │   │   ├── schemas/
+│   │   │   ├── __init__.py
+│   │   │   └── health.py
 │   │   ├── services/
 │   │   ├── core/
+│   │   │   ├── __init__.py
+│   │   │   ├── config.py
+│   │   │   ├── logging.py
+│   │   │   └── request_logging.py
 │   │   ├── db/
+│   │   │   ├── __init__.py
+│   │   │   ├── base.py
+│   │   │   └── session.py
 │   │   └── management/
-│   ├── alembic/versions/
+│   │       ├── __init__.py
+│   │       └── migrate.py
+│   ├── alembic/
+│   │   ├── env.py
+│   │   ├── script.py.mako
+│   │   └── versions/0001_baseline.py
+│   ├── alembic.ini
 │   ├── tests/
+│   ├── scripts/
+│   │   ├── check.py
+│   │   └── check_postgres.py
+│   ├── .python-version
+│   ├── pyproject.toml
+│   ├── requirements.lock
+│   ├── requirements-dev.lock
 │   └── README.md
 ├── frontend/
 │   ├── .env.example
@@ -73,8 +102,8 @@ Midori-Web-Store/
 └── README.md
 ```
 
-Корневой `.env.example` содержит предлагаемые настройки backend без секретов. Настройки frontend находятся в `frontend/.env.example` и описаны в [frontend README](../frontend/README.md).
+Корневой `.env.example` содержит настройки backend без секретов. Настройки приложения и `DATABASE_URL` уже используются; параметры следующих функций пока зарезервированы. Подключение PostgreSQL и миграции описаны в [backend README](../backend/README.md). Настройки frontend находятся в `frontend/.env.example` и описаны в [frontend README](../frontend/README.md).
 
-Точка входа React, зависимости, lock-файл, конфигурации сборки и проверок реализованы. Backend `main.py`, Dockerfile и Compose-конфигурации добавляются вместе с соответствующим рабочим окружением.
+Точки входа React и FastAPI, зависимости, lock-файлы и конфигурации проверок реализованы. Backend Dockerfile и Compose-конфигурации добавляются вместе с соответствующим рабочим окружением.
 
 Детальные `database.md`, `api.md` и `business-rules.md` добавляются при проектировании соответствующих функциональных срезов.
