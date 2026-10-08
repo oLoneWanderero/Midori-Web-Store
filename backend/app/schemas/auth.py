@@ -10,7 +10,6 @@ from pydantic import (
     ConfigDict,
     Field,
     SecretStr,
-    field_validator,
 )
 
 from app.models.user import UserRole
@@ -18,6 +17,10 @@ from app.models.user import UserRole
 
 def trim_email(value: object) -> object:
     return value.strip().lower() if isinstance(value, str) else value
+
+
+def trim_name(value: object) -> object:
+    return value.strip() if isinstance(value, str) else value
 
 
 def normalize_email(value: str) -> str:
@@ -36,6 +39,7 @@ Email = Annotated[
     AfterValidator(normalize_email),
 ]
 Password = Annotated[SecretStr, Field(min_length=8, max_length=128)]
+Name = Annotated[str, Field(strict=True, min_length=2, max_length=100), BeforeValidator(trim_name)]
 
 
 class LoginRequest(BaseModel):
@@ -45,12 +49,7 @@ class LoginRequest(BaseModel):
 
 
 class RegisterRequest(LoginRequest):
-    name: Annotated[str, Field(strict=True, min_length=2, max_length=100)]
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def trim_name(cls, value: object) -> object:
-        return value.strip() if isinstance(value, str) else value
+    name: Name
 
 
 class CurrentUserResponse(BaseModel):

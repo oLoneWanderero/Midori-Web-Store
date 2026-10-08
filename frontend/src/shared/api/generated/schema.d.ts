@@ -152,6 +152,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/me': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Read the current user's profile */
+    get: operations['profile_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * Update the current user's name and email
+     * @description Requires a valid user session and CSRF protection. Supply name, email or both; omitted fields remain unchanged. Empty updates, null and extra fields are rejected. Email is normalized as on registration. An occupied email returns 409 only to authenticated users. A failed update changes neither field. Credentials, role, block status and session expiry cannot be changed here.
+     */
+    patch: operations['profile_update']
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -207,6 +228,16 @@ export interface components {
        * Format: password
        */
       password: string
+    }
+    /** ProfileUpdateRequest */
+    ProfileUpdateRequest: {
+      /**
+       * Email
+       * Format: email
+       */
+      email?: string
+      /** Name */
+      name?: string
     }
     /** RegisterRequest */
     RegisterRequest: {
@@ -758,6 +789,171 @@ export interface operations {
       }
       /** @description The database connection is unavailable */
       503: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  profile_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CurrentUserResponse']
+        }
+      }
+      /** @description The session is absent, revoked or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  profile_update: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfileUpdateRequest']
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CurrentUserResponse']
+        }
+      }
+      /** @description The session is absent, revoked or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description CSRF protection failed or the account is blocked */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested email is unavailable; the profile is unchanged */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
         headers: {
           /** @description Server-generated request identifier */
           'X-Request-ID'?: string

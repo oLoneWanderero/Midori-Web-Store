@@ -34,6 +34,7 @@ def test_development_docs_and_schema() -> None:
             "/api/v1/auth/me",
             "/api/v1/auth/logout",
             "/api/v1/auth/logout-all",
+            "/api/v1/me",
         }
         assert client.get("/").status_code == 404
 

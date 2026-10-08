@@ -59,8 +59,10 @@ def login(
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if user is None or (
-        user.password_hash != saved_hash and not verify_password(password, user.password_hash)
+    if (
+        user is None
+        or user.email != email
+        or (user.password_hash != saved_hash and not verify_password(password, user.password_hash))
     ):
         raise invalid_credentials()
     if user.is_blocked:
