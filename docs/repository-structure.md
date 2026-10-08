@@ -17,26 +17,38 @@ Midori-Web-Store/
 │   │   │       ├── staff/
 │   │   │       └── admin/
 │   │   ├── models/
+│   │   │   ├── __init__.py
+│   │   │   └── user.py
 │   │   ├── schemas/
 │   │   │   ├── __init__.py
-│   │   │   └── health.py
+│   │   │   ├── health.py
+│   │   │   └── errors.py
 │   │   ├── services/
 │   │   ├── core/
 │   │   │   ├── __init__.py
 │   │   │   ├── config.py
+│   │   │   ├── errors.py
+│   │   │   ├── http.py
 │   │   │   ├── logging.py
-│   │   │   └── request_logging.py
+│   │   │   ├── passwords.py
+│   │   │   ├── request_context.py
+│   │   │   ├── request_logging.py
+│   │   │   └── session_tokens.py
 │   │   ├── db/
 │   │   │   ├── __init__.py
 │   │   │   ├── base.py
 │   │   │   └── session.py
 │   │   └── management/
 │   │       ├── __init__.py
+│   │       ├── container.py
+│   │       ├── export_openapi.py
 │   │       └── migrate.py
 │   ├── alembic/
 │   │   ├── env.py
 │   │   ├── script.py.mako
-│   │   └── versions/0001_baseline.py
+│   │   └── versions/
+│   │       ├── 0001_baseline.py
+│   │       └── 0002_users_sessions.py
 │   ├── alembic.ini
 │   ├── tests/
 │   ├── scripts/
@@ -46,6 +58,9 @@ Midori-Web-Store/
 │   ├── pyproject.toml
 │   ├── requirements.lock
 │   ├── requirements-dev.lock
+│   ├── requirements-linux.lock
+│   ├── requirements-dev-linux.lock
+│   ├── openapi.json
 │   └── README.md
 ├── frontend/
 │   ├── .env.example

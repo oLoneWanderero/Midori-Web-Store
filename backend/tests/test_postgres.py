@@ -4,7 +4,6 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
@@ -15,7 +14,7 @@ from alembic.config import Config
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -26,40 +25,6 @@ from app.main import create_app
 pytestmark = pytest.mark.postgres
 
 
-@pytest.fixture
-def database_settings() -> Iterator[Settings]:
-    configured_url = os.environ.get("TEST_DATABASE_URL")
-    if not configured_url:
-        pytest.skip("Use scripts/check_postgres.py or set TEST_DATABASE_URL")
-    admin_url = make_url(configured_url)
-    if admin_url.drivername != "postgresql+psycopg":
-        pytest.fail("TEST_DATABASE_URL must use postgresql+psycopg")
-
-    database_name = f"midori_test_{uuid4().hex}"
-    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT", hide_parameters=True)
-    created = False
-    try:
-        with admin.connect() as connection:
-            connection.execute(text(f'CREATE DATABASE "{database_name}"'))
-        created = True
-        url = admin_url.set(database=database_name)
-        yield Settings(database_url=SecretStr(url.render_as_string(hide_password=False)))
-    finally:
-        if created:
-            with admin.connect() as connection:
-                connection.execute(text(f'DROP DATABASE "{database_name}" WITH (FORCE)'))
-        admin.dispose()
-
-
-@pytest.fixture
-def database(database_settings: Settings) -> Iterator[Database]:
-    database = Database.from_settings(database_settings)
-    try:
-        yield database
-    finally:
-        database.dispose()
-
-
 def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> None:
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     with database.engine.connect() as connection:
@@ -67,15 +32,30 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         connection.rollback()
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001_baseline"
+        assert (
+            connection.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0002_users_sessions"
+        )
+        assert set(inspect(connection).get_table_names()) == {
+            "alembic_version",
+            "users",
+            "user_sessions",
+        }
         connection.rollback()
         command.check(config)
         connection.rollback()
         command.downgrade(config, "-1")
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001_baseline"
+        assert inspect(connection).get_table_names() == ["alembic_version"]
+        connection.rollback()
+        command.downgrade(config, "base")
         assert connection.scalar(text("SELECT COUNT(*) FROM alembic_version")) == 0
         connection.rollback()
         command.upgrade(config, "head")
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001_baseline"
+        assert (
+            connection.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0002_users_sessions"
+        )
 
 
 def test_sessions_commit_and_rollback_unfinished_work(database: Database) -> None:
@@ -176,11 +156,11 @@ def test_migration_command_uses_environment_and_exits_cleanly(
     url = database_settings.database_url.get_secret_value()
     environment["DATABASE_URL"] = url
     for arguments, expected_revision in (
-        (["upgrade", "head"], "0001_baseline"),
-        (["check"], "0001_baseline"),
-        (["current"], "0001_baseline"),
-        (["downgrade", "-1"], None),
-        (["upgrade", "head"], "0001_baseline"),
+        (["upgrade", "head"], "0002_users_sessions"),
+        (["check"], "0002_users_sessions"),
+        (["current"], "0002_users_sessions"),
+        (["downgrade", "-1"], "0001_baseline"),
+        (["upgrade", "head"], "0002_users_sessions"),
     ):
         result = subprocess.run(
             [sys.executable, "-m", "app.management.migrate", *arguments],
