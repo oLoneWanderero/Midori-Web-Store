@@ -9,6 +9,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from pydantic import ValidationError
+from pydantic_settings import SettingsError
 
 from app.core.config import get_settings
 from app.core.logging import build_logging_config
@@ -28,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         settings = get_settings()
-    except ValidationError:
+    except ValidationError, SettingsError:
         print("Invalid migration configuration. Check DATABASE_URL and settings.", file=sys.stderr)
         return 1
 

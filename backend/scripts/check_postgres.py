@@ -13,12 +13,15 @@ from sqlalchemy import URL
 
 
 def run_process(command: list[str], *, timeout: int = 30) -> None:
+    creation_flags = 0
+    if sys.platform == "win32":
+        creation_flags = subprocess.CREATE_NO_WINDOW
     result = subprocess.run(
         command,
         # A background postgres process can inherit pipes and keep communicate() waiting on Windows.
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        creationflags=creation_flags,
         timeout=timeout,
         check=False,
     )

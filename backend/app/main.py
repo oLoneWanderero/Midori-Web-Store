@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.v1 import router as api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import error_responses, register_error_handlers
-from app.core.request_logging import RequestLoggingMiddleware
+from app.core.http import Application
 from app.db.session import Database
 
 logger = logging.getLogger("midori.application")
@@ -36,7 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 extra={"event": "application_stopped", "environment": settings.environment},
             )
 
-    app = FastAPI(
+    app = Application(
         title="Midori API",
         version="0.1.0",
         docs_url="/docs" if settings.docs_enabled else None,
@@ -48,6 +48,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     register_error_handlers(app)
-    app.add_middleware(RequestLoggingMiddleware)
     app.include_router(api_router)
     return app

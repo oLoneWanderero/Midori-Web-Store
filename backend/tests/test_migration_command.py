@@ -8,10 +8,18 @@ from pathlib import Path
 import pytest
 
 
-@pytest.mark.parametrize("database_url", ["private-secret", ""])
-def test_invalid_configuration_exits_without_disclosure(database_url: str) -> None:
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("DATABASE_URL", "private-secret"),
+        ("DATABASE_URL", ""),
+        ("CORS_ORIGINS", "private-secret"),
+        ("TRUSTED_HOSTS", "private-secret"),
+    ],
+)
+def test_invalid_configuration_exits_without_disclosure(name: str, value: str) -> None:
     environment = os.environ.copy()
-    environment["DATABASE_URL"] = database_url
+    environment[name] = value
     result = subprocess.run(
         [sys.executable, "-m", "app.management.migrate", "upgrade", "head"],
         cwd=Path(__file__).resolve().parents[1],

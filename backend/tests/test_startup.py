@@ -38,3 +38,21 @@ def test_invalid_settings_prevent_server_start_and_do_not_leak_input(
     assert "APP_PORT" in output.err
     assert "private-secret" not in output.err
     assert not output.out
+
+
+@pytest.mark.parametrize("name", ["CORS_ORIGINS", "TRUSTED_HOSTS"])
+def test_malformed_json_settings_prevent_start_without_disclosure(
+    name: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def unexpected_run(*args: Any, **kwargs: Any) -> None:
+        pytest.fail("Server must not start with malformed JSON settings")
+
+    monkeypatch.setenv(name, "private-secret")
+    monkeypatch.setattr("app.__main__.uvicorn.run", unexpected_run)
+    assert main() == 1
+    output = capsys.readouterr()
+    assert name in output.err
+    assert "private-secret" not in output.err
+    assert not output.out

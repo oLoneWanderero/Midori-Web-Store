@@ -1,0 +1,17 @@
+*
+!app/
+!app/**
+!alembic/
+!alembic/**
+!scripts/
+!scripts/**
+!tests/
+!tests/**
+!alembic.ini
+!pyproject.toml
+!README.md
+!.python-version
+!requirements-linux.lock
+!requirements-dev-linux.lock
+**/__pycache__/
+**/*.py[cod]
