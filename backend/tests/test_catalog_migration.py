@@ -1,4 +1,4 @@
-"""Catalog migrations preserve authentication data and match the ORM metadata."""
+"""The initial catalog migration preserves authentication data."""
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -52,7 +52,6 @@ def test_catalog_upgrade_and_downgrade_preserve_accounts_sessions_and_quotas(
         assert set(inspect(connection).get_table_names()) >= CATALOG_TABLES
         assert [connection.execute(select(table)).all() for table in auth_tables] == before
         connection.rollback()
-        command.check(config)
 
     with database.sessions.begin() as session:
         category = Category(slug="care", name="Уход")
@@ -80,7 +79,6 @@ def test_catalog_upgrade_and_downgrade_preserve_accounts_sessions_and_quotas(
         command.upgrade(config, HEAD)
         assert [connection.execute(select(table)).all() for table in auth_tables] == before
         connection.rollback()
-        command.check(config)
 
 
 def test_catalog_foreign_keys_numeric_columns_and_lookup_indexes(

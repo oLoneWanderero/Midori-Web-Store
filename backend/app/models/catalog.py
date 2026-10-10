@@ -13,12 +13,14 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     false,
     func,
+    text,
     true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -181,7 +183,15 @@ class Sku(Base):
 
 class ProductImage(Base):
     __tablename__ = "product_images"
-    __table_args__ = (CheckConstraint("position >= 0", name="position_nonnegative"),)
+    __table_args__ = (
+        CheckConstraint("position >= 0", name="position_nonnegative"),
+        Index(
+            "uq_product_images_primary_per_product",
+            "product_id",
+            unique=True,
+            postgresql_where=text("is_primary"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     product_id: Mapped[int] = mapped_column(
