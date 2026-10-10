@@ -35,13 +35,19 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         command.upgrade(config, "head")
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0003_login_rate_limits"
+            == "0004_catalog_inventory"
         )
         assert set(inspect(connection).get_table_names()) == {
             "alembic_version",
             "users",
             "user_sessions",
             "login_rate_limits",
+            "categories",
+            "brands",
+            "products",
+            "skus",
+            "product_images",
+            "inventory",
         }
         connection.rollback()
         command.check(config)
@@ -56,7 +62,7 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         command.upgrade(config, "head")
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0003_login_rate_limits"
+            == "0004_catalog_inventory"
         )
 
 
@@ -161,11 +167,11 @@ def test_migration_command_uses_environment_and_exits_cleanly(
     url = database_settings.database_url.get_secret_value()
     environment["DATABASE_URL"] = url
     for arguments, expected_revision in (
-        (["upgrade", "head"], "0003_login_rate_limits"),
-        (["check"], "0003_login_rate_limits"),
-        (["current"], "0003_login_rate_limits"),
-        (["downgrade", "-1"], "0002_users_sessions"),
-        (["upgrade", "head"], "0003_login_rate_limits"),
+        (["upgrade", "head"], "0004_catalog_inventory"),
+        (["check"], "0004_catalog_inventory"),
+        (["current"], "0004_catalog_inventory"),
+        (["downgrade", "-1"], "0003_login_rate_limits"),
+        (["upgrade", "head"], "0004_catalog_inventory"),
     ):
         result = subprocess.run(
             [sys.executable, "-m", "app.management.migrate", *arguments],
