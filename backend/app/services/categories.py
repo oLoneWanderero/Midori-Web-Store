@@ -1,0 +1,26 @@
+"""Read active category branches without exposing children of hidden parents."""
+
+from collections.abc import Sequence
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Category
+
+
+def list_public_categories(session: Session) -> Sequence[Category]:
+    visible = (
+        select(Category.id)
+        .where(Category.parent_id.is_(None), Category.is_active.is_(True))
+        .cte("visible_categories", recursive=True)
+    )
+    visible = visible.union_all(
+        select(Category.id)
+        .join(visible, Category.parent_id == visible.c.id)
+        .where(Category.is_active.is_(True))
+    )
+    return session.scalars(
+        select(Category)
+        .join(visible, Category.id == visible.c.id)
+        .order_by(Category.sort_order, Category.id)
+    ).all()

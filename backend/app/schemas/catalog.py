@@ -1,4 +1,4 @@
-"""Validated input for atomic draft creation; no public routes are exposed yet."""
+"""Validated input for atomic product draft creation."""
 
 from decimal import Decimal
 from typing import Annotated
