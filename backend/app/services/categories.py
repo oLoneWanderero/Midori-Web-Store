@@ -4,21 +4,27 @@ from collections.abc import Sequence
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.selectable import CTE
 
 from app.models import Category
 
 
-def list_public_categories(session: Session) -> Sequence[Category]:
+def public_category_ids() -> CTE:
+    """Use the same ancestor visibility rule for categories and product queries."""
     visible = (
         select(Category.id)
         .where(Category.parent_id.is_(None), Category.is_active.is_(True))
         .cte("visible_categories", recursive=True)
     )
-    visible = visible.union_all(
+    return visible.union_all(
         select(Category.id)
         .join(visible, Category.parent_id == visible.c.id)
         .where(Category.is_active.is_(True))
     )
+
+
+def list_public_categories(session: Session) -> Sequence[Category]:
+    visible = public_category_ids()
     return session.scalars(
         select(Category)
         .join(visible, Category.id == visible.c.id)
