@@ -13,6 +13,9 @@ def test_defaults() -> None:
     assert settings.port == 8000
     assert settings.log_level == "INFO"
     assert settings.docs_enabled
+    assert settings.login_account_limit == 5
+    assert settings.login_ip_limit == 30
+    assert settings.login_window_seconds == 900
 
 
 @pytest.mark.parametrize("environment", ["development", "test", "production"])
@@ -60,6 +63,15 @@ def test_future_dotenv_settings_are_ignored(
         ("APP_PORT", "invalid-secret"),
         ("APP_HOST", "invalid-secret"),
         ("LOG_LEVEL", "invalid-secret"),
+        ("LOGIN_ACCOUNT_LIMIT", "0"),
+        ("LOGIN_ACCOUNT_LIMIT", "1001"),
+        ("LOGIN_ACCOUNT_LIMIT", "invalid-secret"),
+        ("LOGIN_IP_LIMIT", "0"),
+        ("LOGIN_IP_LIMIT", "10001"),
+        ("LOGIN_IP_LIMIT", "invalid-secret"),
+        ("LOGIN_WINDOW_SECONDS", "0"),
+        ("LOGIN_WINDOW_SECONDS", "86401"),
+        ("LOGIN_WINDOW_SECONDS", "invalid-secret"),
     ],
 )
 def test_invalid_configuration_is_rejected_without_echoing_input(

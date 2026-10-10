@@ -87,7 +87,7 @@ def test_allowed_origin_can_read_liveness_and_request_id(origin: str) -> None:
     assert response.status_code == 200
     assert response.headers["Access-Control-Allow-Origin"] == origin
     assert response.headers["Access-Control-Allow-Credentials"] == "true"
-    assert response.headers["Access-Control-Expose-Headers"] == "X-Request-ID"
+    assert response.headers["Access-Control-Expose-Headers"] == "X-Request-ID, Retry-After"
     assert "Origin" in response.headers["Vary"]
     UUID(response.headers["X-Request-ID"])
 

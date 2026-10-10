@@ -89,4 +89,11 @@ Bootstrap также перевыпускает CSRF, если пользова�
 истекшая сессия и блокировка возвращают ошибку. Матрица доступа описана в
 [контракте auth](auth-api.md#серверные-зависимости-доступа).
 
+Вход также ограничивается общими счетчиками PostgreSQL по email и адресу
+соединения; `429 RATE_LIMITED` содержит доступный браузеру `Retry-After`.
+CSRF и валидация тела выполняются до расходования попытки. У штатного запуска
+Uvicorn отключены proxy headers, поэтому переданный клиентом `X-Forwarded-For`
+не обходит IP-лимит. Блокировка аккаунта отзывает все его сессии одной транзакцией.
+Подробности — в [контракте auth](auth-api.md#ограничение-попыток-входа).
+
 Основа алгоритма — [signed double-submit и проверка Origin/Referer в OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#signed-double-submit-cookie-recommended).

@@ -22,7 +22,7 @@ class Application(FastAPI):
             allow_credentials=True,
             allow_methods=("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"),
             allow_headers=("Content-Type", CSRF_HEADER, "Idempotency-Key", REQUEST_ID_HEADER),
-            expose_headers=(REQUEST_ID_HEADER,),
+            expose_headers=(REQUEST_ID_HEADER, "Retry-After"),
         )
         trusted_app = TrustedHostMiddleware(
             browser_app,

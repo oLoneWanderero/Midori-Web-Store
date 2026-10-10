@@ -8,8 +8,14 @@ from app.core.csrf import prepare_csrf, rotate_security_context, set_security_co
 from app.core.errors import error_response_docs
 from app.schemas.auth import CurrentUserResponse, LoginRequest, RegisterRequest
 from app.services import auth as service
+from app.services.login_limits import consume_login_attempt
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
+LOGIN_LIMIT_ERROR = error_response_docs("Too many login attempts; retry after the indicated delay")
+LOGIN_LIMIT_ERROR["headers"]["Retry-After"] = {
+    "description": "Seconds to wait before retrying login",
+    "schema": {"type": "integer", "minimum": 1},
+}
 
 
 @router.get(
@@ -61,17 +67,26 @@ def register(data: RegisterRequest, session: DatabaseSession) -> Response:
     description=(
         "CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; "
         "only its hash is stored. Replaces the current browser session and rotates guest/CSRF. "
-        "Read /auth/me to confirm the account. Cart merging is not implemented yet."
+        "Read /auth/me to confirm the account. Cart merging is not implemented yet. "
+        "Login attempts have shared account and peer-IP quotas, including successful attempts. "
+        "An exhausted quota returns 429 with Retry-After in seconds before password verification."
     ),
     responses={
         401: error_response_docs("Invalid email or password"),
         403: error_response_docs("CSRF protection failed or the account is blocked"),
+        429: LOGIN_LIMIT_ERROR,
     },
 )
 def login(
     data: LoginRequest, request: Request, session: DatabaseSession, previous_token: SessionToken
 ) -> Response:
     settings: Settings = request.app.state.settings
+    consume_login_attempt(
+        session,
+        settings,
+        email=data.email,
+        client_ip=request.client.host if request.client is not None else "unknown",
+    )
     token = service.login(
         session,
         email=data.email,

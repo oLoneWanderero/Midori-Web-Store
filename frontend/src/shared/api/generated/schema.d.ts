@@ -32,7 +32,7 @@ export interface paths {
     put?: never
     /**
      * Create a new user session and rotate CSRF cookies
-     * @description CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; only its hash is stored. Replaces the current browser session and rotates guest/CSRF. Read /auth/me to confirm the account. Cart merging is not implemented yet.
+     * @description CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; only its hash is stored. Replaces the current browser session and rotates guest/CSRF. Read /auth/me to confirm the account. Cart merging is not implemented yet. Login attempts have shared account and peer-IP quotas, including successful attempts. An exhausted quota returns 429 with Retry-After in seconds before password verification.
      */
     post: operations['auth_login']
     delete?: never
@@ -386,6 +386,19 @@ export interface operations {
       /** @description Request validation failed */
       422: {
         headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Too many login attempts; retry after the indicated delay */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying login */
+          'Retry-After'?: number
           /** @description Server-generated request identifier */
           'X-Request-ID'?: string
           [name: string]: unknown
