@@ -1,19 +1,15 @@
 """Cookie authentication endpoints; services commit before credentials are issued."""
 
-from typing import Annotated
+from fastapi import APIRouter, Request, Response
 
-from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy.orm import Session
-
+from app.api.dependencies import AuthenticatedUser, DatabaseSession, SessionToken
 from app.core.config import Settings
-from app.core.csrf import prepare_csrf, rotate_security_context, set_security_cookie, single_cookie
+from app.core.csrf import prepare_csrf, rotate_security_context, set_security_cookie
 from app.core.errors import error_response_docs
-from app.db.session import get_session
 from app.schemas.auth import CurrentUserResponse, LoginRequest, RegisterRequest
 from app.services import auth as service
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
-DatabaseSession = Annotated[Session, Depends(get_session)]
 
 
 @router.get(
@@ -72,14 +68,16 @@ def register(data: RegisterRequest, session: DatabaseSession) -> Response:
         403: error_response_docs("CSRF protection failed or the account is blocked"),
     },
 )
-def login(data: LoginRequest, request: Request, session: DatabaseSession) -> Response:
+def login(
+    data: LoginRequest, request: Request, session: DatabaseSession, previous_token: SessionToken
+) -> Response:
     settings: Settings = request.app.state.settings
     token = service.login(
         session,
         email=data.email,
         password=data.password.get_secret_value(),
         expire_hours=settings.session_expire_hours,
-        previous_token=single_cookie(request, settings.session_cookie_name),
+        previous_token=previous_token,
     )
     response = Response(status_code=204)
     set_security_cookie(
@@ -104,11 +102,7 @@ def login(data: LoginRequest, request: Request, session: DatabaseSession) -> Res
         403: error_response_docs("The account is blocked"),
     },
 )
-def me(request: Request, response: Response, session: DatabaseSession) -> CurrentUserResponse:
-    settings: Settings = request.app.state.settings
-    user = service.current_user(session, single_cookie(request, settings.session_cookie_name))
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Vary"] = "Cookie"
+def me(user: AuthenticatedUser) -> CurrentUserResponse:
     return CurrentUserResponse.model_validate(user)
 
 
@@ -134,9 +128,9 @@ def logged_out_response(settings: Settings) -> Response:
     description="CSRF protection is required. Repeating logout does not affect other devices.",
     responses={403: error_response_docs("CSRF protection failed")},
 )
-def logout(request: Request, session: DatabaseSession) -> Response:
+def logout(request: Request, session: DatabaseSession, token: SessionToken) -> Response:
     settings: Settings = request.app.state.settings
-    service.logout(session, single_cookie(request, settings.session_cookie_name))
+    service.logout(session, token)
     return logged_out_response(settings)
 
 
@@ -154,7 +148,7 @@ def logout(request: Request, session: DatabaseSession) -> Response:
         403: error_response_docs("CSRF protection failed or the account is blocked"),
     },
 )
-def logout_all(request: Request, session: DatabaseSession) -> Response:
+def logout_all(request: Request, session: DatabaseSession, token: SessionToken) -> Response:
     settings: Settings = request.app.state.settings
-    service.logout_all(session, single_cookie(request, settings.session_cookie_name))
+    service.logout_all(session, token)
     return logged_out_response(settings)

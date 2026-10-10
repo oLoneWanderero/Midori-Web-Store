@@ -83,6 +83,10 @@ CSRF-cookie. Локально подходят `127.0.0.1:5173` и `127.0.0.1:80
 После входа CSRF привязан к новой пользовательской сессии; после выхода — к новому
 гостю. CSRF после входа живет не дольше пользовательской сессии или гостя.
 Bootstrap также перевыпускает CSRF, если пользовательская cookie изменилась,
-и не подменяет неверную cookie гостевым входом. Ролевые зависимости добавляются в BE-02.5.
+и не подменяет неверную cookie гостевым входом. В BE-02.5 добавлены общие зависимости
+пользователя и ролей: `AuthenticatedUser`, `CustomerUser`, `StaffUser`, `AdminUser`.
+`OptionalUser` допускает гостя только без пользовательской cookie; неверная или
+истекшая сессия и блокировка возвращают ошибку. Матрица доступа описана в
+[контракте auth](auth-api.md#серверные-зависимости-доступа).
 
 Основа алгоритма — [signed double-submit и проверка Origin/Referer в OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#signed-double-submit-cookie-recommended).

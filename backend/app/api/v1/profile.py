@@ -1,30 +1,20 @@
 """Read and edit the account identified exclusively by its session cookie."""
 
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends
 
-from app.core.config import Settings
-from app.core.csrf import single_cookie
+from app.api.dependencies import AuthenticatedUser, DatabaseSession, SessionToken, require_user
 from app.core.errors import error_response_docs
-from app.db.session import get_session
 from app.schemas.auth import CurrentUserResponse
 from app.schemas.profile import ProfileUpdateRequest
-from app.services.auth import current_user
 from app.services.profile import update_profile
 
-router = APIRouter(prefix="/me", tags=["Profile"])
-DatabaseSession = Annotated[Session, Depends(get_session)]
+router = APIRouter(prefix="/me", tags=["Profile"], dependencies=[Depends(require_user)])
 ACCESS_ERRORS: dict[int | str, dict[str, Any]] = {
     401: error_response_docs("The session is absent, revoked or expired"),
     403: error_response_docs("The account is blocked"),
 }
-
-
-def private_response(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Vary"] = "Cookie"
 
 
 @router.get(
@@ -34,12 +24,7 @@ def private_response(response: Response) -> None:
     summary="Read the current user's profile",
     responses=ACCESS_ERRORS,
 )
-def get_profile(
-    request: Request, response: Response, session: DatabaseSession
-) -> CurrentUserResponse:
-    settings: Settings = request.app.state.settings
-    user = current_user(session, single_cookie(request, settings.session_cookie_name))
-    private_response(response)
+def get_profile(user: AuthenticatedUser) -> CurrentUserResponse:
     return CurrentUserResponse.model_validate(user)
 
 
@@ -62,14 +47,12 @@ def get_profile(
     },
 )
 def patch_profile(
-    data: ProfileUpdateRequest, request: Request, response: Response, session: DatabaseSession
+    data: ProfileUpdateRequest, token: SessionToken, session: DatabaseSession
 ) -> CurrentUserResponse:
-    settings: Settings = request.app.state.settings
     user = update_profile(
         session,
-        single_cookie(request, settings.session_cookie_name),
+        token,
         name=data.name,
         email=data.email,
     )
-    private_response(response)
     return CurrentUserResponse.model_validate(user)
