@@ -32,6 +32,7 @@ def main() -> int:
         port=settings.port,
         log_config=build_logging_config(settings),
         access_log=False,
+        proxy_headers=False,
     )
     return 0
 

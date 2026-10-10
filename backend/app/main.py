@@ -4,11 +4,13 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import HTMLResponse
 
 from app.api.v1 import router as api_router
 from app.core.config import Settings, get_settings
+from app.core.docs import swagger_html
 from app.core.errors import error_responses, register_error_handlers
 from app.core.http import Application
 from app.db.session import Database
@@ -39,7 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = Application(
         title="Midori API",
         version="0.1.0",
-        docs_url="/docs" if settings.docs_enabled else None,
+        docs_url=None,
         redoc_url=None,
         openapi_url="/openapi.json" if settings.docs_enabled else None,
         debug=False,
@@ -49,4 +51,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     register_error_handlers(app)
     app.include_router(api_router)
+    if settings.docs_enabled:
+
+        @app.get("/docs", include_in_schema=False)
+        def docs(request: Request) -> HTMLResponse:
+            root_path = request.scope.get("root_path", "").rstrip("/")
+            return swagger_html(root_path, settings.csrf_cookie_name)
+
     return app

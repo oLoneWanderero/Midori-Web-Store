@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
@@ -15,7 +15,7 @@ from alembic.config import Config
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -26,40 +26,6 @@ from app.main import create_app
 pytestmark = pytest.mark.postgres
 
 
-@pytest.fixture
-def database_settings() -> Iterator[Settings]:
-    configured_url = os.environ.get("TEST_DATABASE_URL")
-    if not configured_url:
-        pytest.skip("Use scripts/check_postgres.py or set TEST_DATABASE_URL")
-    admin_url = make_url(configured_url)
-    if admin_url.drivername != "postgresql+psycopg":
-        pytest.fail("TEST_DATABASE_URL must use postgresql+psycopg")
-
-    database_name = f"midori_test_{uuid4().hex}"
-    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT", hide_parameters=True)
-    created = False
-    try:
-        with admin.connect() as connection:
-            connection.execute(text(f'CREATE DATABASE "{database_name}"'))
-        created = True
-        url = admin_url.set(database=database_name)
-        yield Settings(database_url=SecretStr(url.render_as_string(hide_password=False)))
-    finally:
-        if created:
-            with admin.connect() as connection:
-                connection.execute(text(f'DROP DATABASE "{database_name}" WITH (FORCE)'))
-        admin.dispose()
-
-
-@pytest.fixture
-def database(database_settings: Settings) -> Iterator[Database]:
-    database = Database.from_settings(database_settings)
-    try:
-        yield database
-    finally:
-        database.dispose()
-
-
 def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> None:
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     with database.engine.connect() as connection:
@@ -67,15 +33,31 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         connection.rollback()
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001_baseline"
+        assert (
+            connection.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0003_login_rate_limits"
+        )
+        assert set(inspect(connection).get_table_names()) == {
+            "alembic_version",
+            "users",
+            "user_sessions",
+            "login_rate_limits",
+        }
         connection.rollback()
         command.check(config)
         connection.rollback()
-        command.downgrade(config, "-1")
+        command.downgrade(config, "0001_baseline")
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001_baseline"
+        assert inspect(connection).get_table_names() == ["alembic_version"]
+        connection.rollback()
+        command.downgrade(config, "base")
         assert connection.scalar(text("SELECT COUNT(*) FROM alembic_version")) == 0
         connection.rollback()
         command.upgrade(config, "head")
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001_baseline"
+        assert (
+            connection.scalar(text("SELECT version_num FROM alembic_version"))
+            == "0003_login_rate_limits"
+        )
 
 
 def test_sessions_commit_and_rollback_unfinished_work(database: Database) -> None:
@@ -105,16 +87,19 @@ def test_connections_use_utc_and_return_to_pool(database: Database) -> None:
         assert connection.scalar(text("SELECT 1")) == 1
 
 
-def test_request_session_cleanup_after_success_and_exception(database_settings: Settings) -> None:
+def test_request_session_cleanup_after_success_and_exception(
+    database_settings: Settings, mutation_headers: Callable[[TestClient], dict[str, str]]
+) -> None:
     app = create_app(database_settings)
     register_probe_routes(app)
     with TestClient(app, raise_server_exceptions=False) as client:
         database: Database = app.state.database
         with database.engine.begin() as connection:
             connection.execute(text("CREATE TABLE transaction_probe (id INTEGER PRIMARY KEY)"))
-        assert client.post("/probe/1").status_code == 200
-        assert client.post("/probe/2?fail=true").status_code == 500
-        assert client.post("/probe/3?commit=true").status_code == 200
+        headers = mutation_headers(client)
+        assert client.post("/probe/1", headers=headers).status_code == 200
+        assert client.post("/probe/2?fail=true", headers=headers).status_code == 500
+        assert client.post("/probe/3?commit=true", headers=headers).status_code == 200
         with database.engine.connect() as connection:
             assert connection.execute(text("SELECT id FROM transaction_probe")).scalars().all() == [
                 3
@@ -176,11 +161,11 @@ def test_migration_command_uses_environment_and_exits_cleanly(
     url = database_settings.database_url.get_secret_value()
     environment["DATABASE_URL"] = url
     for arguments, expected_revision in (
-        (["upgrade", "head"], "0001_baseline"),
-        (["check"], "0001_baseline"),
-        (["current"], "0001_baseline"),
-        (["downgrade", "-1"], None),
-        (["upgrade", "head"], "0001_baseline"),
+        (["upgrade", "head"], "0003_login_rate_limits"),
+        (["check"], "0003_login_rate_limits"),
+        (["current"], "0003_login_rate_limits"),
+        (["downgrade", "-1"], "0002_users_sessions"),
+        (["upgrade", "head"], "0003_login_rate_limits"),
     ):
         result = subprocess.run(
             [sys.executable, "-m", "app.management.migrate", *arguments],

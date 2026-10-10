@@ -14,29 +14,47 @@ Midori-Web-Store/
 │   │   │   └── v1/
 │   │   │       ├── __init__.py
 │   │   │       ├── health.py
+│   │   │       ├── auth.py
 │   │   │       ├── staff/
 │   │   │       └── admin/
 │   │   ├── models/
+│   │   │   ├── __init__.py
+│   │   │   └── user.py
 │   │   ├── schemas/
 │   │   │   ├── __init__.py
-│   │   │   └── health.py
+│   │   │   ├── health.py
+│   │   │   ├── errors.py
+│   │   │   └── auth.py
 │   │   ├── services/
+│   │   │   ├── __init__.py
+│   │   │   └── auth.py
 │   │   ├── core/
 │   │   │   ├── __init__.py
 │   │   │   ├── config.py
+│   │   │   ├── csrf.py
+│   │   │   ├── csrf_middleware.py
+│   │   │   ├── errors.py
+│   │   │   ├── http.py
 │   │   │   ├── logging.py
-│   │   │   └── request_logging.py
+│   │   │   ├── passwords.py
+│   │   │   ├── request_context.py
+│   │   │   ├── request_logging.py
+│   │   │   └── session_tokens.py
 │   │   ├── db/
 │   │   │   ├── __init__.py
 │   │   │   ├── base.py
 │   │   │   └── session.py
 │   │   └── management/
 │   │       ├── __init__.py
+│   │       ├── container.py
+│   │       ├── export_openapi.py
 │   │       └── migrate.py
 │   ├── alembic/
 │   │   ├── env.py
 │   │   ├── script.py.mako
-│   │   └── versions/0001_baseline.py
+│   │   └── versions/
+│   │       ├── 0001_baseline.py
+│   │       └── 0002_users_sessions.py
 │   ├── alembic.ini
 │   ├── tests/
 │   ├── scripts/
@@ -46,6 +64,9 @@ Midori-Web-Store/
 │   ├── pyproject.toml
 │   ├── requirements.lock
 │   ├── requirements-dev.lock
+│   ├── requirements-linux.lock
+│   ├── requirements-dev-linux.lock
+│   ├── openapi.json
 │   └── README.md
 ├── frontend/
 │   ├── .env.example
@@ -91,6 +112,8 @@ Midori-Web-Store/
 │   └── README.md
 ├── nginx/
 │   └── README.md
+├── scripts/
+│   └── start.ps1
 ├── docs/
 │   ├── architecture.md
 │   ├── roadmap.md
@@ -99,11 +122,14 @@ Midori-Web-Store/
 │   └── repository-structure.md
 ├── .env.example
 ├── .gitignore
+├── compose.yaml
 └── README.md
 ```
 
 Корневой `.env.example` содержит настройки backend без секретов. Настройки приложения и `DATABASE_URL` уже используются; параметры следующих функций пока зарезервированы. Подключение PostgreSQL и миграции описаны в [backend README](../backend/README.md). Настройки frontend находятся в `frontend/.env.example` и описаны в [frontend README](../frontend/README.md).
 
-Точки входа React и FastAPI, зависимости, lock-файлы и конфигурации проверок реализованы. Backend Dockerfile и Compose-конфигурации добавляются вместе с соответствующим рабочим окружением.
+Точки входа React и FastAPI, зависимости, lock-файлы, конфигурации проверок,
+backend Dockerfile и Compose реализованы. `scripts/start.ps1` запускает базу,
+миграции, backend и frontend одной командой; остановка сохраняет данные БД.
 
 Детальные `database.md`, `api.md` и `business-rules.md` добавляются при проектировании соответствующих функциональных срезов.

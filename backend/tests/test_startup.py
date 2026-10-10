@@ -15,6 +15,7 @@ def test_server_receives_validated_settings(monkeypatch: pytest.MonkeyPatch) -> 
 
     monkeypatch.setenv("APP_PORT", "8001")
     monkeypatch.setenv("APP_HOST", "0.0.0.0")
+    monkeypatch.setenv("FORWARDED_ALLOW_IPS", "*")
     monkeypatch.setattr("app.__main__.uvicorn.run", capture_run)
     assert main() == 0
     assert arguments["app"] == "app.main:create_app"
@@ -22,6 +23,7 @@ def test_server_receives_validated_settings(monkeypatch: pytest.MonkeyPatch) -> 
     assert arguments["host"] == "0.0.0.0"
     assert arguments["port"] == 8001
     assert arguments["access_log"] is False
+    assert arguments["proxy_headers"] is False
     assert arguments["log_config"]["root"]["level"] == get_settings().log_level
 
 

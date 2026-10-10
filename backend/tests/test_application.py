@@ -1,5 +1,6 @@
 import json
 import logging
+from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,11 +20,41 @@ def request_entries(caplog: pytest.LogCaptureFixture) -> list[dict[str, object]]
 
 def test_development_docs_and_schema() -> None:
     with TestClient(create_app(Settings())) as client:
-        assert client.get("/docs").status_code == 200
+        docs = client.get("/docs")
+        assert docs.status_code == 200
+        assert "requestInterceptor: prepareCsrf" in docs.text
         schema = client.get("/openapi.json").json()
         assert schema["info"]["title"] == "Midori API"
-        assert set(schema["paths"]) == {"/api/v1/health/live", "/api/v1/health/ready"}
+        assert set(schema["paths"]) == {
+            "/api/v1/health/live",
+            "/api/v1/health/ready",
+            "/api/v1/auth/csrf",
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/me",
+            "/api/v1/auth/logout",
+            "/api/v1/auth/logout-all",
+            "/api/v1/me",
+        }
         assert client.get("/").status_code == 404
+
+
+def test_docs_configuration_supports_proxy_prefix_and_custom_cookie() -> None:
+    app = create_app(Settings(csrf_cookie_name="custom_csrf"))
+    with TestClient(app, root_path="/midori") as client:
+        docs = client.get("/docs")
+    assert docs.status_code == 200
+    assert '"openapiUrl": "/midori/openapi.json"' in docs.text
+    assert '"csrfUrl": "/midori/api/v1/auth/csrf"' in docs.text
+    assert '"csrfCookieName": "custom_csrf"' in docs.text
+
+
+def test_docs_configuration_cannot_close_the_script_element() -> None:
+    app = create_app(Settings())
+    with TestClient(app, root_path="/</script><script>unexpected()</script>") as client:
+        docs = client.get("/docs")
+    assert "<script>unexpected()" not in docs.text
+    assert "\\u003c/script\\u003e" in docs.text
 
 
 def test_production_disables_docs_and_debug() -> None:
@@ -48,6 +79,7 @@ def test_lifespan_logs_start_and_stop(caplog: pytest.LogCaptureFixture) -> None:
 
 def test_request_log_uses_route_template_and_omits_private_data(
     caplog: pytest.LogCaptureFixture,
+    mutation_headers: Callable[[TestClient], dict[str, str]],
 ) -> None:
     app = create_app(Settings())
 
@@ -57,10 +89,13 @@ def test_request_log_uses_route_template_and_omits_private_data(
 
     caplog.set_level(logging.INFO, logger="midori.requests")
     with TestClient(app) as client:
+        headers = mutation_headers(client)
+        caplog.clear()
+        client.cookies.set("session", "private-cookie")
         response = client.post(
             "/orders/private-order-token?email=private-email@example.com",
             json={"phone": "private-phone", "password": "private-password"},
-            headers={"Authorization": "Bearer private-auth", "Cookie": "session=private-cookie"},
+            headers={**headers, "Authorization": "Bearer private-auth"},
         )
     assert response.status_code == 200
     entries = request_entries(caplog)
@@ -104,7 +139,10 @@ def test_exception_log_omits_exception_message_and_traceback(
     assert "private-" not in json.dumps(entries)
 
 
-def test_validation_log_omits_invalid_payload(caplog: pytest.LogCaptureFixture) -> None:
+def test_validation_log_omits_invalid_payload(
+    caplog: pytest.LogCaptureFixture,
+    mutation_headers: Callable[[TestClient], dict[str, str]],
+) -> None:
     app = create_app(Settings())
 
     @app.post("/quantity")
@@ -113,7 +151,9 @@ def test_validation_log_omits_invalid_payload(caplog: pytest.LogCaptureFixture) 
 
     caplog.set_level(logging.INFO, logger="midori.requests")
     with TestClient(app) as client:
-        assert client.post("/quantity?value=private-secret").status_code == 422
+        headers = mutation_headers(client)
+        caplog.clear()
+        assert client.post("/quantity?value=private-secret", headers=headers).status_code == 422
     entries = request_entries(caplog)
     assert entries[0]["status"] == 422
     assert "private-secret" not in json.dumps(entries)

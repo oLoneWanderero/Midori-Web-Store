@@ -1,11 +1,13 @@
 """Run container commands using the Compose database credentials."""
 
-import argparse
 import os
 import sys
 from pathlib import Path
 
 from sqlalchemy import URL
+
+from app.management.arguments import SafeArgumentParser
+from app.management.cleanup_sessions import parse_batch_size
 
 
 def database_url() -> str:
@@ -26,9 +28,23 @@ def database_url() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run a local container command")
-    parser.add_argument("operation", choices=("serve", "migrate", "check"))
-    operation = parser.parse_args(argv).operation
+    parser = SafeArgumentParser(description="Run a local container command")
+    operations = parser.add_subparsers(dest="operation", required=True)
+    for operation, description in (
+        ("serve", "Start the API"),
+        ("migrate", "Apply database migrations"),
+        ("check", "Run local backend checks"),
+        ("create-admin", "Create the first administrator interactively"),
+    ):
+        operations.add_parser(operation, help=description)
+    cleanup = operations.add_parser("cleanup-sessions", help="Delete expired sessions")
+    cleanup.add_argument(
+        "--batch-size",
+        type=parse_batch_size,
+        help="Sessions per transaction (1..10000; default: 1000)",
+    )
+    arguments = parser.parse_args(argv)
+    operation = arguments.operation
     try:
         os.environ["DATABASE_URL"] = database_url()
     except ValueError:
@@ -39,7 +55,11 @@ def main(argv: list[str] | None = None) -> int:
         "serve": ["-m", "app"],
         "migrate": ["-m", "app.management.migrate", "upgrade", "head"],
         "check": [str(Path(__file__).resolve().parents[2] / "scripts" / "check.py")],
+        "create-admin": ["-m", "app.management.create_admin"],
+        "cleanup-sessions": ["-m", "app.management.cleanup_sessions"],
     }
+    if operation == "cleanup-sessions" and arguments.batch_size is not None:
+        commands[operation].extend(["--batch-size", str(arguments.batch_size)])
     if operation == "check":
         os.environ["TEST_DATABASE_URL"] = os.environ["DATABASE_URL"]
     os.execv(sys.executable, [sys.executable, *commands[operation]])
