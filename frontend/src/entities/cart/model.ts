@@ -25,7 +25,7 @@ const positiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim()
 const money = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{1,10}\.\d{2}$/.test(value)
+  typeof value === 'string' && /^\d+\.\d{2}$/.test(value)
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 function invalid(): never {

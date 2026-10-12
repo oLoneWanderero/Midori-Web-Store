@@ -24,6 +24,15 @@ describe('cart response', () => {
     expect(parseCart(cart)).toEqual(cart)
   })
 
+  it('accepts totals larger than the maximum unit price', () => {
+    const expensiveCart = {
+      ...cart,
+      items: [{ ...cart.items[0], unit_price: '9999999999.99', line_total: '19999999999.98' }],
+      total: '19999999999.98',
+    }
+    expect(parseCart(expensiveCart)).toEqual(expensiveCart)
+  })
+
   it.each([
     { ...cart, total_quantity: 3 },
     { ...cart, items: [{ ...cart.items[0], quantity: 0 }] },
