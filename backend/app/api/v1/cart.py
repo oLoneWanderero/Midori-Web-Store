@@ -65,7 +65,8 @@ MutationOwner = Annotated[cart.CartOwner, Depends(require_cart_owner)]
     description=(
         "An absent session returns an empty cart without creating cookies or business data. "
         "A supplied user session takes precedence over a guest session and must be valid. "
-        "Prices and availability are read from the current catalog; stock is not reserved."
+        "Prices and availability are read in one catalog snapshot; stock is not reserved. "
+        "Unavailable positions stay visible. Availability covers the saved quantity."
     ),
     responses=ACCESS_ERRORS,
 )
@@ -81,7 +82,10 @@ def get_cart(owner: CartOwner, session: DatabaseSession) -> CartResponse:
     description=(
         "Requires a signed guest session or a valid account session, and CSRF protection. "
         "Creates the cart lazily and adds to an existing quantity. Returns the complete cart "
-        "after commit. Does not reserve stock. Do not automatically retry POST."
+        "after commit. Requires a published product, an active SKU, brand and category branch, "
+        "and enough unreserved stock for the resulting quantity (1..99). Catalog data is "
+        "locked for validation until commit. Does not reserve stock. "
+        "Do not automatically retry POST."
     ),
     responses=CHANGE_ERRORS,
 )
@@ -96,6 +100,12 @@ def post_item(
     response_model=CartResponse,
     operation_id="cart_set_quantity",
     summary="Set the absolute quantity of an existing cart position",
+    description=(
+        "Requires CSRF protection. Validates the new absolute quantity (1..99), product "
+        "visibility and unreserved stock under catalog locks held until commit. A reduction "
+        "can restore availability when stock has fallen. Conflicts leave the cart unchanged. "
+        "Returns current prices and totals without reserving stock."
+    ),
     responses={**CHANGE_ERRORS, 404: error_response_docs("The position is absent from this cart")},
 )
 def patch_item(

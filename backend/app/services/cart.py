@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import ApiError
 from app.models import Cart, CartItem, Inventory, Product, ProductImage, Sku
 from app.schemas.cart import CartItemResponse, CartResponse
+from app.services.cart_availability import check_quantity
 from app.services.products import public_product_query
 
 
@@ -127,23 +128,11 @@ def lock_cart(session: Session, owner: CartOwner, *, create: bool = False) -> Ca
     )
 
 
-def check_quantity(session: Session, sku_id: int, quantity: int) -> None:
-    stock = session.scalar(
-        public_product_query()
-        .with_only_columns(Inventory.on_hand - Inventory.reserved)
-        .where(Sku.id == sku_id)
-    )
-    if stock is None or stock <= 0:
-        raise ApiError(409, "SKU_UNAVAILABLE", "Товар недоступен для заказа.")
-    if not 1 <= quantity <= 99 or quantity > stock:
-        raise ApiError(409, "QUANTITY_CONFLICT", "Не удалось применить выбранное количество.")
-
-
 def add_item(session: Session, owner: CartOwner, sku_id: int, quantity: int) -> CartResponse:
     with cart_change(session):
         cart = lock_cart(session, owner, create=True)
         assert cart is not None
-        item = session.get(CartItem, (cart.id, sku_id))
+        item = session.get(CartItem, (cart.id, sku_id), populate_existing=True)
         new_quantity = quantity + (item.quantity if item is not None else 0)
         check_quantity(session, sku_id, new_quantity)
         if item is None:
@@ -159,7 +148,11 @@ def add_item(session: Session, owner: CartOwner, sku_id: int, quantity: int) -> 
 def set_quantity(session: Session, owner: CartOwner, sku_id: int, quantity: int) -> CartResponse:
     with cart_change(session):
         cart = lock_cart(session, owner)
-        item = None if cart is None else session.get(CartItem, (cart.id, sku_id))
+        item = (
+            None
+            if cart is None
+            else session.get(CartItem, (cart.id, sku_id), populate_existing=True)
+        )
         if cart is None or item is None:
             raise ApiError(404, "NOT_FOUND", "Позиция корзины не найдена.")
         check_quantity(session, sku_id, quantity)

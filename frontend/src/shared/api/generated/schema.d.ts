@@ -127,7 +127,7 @@ export interface paths {
     }
     /**
      * Read the current guest or account cart
-     * @description An absent session returns an empty cart without creating cookies or business data. A supplied user session takes precedence over a guest session and must be valid. Prices and availability are read from the current catalog; stock is not reserved.
+     * @description An absent session returns an empty cart without creating cookies or business data. A supplied user session takes precedence over a guest session and must be valid. Prices and availability are read in one catalog snapshot; stock is not reserved. Unavailable positions stay visible. Availability covers the saved quantity.
      */
     get: operations['cart_get']
     put?: never
@@ -153,7 +153,7 @@ export interface paths {
     put?: never
     /**
      * Add a SKU or increment its quantity
-     * @description Requires a signed guest session or a valid account session, and CSRF protection. Creates the cart lazily and adds to an existing quantity. Returns the complete cart after commit. Does not reserve stock. Do not automatically retry POST.
+     * @description Requires a signed guest session or a valid account session, and CSRF protection. Creates the cart lazily and adds to an existing quantity. Returns the complete cart after commit. Requires a published product, an active SKU, brand and category branch, and enough unreserved stock for the resulting quantity (1..99). Catalog data is locked for validation until commit. Does not reserve stock. Do not automatically retry POST.
      */
     post: operations['cart_add_item']
     delete?: never
@@ -179,7 +179,10 @@ export interface paths {
     delete: operations['cart_remove_item']
     options?: never
     head?: never
-    /** Set the absolute quantity of an existing cart position */
+    /**
+     * Set the absolute quantity of an existing cart position
+     * @description Requires CSRF protection. Validates the new absolute quantity (1..99), product visibility and unreserved stock under catalog locks held until commit. A reduction can restore availability when stock has fallen. Conflicts leave the cart unchanged. Returns current prices and totals without reserving stock.
+     */
     patch: operations['cart_set_quantity']
     trace?: never
   }
