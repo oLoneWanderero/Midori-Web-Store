@@ -19,7 +19,7 @@ export const pageSize = 12
 export function priceValue(value: string): string | undefined {
   const text = value.trim().replace(',', '.')
   if (!text) return ''
-  if (!/^\d{1,8}(\.\d{1,2})?$/.test(text)) return undefined
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(text)) return undefined
   return Number(text).toFixed(2)
 }
 

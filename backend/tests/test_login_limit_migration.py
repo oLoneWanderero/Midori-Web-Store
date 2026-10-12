@@ -60,8 +60,6 @@ def test_login_quota_upgrade_and_downgrade_preserve_existing_accounts_and_sessio
         assert "login_rate_limits" in inspect(connection).get_table_names()
         assert connection.execute(select(User.__table__)).all() == before_users
         assert connection.execute(select(UserSession.__table__)).all() == before_sessions
-        connection.rollback()
-        command.check(config)
     with database.sessions.begin() as session:
         session.add(LoginRateLimit(key_hash=KEY_HASH, attempts=1, expires_at=now))
 

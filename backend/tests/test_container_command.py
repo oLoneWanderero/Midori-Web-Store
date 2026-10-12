@@ -10,7 +10,7 @@ from app.management.container import main
 
 
 @pytest.mark.parametrize(
-    "operation", ["serve", "migrate", "check", "create-admin", "cleanup-sessions"]
+    "operation", ["serve", "migrate", "check", "create-admin", "cleanup-sessions", "seed-catalog"]
 )
 def test_container_command_uses_internal_database_address_and_encoded_password(
     operation: str,
@@ -45,6 +45,7 @@ def test_container_command_uses_internal_database_address_and_encoded_password(
             "migrate": ["-m", "app.management.migrate", "upgrade", "head"],
             "create-admin": ["-m", "app.management.create_admin"],
             "cleanup-sessions": ["-m", "app.management.cleanup_sessions"],
+            "seed-catalog": ["-m", "app.management.seed_catalog"],
         }
         assert captured[1:] == expected[operation]
         assert os.environ["TEST_DATABASE_URL"] == "previous-test-database"
@@ -103,6 +104,9 @@ def test_cleanup_forwards_only_validated_batch_size(
         ["cleanup-sessions", "--batch-size", "0"],
         ["cleanup-sessions", "--batch-size", "10001"],
         ["cleanup-sessions", "private-value"],
+        ["seed-catalog", "--products", "private-value"],
+        ["seed-catalog", "--products", "0"],
+        ["seed-catalog", "--products", "100001"],
     ],
 )
 def test_container_rejects_arguments_before_reading_credentials_without_echoing_input(
@@ -121,7 +125,7 @@ def test_container_rejects_arguments_before_reading_credentials_without_echoing_
     assert "Invalid command arguments" in output.err
 
 
-@pytest.mark.parametrize("operation", ["create-admin", "cleanup-sessions"])
+@pytest.mark.parametrize("operation", ["create-admin", "cleanup-sessions", "seed-catalog"])
 def test_maintenance_help_does_not_require_database_credentials(
     operation: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -134,3 +138,14 @@ def test_maintenance_help_does_not_require_database_credentials(
 
     assert result.value.code == 0
     assert "usage:" in capsys.readouterr().out
+
+
+def test_container_forwards_validated_catalog_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"):
+        monkeypatch.setenv(name, "midori")
+    captured: list[str] = []
+    monkeypatch.setattr(
+        "app.management.container.os.execv", lambda path, arguments: captured.extend(arguments)
+    )
+    main(["seed-catalog", "--products", "10000"])
+    assert captured == [sys.executable, "-m", "app.management.seed_catalog", "--products", "10000"]

@@ -8,6 +8,7 @@ from sqlalchemy import URL
 
 from app.management.arguments import SafeArgumentParser
 from app.management.cleanup_sessions import parse_batch_size
+from app.management.seed_catalog import parse_product_count
 
 
 def database_url() -> str:
@@ -43,6 +44,8 @@ def main(argv: list[str] | None = None) -> int:
         type=parse_batch_size,
         help="Sessions per transaction (1..10000; default: 1000)",
     )
+    seed = operations.add_parser("seed-catalog", help="Append local catalog fixtures")
+    seed.add_argument("--products", type=parse_product_count, help="Dataset size (default: 60)")
     arguments = parser.parse_args(argv)
     operation = arguments.operation
     try:
@@ -57,9 +60,12 @@ def main(argv: list[str] | None = None) -> int:
         "check": [str(Path(__file__).resolve().parents[2] / "scripts" / "check.py")],
         "create-admin": ["-m", "app.management.create_admin"],
         "cleanup-sessions": ["-m", "app.management.cleanup_sessions"],
+        "seed-catalog": ["-m", "app.management.seed_catalog"],
     }
     if operation == "cleanup-sessions" and arguments.batch_size is not None:
         commands[operation].extend(["--batch-size", str(arguments.batch_size)])
+    if operation == "seed-catalog" and arguments.products is not None:
+        commands[operation].extend(["--products", str(arguments.products)])
     if operation == "check":
         os.environ["TEST_DATABASE_URL"] = os.environ["DATABASE_URL"]
     os.execv(sys.executable, [sys.executable, *commands[operation]])

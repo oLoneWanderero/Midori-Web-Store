@@ -3,6 +3,17 @@ import { parseFilters, parseProductPage } from './catalog'
 import { filterFixture, fixtureProductPage } from '../../shared/api/testing/products'
 
 describe('catalog response validation', () => {
+  it('accepts the database money limit and rejects prices above it', () => {
+    const response = fixtureProductPage(new URLSearchParams())
+    const withPrice = (price: string) => ({
+      ...response,
+      items: response.items.map((item) => ({ ...item, price })),
+    })
+    expect(parseProductPage(withPrice('9999999999.99'), 1, 12).items[0]?.price).toBe(
+      '9999999999.99',
+    )
+    expect(() => parseProductPage(withPrice('10000000000.00'), 1, 12)).toThrow()
+  })
   it('reads filter dictionaries and a paginated response', () => {
     expect(parseFilters(filterFixture)).toEqual(filterFixture)
     expect(

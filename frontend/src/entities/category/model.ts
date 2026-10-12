@@ -1,13 +1,7 @@
+import type { components } from '../../shared/api/generated/schema'
 import { ApiError } from '../../shared/api/errors'
 
-// Provisional read model until the backend publishes OpenAPI.
-export type Category = {
-  id: number
-  parent_id: number | null
-  slug: string
-  name: string
-  description: string | null
-}
+export type Category = components['schemas']['CategoryResponse']
 export type CategoryNode = Category & { children: CategoryNode[] }
 
 function invalid(): never {

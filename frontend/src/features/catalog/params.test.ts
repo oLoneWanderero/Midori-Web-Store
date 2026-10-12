@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { categorySearch, priceValue, readCatalogParams, writeCatalogParams } from './params'
 
 describe('catalog URL parameters', () => {
+  it('normalizes prices within the PostgreSQL numeric range', () => {
+    expect(priceValue('9999999999,99')).toBe('9999999999.99')
+    expect(priceValue('10000000000')).toBeUndefined()
+  })
   it('round-trips a complete search with normalized prices', () => {
     const value = readCatalogParams(
       new URLSearchParams(
