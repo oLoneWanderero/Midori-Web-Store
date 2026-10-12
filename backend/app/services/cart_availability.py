@@ -77,9 +77,8 @@ def lock_catalog_item(session: Session, sku_id: int) -> None:
         raise unavailable()
 
 
-def check_quantity(session: Session, sku_id: int, quantity: int) -> None:
-    if not 1 <= quantity <= 99:
-        raise quantity_conflict()
+def quantity_limit(session: Session, sku_id: int) -> int:
+    """Return a stable positive limit, or reject an unavailable catalog position."""
     lock_catalog_item(session, sku_id)
     # A fresh READ COMMITTED statement sees changes committed by a writer we waited for.
     stock = session.scalar(
@@ -89,5 +88,11 @@ def check_quantity(session: Session, sku_id: int, quantity: int) -> None:
     )
     if stock is None or stock <= 0:
         raise unavailable()
-    if quantity > stock:
+    return min(stock, 99)
+
+
+def check_quantity(session: Session, sku_id: int, quantity: int) -> None:
+    if not 1 <= quantity <= 99:
+        raise quantity_conflict()
+    if quantity > quantity_limit(session, sku_id):
         raise quantity_conflict()

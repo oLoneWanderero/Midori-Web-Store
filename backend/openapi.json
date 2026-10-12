@@ -91,6 +91,41 @@
         "title": "CartItemResponse",
         "type": "object"
       },
+      "CartMergeSummary": {
+        "description": "Each guest position has exactly one outcome, regardless of its quantity.",
+        "properties": {
+          "adjusted_item_count": {
+            "default": 0,
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Adjusted Item Count",
+            "type": "integer"
+          },
+          "guest_item_count": {
+            "default": 0,
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Guest Item Count",
+            "type": "integer"
+          },
+          "merged_item_count": {
+            "default": 0,
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Merged Item Count",
+            "type": "integer"
+          },
+          "removed_item_count": {
+            "default": 0,
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Removed Item Count",
+            "type": "integer"
+          }
+        },
+        "title": "CartMergeSummary",
+        "type": "object"
+      },
       "CartResponse": {
         "properties": {
           "currency": {
@@ -330,6 +365,22 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginResponse": {
+        "properties": {
+          "cart": {
+            "$ref": "#/components/schemas/CartResponse"
+          },
+          "cart_merge": {
+            "$ref": "#/components/schemas/CartMergeSummary"
+          }
+        },
+        "required": [
+          "cart",
+          "cart_merge"
+        ],
+        "title": "LoginResponse",
         "type": "object"
       },
       "NetUnit": {
@@ -865,7 +916,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
-        "description": "CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; only its hash is stored. Replaces the current browser session and rotates guest/CSRF. Read /auth/me to confirm the account. Cart merging is not implemented yet. Login attempts have shared account and peer-IP quotas, including successful attempts. An exhausted quota returns 429 with Retry-After in seconds before password verification.",
+        "description": "CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; only its hash is stored. Replaces the current browser session and rotates guest/CSRF. Atomically merges and consumes the signed guest cart and returns the account cart with per-position outcomes. Quantities are capped by current stock and 99; unavailable guest positions are excluded. Stock is not reserved. Read /auth/me to confirm the account. Login attempts have shared account and peer-IP quotas, including successful attempts. An exhausted quota returns 429 with Retry-After in seconds before password verification.",
         "operationId": "auth_login",
         "requestBody": {
           "content": {
@@ -878,7 +929,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "401": {

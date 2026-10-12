@@ -121,7 +121,7 @@ def test_unblocking_never_restores_tokens_and_repeating_it_keeps_a_fresh_login(
         assert not users.set_user_blocked(session, account.id, is_blocked=False).is_blocked
         new_token = auth.login(
             session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-        )
+        ).token
         assert not users.set_user_blocked(session, account.id, is_blocked=False).is_blocked
         assert auth.current_user(session, new_token).id == account.id
         with pytest.raises(ApiError) as caught:
@@ -187,7 +187,7 @@ def test_login_waiting_for_a_block_cannot_create_a_session(
         with migrated_database.sessions() as session:
             return auth.login(
                 session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-            )
+            ).token
 
     with ThreadPoolExecutor(max_workers=1) as executor, migrated_database.sessions() as blocking:
         assert blocking.scalar(select(User.id).where(User.id == account.id).with_for_update())
@@ -218,7 +218,7 @@ def test_block_waiting_for_a_login_revokes_the_new_session(
         with migrated_database.sessions() as session:
             return auth.login(
                 session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-            )
+            ).token
 
     def block() -> User:
         with migrated_database.sessions() as session:

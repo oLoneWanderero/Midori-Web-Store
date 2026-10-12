@@ -32,7 +32,7 @@ export interface paths {
     put?: never
     /**
      * Create a new user session and rotate CSRF cookies
-     * @description CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; only its hash is stored. Replaces the current browser session and rotates guest/CSRF. Read /auth/me to confirm the account. Cart merging is not implemented yet. Login attempts have shared account and peer-IP quotas, including successful attempts. An exhausted quota returns 429 with Retry-After in seconds before password verification.
+     * @description CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; only its hash is stored. Replaces the current browser session and rotates guest/CSRF. Atomically merges and consumes the signed guest cart and returns the account cart with per-position outcomes. Quantities are capped by current stock and 99; unavailable guest positions are excluded. Stock is not reserved. Read /auth/me to confirm the account. Login attempts have shared account and peer-IP quotas, including successful attempts. An exhausted quota returns 429 with Retry-After in seconds before password verification.
      */
     post: operations['auth_login']
     delete?: never
@@ -351,6 +351,32 @@ export interface components {
       /** Unit Price */
       unit_price: string
     }
+    /**
+     * CartMergeSummary
+     * @description Each guest position has exactly one outcome, regardless of its quantity.
+     */
+    CartMergeSummary: {
+      /**
+       * Adjusted Item Count
+       * @default 0
+       */
+      adjusted_item_count: number
+      /**
+       * Guest Item Count
+       * @default 0
+       */
+      guest_item_count: number
+      /**
+       * Merged Item Count
+       * @default 0
+       */
+      merged_item_count: number
+      /**
+       * Removed Item Count
+       * @default 0
+       */
+      removed_item_count: number
+    }
     /** CartResponse */
     CartResponse: {
       /**
@@ -442,6 +468,11 @@ export interface components {
        * Format: password
        */
       password: string
+    }
+    /** LoginResponse */
+    LoginResponse: {
+      cart: components['schemas']['CartResponse']
+      cart_merge: components['schemas']['CartMergeSummary']
     }
     /**
      * NetUnit
@@ -690,11 +721,13 @@ export interface operations {
         }
       }
       /** @description Successful Response */
-      204: {
+      200: {
         headers: {
           [name: string]: unknown
         }
-        content?: never
+        content: {
+          'application/json': components['schemas']['LoginResponse']
+        }
       }
       /** @description Invalid email or password */
       401: {

@@ -52,7 +52,7 @@ def test_first_admin_is_normalized_hashed_and_can_sign_in(migrated_database: Dat
         assert session.scalar(select(func.count()).select_from(UserSession)) == 0
         token = auth.login(
             session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-        )
+        ).token
         assert auth.current_user(session, token).role is UserRole.ADMIN
 
 

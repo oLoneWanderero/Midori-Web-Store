@@ -1,5 +1,6 @@
 """Create accounts and manage independently revocable database-backed sessions."""
 
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
@@ -10,6 +11,9 @@ from app.core.errors import ApiError
 from app.core.passwords import hash_password, password_needs_rehash, verify_password
 from app.core.session_tokens import generate_session_token, hash_session_token
 from app.models import User, UserSession
+from app.schemas.auth import LoginResponse
+from app.services.cart import CartOwner, cart_change, read_cart
+from app.services.cart_merge import merge_guest_cart
 
 # Unknown accounts still perform a real Argon2 verification. This is not an account credential.
 _DUMMY_PASSWORD_HASH = hash_password(generate_session_token())
@@ -43,9 +47,7 @@ def register(session: Session, *, name: str, email: str, password: str) -> None:
     session.commit()
 
 
-def login(
-    session: Session, *, email: str, password: str, expire_hours: int, previous_token: str | None
-) -> str:
+def authenticate_for_login(session: Session, *, email: str, password: str) -> User:
     user = session.scalar(select(User).where(User.email == email))
     saved_hash = user.password_hash if user is not None else _DUMMY_PASSWORD_HASH
     valid_password = verify_password(password, saved_hash)
@@ -69,22 +71,46 @@ def login(
         raise ApiError(403, "ACCOUNT_BLOCKED", "Доступ к аккаунту ограничен.")
     if password_needs_rehash(user.password_hash):
         user.password_hash = hash_password(password)
-    previous_digest = token_digest(previous_token)
-    if previous_digest is not None:
-        session.execute(delete(UserSession).where(UserSession.token_hash == previous_digest))
+    return user
 
-    token = generate_session_token()
-    now = datetime.now(UTC)
-    session.add(
-        UserSession(
-            user_id=user.id,
-            token_hash=hash_session_token(token),
-            created_at=now,
-            expires_at=now + timedelta(hours=expire_hours),
+
+@dataclass(frozen=True)
+class LoginResult:
+    token: str = field(repr=False)
+    response: LoginResponse
+
+
+def login(
+    session: Session,
+    *,
+    email: str,
+    password: str,
+    expire_hours: int,
+    previous_token: str | None,
+    guest_token_hash: str | None = None,
+) -> LoginResult:
+    # Session replacement, password rehash and cart consumption succeed together.
+    with cart_change(session):
+        user = authenticate_for_login(session, email=email, password=password)
+        summary = merge_guest_cart(session, user_id=user.id, guest_token_hash=guest_token_hash)
+        previous_digest = token_digest(previous_token)
+        if previous_digest is not None:
+            session.execute(delete(UserSession).where(UserSession.token_hash == previous_digest))
+
+        token = generate_session_token()
+        now = datetime.now(UTC)
+        session.add(
+            UserSession(
+                user_id=user.id,
+                token_hash=hash_session_token(token),
+                created_at=now,
+                expires_at=now + timedelta(hours=expire_hours),
+            )
         )
-    )
-    session.commit()
-    return token
+        response = LoginResponse(
+            cart=read_cart(session, CartOwner(user_id=user.id)), cart_merge=summary
+        )
+        return LoginResult(token=token, response=response)
 
 
 def current_user(session: Session, token: str | None, *, lock: bool = False) -> User:

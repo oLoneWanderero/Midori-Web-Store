@@ -60,6 +60,13 @@ def valid_guest_token(token: str | None, settings: Settings) -> bool:
     )
 
 
+def hash_guest_token(token: str | None, settings: Settings) -> str:
+    if not valid_guest_token(token, settings):
+        raise csrf_error()
+    assert token is not None
+    return hashlib.sha256(token.encode("ascii")).hexdigest()
+
+
 def session_binding(request: Request, guest_token: str, settings: Settings) -> str:
     session_token = single_cookie(request, settings.session_cookie_name)
     if session_token is not None:

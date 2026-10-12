@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.product import ProductImageResponse
 
@@ -45,3 +45,24 @@ class CartResponse(BaseModel):
     total_quantity: Annotated[int, Field(strict=True, ge=0, le=2**53 - 1)]
     total: Money
     currency: Literal["RUB"] = "RUB"
+
+
+MergeCount = Annotated[int, Field(strict=True, ge=0, le=2**53 - 1)]
+
+
+class CartMergeSummary(BaseModel):
+    """Each guest position has exactly one outcome, regardless of its quantity."""
+
+    guest_item_count: MergeCount = 0
+    merged_item_count: MergeCount = 0
+    adjusted_item_count: MergeCount = 0
+    removed_item_count: MergeCount = 0
+
+    @model_validator(mode="after")
+    def complete_outcomes(self) -> CartMergeSummary:
+        if (
+            self.merged_item_count + self.adjusted_item_count + self.removed_item_count
+            != self.guest_item_count
+        ):
+            raise ValueError("Every guest position must have one merge outcome")
+        return self

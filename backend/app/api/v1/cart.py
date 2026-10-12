@@ -1,13 +1,12 @@
 """Guest and account cart operations; ownership is never accepted from the client."""
 
-import hashlib
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Request, Response
 
 from app.api.dependencies import DatabaseSession, SessionToken
 from app.core.config import Settings
-from app.core.csrf import SAFE_METHODS, csrf_error, single_cookie, valid_guest_token
+from app.core.csrf import SAFE_METHODS, csrf_error, hash_guest_token, single_cookie
 from app.core.errors import error_response_docs
 from app.schemas.cart import AddCartItemRequest, CartResponse, SetCartQuantityRequest
 from app.services import cart
@@ -39,10 +38,7 @@ def get_cart_owner(
     guest_token = single_cookie(request, settings.guest_session_cookie_name)
     if guest_token is None and request.method in SAFE_METHODS:
         return None
-    if not valid_guest_token(guest_token, settings):
-        raise csrf_error()
-    assert guest_token is not None
-    return cart.CartOwner(guest_token_hash=hashlib.sha256(guest_token.encode("ascii")).hexdigest())
+    return cart.CartOwner(guest_token_hash=hash_guest_token(guest_token, settings))
 
 
 CartOwner = Annotated[cart.CartOwner | None, Depends(get_cart_owner)]

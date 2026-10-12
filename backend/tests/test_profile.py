@@ -347,7 +347,7 @@ def test_login_rechecks_email_after_waiting_for_a_profile_update(
         with migrated_database.sessions() as session:
             return auth.login(
                 session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-            )
+            ).token
 
     with ThreadPoolExecutor(max_workers=1) as executor, migrated_database.sessions() as updating:
         assert auth.current_user(updating, token, lock=True).id == account.id

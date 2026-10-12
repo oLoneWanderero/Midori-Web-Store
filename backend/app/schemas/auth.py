@@ -13,6 +13,7 @@ from pydantic import (
 )
 
 from app.models.user import UserRole
+from app.schemas.cart import CartMergeSummary, CartResponse
 
 
 def trim_email(value: object) -> object:
@@ -58,3 +59,8 @@ class CurrentUserResponse(BaseModel):
     name: str
     email: str
     role: UserRole
+
+
+class LoginResponse(BaseModel):
+    cart: CartResponse
+    cart_merge: CartMergeSummary

@@ -137,7 +137,7 @@ def test_all_valid_login_outcomes_consume_quota_before_password_verification(
     monkeypatch.setattr(auth, "verify_password", verify)
     email = "missing@example.com" if outcome == "unknown" else EMAIL
     password = "wrong-password" if outcome in {"unknown", "wrong-password"} else PASSWORD
-    expected_status = {"wrong-password": 401, "unknown": 401, "blocked": 403, "success": 204}
+    expected_status = {"wrong-password": 401, "unknown": 401, "blocked": 403, "success": 200}
     for _ in range(settings.login_account_limit):
         assert login(client, email=email, password=password).status_code == expected_status[outcome]
     before = counters(migrated_database)
@@ -189,7 +189,8 @@ def test_login_failure_cannot_rollback_an_already_reserved_attempt(
         password: str,
         expire_hours: int,
         previous_token: str | None,
-    ) -> str:
+        guest_token_hash: str | None,
+    ) -> auth.LoginResult:
         session.rollback()
         raise SQLAlchemyError("private-login-failure")
 
