@@ -13,9 +13,7 @@ describe('product detail response validation', () => {
 
   it('rejects invalid SKU data, package units, and multiple primary images', () => {
     const fixture = fixtureProductDetail(productFixtures[1]!.slug)!
-    expect(() =>
-      parseProductDetail({ ...fixture, sku: { ...fixture.sku, sku: 'invalid code' } }),
-    ).toThrow()
+    expect(() => parseProductDetail({ ...fixture, sku: { ...fixture.sku, sku: ' ' } })).toThrow()
     expect(() =>
       parseProductDetail({ ...fixture, sku: { ...fixture.sku, net_unit: 'BOX' } }),
     ).toThrow()
@@ -41,5 +39,39 @@ describe('product detail response validation', () => {
         characteristics: [fixture.characteristics[0], fixture.characteristics[0]],
       }),
     ).toThrow()
+  })
+
+  it('reads optional empty metadata and vendor articles within database numeric limits', () => {
+    const fixture = fixtureProductDetail(productFixtures[0]!.slug)!
+    const result = parseProductDetail({
+      ...fixture,
+      manufacturer: '',
+      description: '',
+      ingredients: '',
+      images: [],
+      characteristics: [],
+      sku: {
+        ...fixture.sku,
+        sku: 'aki_001 / 30',
+        price: '9999999999.99',
+        net_quantity: '99999999.999',
+      },
+    })
+    expect(result.images).toEqual([])
+    expect(result.sku.price).toBe('9999999999.99')
+    expect(result.sku.net_quantity).toBe('99999999.999')
+    expect(result.sku.sku).toBe('aki_001 / 30')
+  })
+
+  it('rejects money and package quantities outside database limits', () => {
+    const fixture = fixtureProductDetail(productFixtures[0]!.slug)!
+    for (const change of [
+      { price: '10000000000.00' },
+      { net_quantity: '100000000.000' },
+      { net_quantity: '0.000' },
+      { sku: 'x'.repeat(101) },
+    ]) {
+      expect(() => parseProductDetail({ ...fixture, sku: { ...fixture.sku, ...change } })).toThrow()
+    }
   })
 })

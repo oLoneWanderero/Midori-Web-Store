@@ -213,6 +213,46 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/products/{slug}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get a public product and its sale unit
+     * @description Returns a published product with active category ancestors, brand and SKU. Unknown, hidden and incomplete cards return the same 404 response. Price and package quantity are exact decimal strings. Availability accounts for reserved stock; exact inventory quantities and barcode are never returned. Images are ordered by primary flag, position and id; no images means an empty list. No authentication or CSRF token is required.
+     */
+    get: operations['products_detail']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/products/filters': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List public catalog filter options
+     * @description Returns unique brands and countries used by the entire visible catalog, including out-of-stock products. Query filters and pagination do not narrow these dictionaries. Options are ordered by label, then value. Empty catalogs return empty lists. No authentication or CSRF token is required.
+     */
+    get: operations['products_filters']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -265,6 +305,13 @@ export interface components {
        */
       request_id: string
     }
+    /** FilterOptionResponse */
+    FilterOptionResponse: {
+      /** Label */
+      label: string
+      /** Value */
+      value: string
+    }
     /** HealthResponse */
     HealthResponse: {
       /**
@@ -287,6 +334,68 @@ export interface components {
        */
       password: string
     }
+    /**
+     * NetUnit
+     * @enum {string}
+     */
+    NetUnit: 'G' | 'KG' | 'ML' | 'L' | 'PCS'
+    /** ProductCategoryResponse */
+    ProductCategoryResponse: {
+      /** Name */
+      name: string
+      /** Slug */
+      slug: string
+    }
+    /** ProductCharacteristicResponse */
+    ProductCharacteristicResponse: {
+      /** Label */
+      label: string
+      /** Value */
+      value: string
+    }
+    /** ProductDetailResponse */
+    ProductDetailResponse: {
+      /** Brand */
+      brand: string
+      category: components['schemas']['ProductCategoryResponse']
+      /** Characteristics */
+      characteristics: components['schemas']['ProductCharacteristicResponse'][]
+      /** Country */
+      country: string
+      /** Description */
+      description: string
+      /** Id */
+      id: number
+      /** Images */
+      images: components['schemas']['ProductImageResponse'][]
+      /** Ingredients */
+      ingredients: string
+      /** Manufacturer */
+      manufacturer: string
+      /** Name */
+      name: string
+      sku: components['schemas']['ProductSkuResponse']
+      /** Slug */
+      slug: string
+    }
+    /** ProductFiltersResponse */
+    ProductFiltersResponse: {
+      /** Brands */
+      brands: components['schemas']['FilterOptionResponse'][]
+      /** Countries */
+      countries: components['schemas']['FilterOptionResponse'][]
+    }
+    /** ProductImageResponse */
+    ProductImageResponse: {
+      /** Alt */
+      alt: string
+      /** Id */
+      id: number
+      /** Is Primary */
+      is_primary: boolean
+      /** Url */
+      url: string
+    }
     /** ProductPageResponse */
     ProductPageResponse: {
       /** Items */
@@ -300,6 +409,22 @@ export interface components {
       page_size: number
       /** Total */
       total: number
+    }
+    /** ProductSkuResponse */
+    ProductSkuResponse: {
+      /** Available */
+      available: boolean
+      /** Id */
+      id: number
+      /** Is Active */
+      is_active: boolean
+      /** Net Quantity */
+      net_quantity: string
+      net_unit: components['schemas']['NetUnit']
+      /** Price */
+      price: string
+      /** Sku */
+      sku: string
     }
     /**
      * ProductSort
@@ -1165,6 +1290,114 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ProductPageResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  products_detail: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        slug: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProductDetailResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  products_filters: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProductFiltersResponse']
         }
       }
       /** @description Request validation failed */

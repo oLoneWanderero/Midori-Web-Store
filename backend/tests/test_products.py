@@ -9,6 +9,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, ExecutionContext, delete, event, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -169,12 +170,25 @@ def test_visibility_requires_published_card_active_branch_brand_sku_and_stock_re
         session.execute(delete(Inventory).where(Inventory.sku_id.in_([10, 11])))
         session.execute(delete(Sku).where(Sku.id == 11))
     assert item_ids(client) == [1]
+    missing = client.get(f"{PATH}/unknown-product")
+    assert missing.status_code == 404
+    for product_id in range(2, 12):
+        response = client.get(f"{PATH}/product-{product_id}")
+        assert response.status_code == 404
+        assert response.json()["error"] == missing.json()["error"]
+    assert client.get(f"{PATH}/filters").json() == {
+        "brands": [{"value": "aki", "label": "Aki"}],
+        "countries": [{"value": "JP", "label": "Япония"}],
+    }
     with migrated_database.sessions.begin() as session:
         session.execute(update(Category).where(Category.id == 1).values(is_active=False))
     assert item_ids(client) == []
+    assert client.get(f"{PATH}/product-1").status_code == 404
+    assert client.get(f"{PATH}/filters").json() == {"brands": [], "countries": []}
     with migrated_database.sessions.begin() as session:
         session.execute(update(Category).where(Category.id == 1).values(is_active=True))
     assert item_ids(client) == [1]
+    assert client.get(f"{PATH}/product-1").status_code == 200
 
 
 def test_category_includes_active_descendants_and_unknown_or_hidden_filter_is_empty(
@@ -351,3 +365,252 @@ def test_product_ids_are_exact_in_javascript_or_fail_without_partial_data(
         assert response.status_code == 500
         assert response.json()["error"]["code"] == "INTERNAL_ERROR"
         assert str(product_id) not in response.text
+
+
+def test_empty_filter_dictionaries_are_served_before_the_slug_route(client: TestClient) -> None:
+    response = client.get(f"{PATH}/filters")
+    assert response.status_code == 200
+    assert response.json() == {"brands": [], "countries": []}
+
+
+def test_filter_dictionaries_cover_all_visible_pages_and_include_out_of_stock_products(
+    client: TestClient, catalog: None, migrated_database: Database
+) -> None:
+    with migrated_database.sessions.begin() as session:
+        session.add(Brand(id=4, slug="unused", name="Unused"))
+        for product_id in range(1, 14):
+            add_product(session, product_id)
+        add_product(session, 14, brand_id=2, country="CN", on_hand=0, reserved=0)
+        add_product(session, 15, brand_id=2, country="KR")
+        add_product(session, 16, brand_id=2, country="TH")
+        add_product(session, 17, brand_id=3, country="US")
+        add_product(session, 18, category_id=5, country="DE")
+    expected = {
+        "brands": [{"value": "aki", "label": "Aki"}, {"value": "midori", "label": "Мидори"}],
+        "countries": [
+            {"value": "TH", "label": "TH"},
+            {"value": "CN", "label": "Китай"},
+            {"value": "KR", "label": "Южная Корея"},
+            {"value": "JP", "label": "Япония"},
+        ],
+    }
+    response = client.get(f"{PATH}/filters")
+    assert response.status_code == 200
+    assert response.json() == expected
+    # Saved list filters must not turn the global dictionaries into page-specific options.
+    assert (
+        client.get(
+            f"{PATH}/filters",
+            params={"q": "absent", "page": "99", "in_stock": "true", "brand": "aki"},
+        ).json()
+        == expected
+    )
+    with migrated_database.sessions.begin() as session:
+        session.execute(update(Brand).where(Brand.id == 2).values(name="Aki"))
+    assert client.get(f"{PATH}/filters").json()["brands"] == [
+        {"value": "aki", "label": "Aki"},
+        {"value": "midori", "label": "Aki"},
+    ]
+
+
+def test_product_detail_has_exact_sale_unit_metadata_and_ordered_images(
+    client: TestClient, catalog: None, migrated_database: Database
+) -> None:
+    with migrated_database.sessions.begin() as session:
+        product = add_product(session, 1, category_id=3, price="480.15", country="KR")
+        product.description = "Описание"
+        product.ingredients = "Состав"
+        product.manufacturer = "Aki Goods"
+        product.characteristics = {"Форма": "Пенка", "Объем": "150 мл"}
+        product.sku.net_quantity = Decimal("150.125")
+        product.sku.barcode = "private-barcode"
+        product.images = [
+            ProductImage(id=11, url="/later.jpg", position=2),
+            ProductImage(id=12, url="/first.jpg", position=1, alt="Вид сбоку"),
+            ProductImage(id=13, url="https://example.com/primary.jpg", position=9, is_primary=True),
+            ProductImage(id=14, url="/tie.jpg", position=1),
+        ]
+    response = client.get(f"{PATH}/product-1")
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": 1,
+        "slug": "product-1",
+        "name": "Товар 01",
+        "brand": "Aki",
+        "country": "Южная Корея",
+        "manufacturer": "Aki Goods",
+        "description": "Описание",
+        "ingredients": "Состав",
+        "category": {"slug": "cleansing", "name": "Очищение"},
+        "images": [
+            {"id": 13, "url": "https://example.com/primary.jpg", "alt": "", "is_primary": True},
+            {"id": 12, "url": "/first.jpg", "alt": "Вид сбоку", "is_primary": False},
+            {"id": 14, "url": "/tie.jpg", "alt": "", "is_primary": False},
+            {"id": 11, "url": "/later.jpg", "alt": "", "is_primary": False},
+        ],
+        "sku": {
+            "id": 1,
+            "sku": "MID-1",
+            "price": "480.15",
+            "net_quantity": "150.125",
+            "net_unit": "PCS",
+            "is_active": True,
+            "available": True,
+        },
+        "characteristics": [
+            {"label": "Объем", "value": "150 мл"},
+            {"label": "Форма", "value": "Пенка"},
+        ],
+    }
+    assert "private-" not in response.text
+
+
+def test_detail_allows_empty_optional_text_and_preserves_numeric_limits_and_article(
+    client: TestClient, catalog: None, migrated_database: Database
+) -> None:
+    with migrated_database.sessions.begin() as session:
+        product = add_product(session, 1, price="9999999999.99", country="TH", reserved=5)
+        product.sku.net_quantity = Decimal("99999999.999")
+        product.sku.sku = "aki_001 / 30"
+        product.description = ""
+    response = client.get(f"{PATH}/product-1")
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["manufacturer"], body["description"], body["ingredients"]) == ("", "", "")
+    assert body["images"] == [] and body["characteristics"] == []
+    assert body["country"] == "TH"
+    assert body["sku"]["price"] == "9999999999.99"
+    assert body["sku"]["net_quantity"] == "99999999.999"
+    assert body["sku"]["sku"] == "aki_001 / 30"
+    assert body["sku"]["is_active"] and not body["sku"]["available"]
+    assert not client.get(PATH).json()["items"][0]["available"]
+
+
+@pytest.mark.parametrize("endpoint", ["filters", "product-1"])
+def test_new_product_reads_use_one_snapshot_without_requiring_auth_or_changing_stock(
+    client: TestClient, catalog: None, migrated_database: Database, app: FastAPI, endpoint: str
+) -> None:
+    with migrated_database.sessions.begin() as session:
+        add_product(session, 1)
+    with migrated_database.engine.connect() as connection:
+        before = connection.execute(select(Inventory.__table__)).all()
+    statements: list[str] = []
+
+    def archive_after_read(
+        connection: Connection,
+        cursor: Any,
+        statement: str,
+        parameters: Any,
+        context: ExecutionContext,
+        executemany: bool,
+    ) -> None:
+        statements.append(statement)
+        with migrated_database.sessions.begin() as other:
+            other.execute(
+                update(Product).where(Product.id == 1).values(status=ProductStatus.ARCHIVED)
+            )
+
+    engine = app.state.database.engine
+    client.cookies.set("midori_session", "invalid-session")
+    client.cookies.set("csrf_token", "invalid-csrf")
+    event.listen(engine, "after_cursor_execute", archive_after_read)
+    try:
+        response = client.get(f"{PATH}/{endpoint}")
+    finally:
+        event.remove(engine, "after_cursor_execute", archive_after_read)
+    assert response.status_code == 200
+    assert "Set-Cookie" not in response.headers
+    assert len(statements) == 1
+    if endpoint == "filters":
+        assert response.json()["brands"] == [{"value": "aki", "label": "Aki"}]
+        assert client.get(f"{PATH}/{endpoint}").json() == {"brands": [], "countries": []}
+    else:
+        assert response.json()["id"] == 1 and response.json()["images"] == []
+        assert client.get(f"{PATH}/{endpoint}").status_code == 404
+    with migrated_database.engine.connect() as connection:
+        assert connection.execute(select(Inventory.__table__)).all() == before
+
+
+@pytest.mark.parametrize("endpoint", ["filters", "product-1"])
+def test_new_product_reads_fail_safely_and_allow_retry(
+    client: TestClient, catalog: None, migrated_database: Database, app: FastAPI, endpoint: str
+) -> None:
+    with migrated_database.sessions.begin() as session:
+        add_product(session, 1)
+
+    def fail_query(
+        connection: Connection,
+        cursor: Any,
+        statement: str,
+        parameters: Any,
+        context: ExecutionContext,
+        executemany: bool,
+    ) -> None:
+        raise SQLAlchemyError("private-query-and-credentials")
+
+    engine = app.state.database.engine
+    event.listen(engine, "before_cursor_execute", fail_query)
+    try:
+        response = client.get(f"{PATH}/{endpoint}")
+    finally:
+        event.remove(engine, "before_cursor_execute", fail_query)
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+    assert response.json()["request_id"] == response.headers["X-Request-ID"]
+    assert "private-" not in response.text
+    assert client.get(f"{PATH}/{endpoint}").status_code == 200
+
+
+def test_invalid_stored_image_urls_fail_without_exposing_values(
+    client: TestClient, catalog: None, migrated_database: Database
+) -> None:
+    with migrated_database.sessions.begin() as session:
+        product = add_product(session, 1)
+        product.images = [ProductImage(id=1, url="/valid.jpg")]
+    for url in (
+        "http://private.example/image.jpg",
+        "//private.example/image.jpg",
+        "https://private:password@example.com/image.jpg",
+        "/private\\image.jpg",
+        "/private image.jpg",
+        "private.jpg",
+        "javascript:private",
+    ):
+        with migrated_database.sessions.begin() as session:
+            session.execute(update(ProductImage).where(ProductImage.id == 1).values(url=url))
+        response = client.get(f"{PATH}/product-1")
+        assert response.status_code == 500
+        assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+        assert "private" not in response.text
+
+
+@pytest.mark.parametrize("field", ["sku", "image"])
+@pytest.mark.parametrize("identifier", [2**53 - 1, 2**53])
+def test_detail_ids_preserve_javascript_precision_or_fail_safely(
+    client: TestClient, catalog: None, migrated_database: Database, field: str, identifier: int
+) -> None:
+    with migrated_database.sessions.begin() as session:
+        product = add_product(session, 1)
+        if field == "sku":
+            product.sku.id = identifier
+        else:
+            product.images = [ProductImage(id=identifier, url="/image.jpg")]
+    response = client.get(f"{PATH}/product-1")
+    if identifier == 2**53 - 1:
+        assert response.status_code == 200
+        body = response.json()
+        assert (body["sku"]["id"] if field == "sku" else body["images"][0]["id"]) == identifier
+    else:
+        assert response.status_code == 500
+        assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+        assert str(identifier) not in response.text
+
+
+def test_detail_accepts_the_longest_product_slug(
+    client: TestClient, catalog: None, migrated_database: Database
+) -> None:
+    with migrated_database.sessions.begin() as session:
+        add_product(session, 1).slug = "a" * 200
+    response = client.get(f"{PATH}/{'a' * 200}")
+    assert response.status_code == 200
+    assert response.json()["slug"] == "a" * 200

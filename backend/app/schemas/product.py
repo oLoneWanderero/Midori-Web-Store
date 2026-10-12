@@ -3,9 +3,11 @@
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
+from app.models.catalog import NetUnit
 from app.schemas.catalog import trim_text
 
 ReferenceSlug = Annotated[
@@ -64,3 +66,74 @@ class ProductPageResponse(BaseModel):
     total: Annotated[int, Field(ge=0, le=2**53 - 1)]
     page: Annotated[int, Field(ge=1, le=2**53 - 1)]
     page_size: Annotated[int, Field(ge=12, le=12)] = 12
+
+
+class FilterOptionResponse(BaseModel):
+    value: Annotated[str, Field(min_length=1, max_length=100)]
+    label: Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class ProductFiltersResponse(BaseModel):
+    brands: list[FilterOptionResponse]
+    countries: list[FilterOptionResponse]
+
+
+class ProductCategoryResponse(BaseModel):
+    slug: Annotated[str, Field(max_length=100, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+    name: Annotated[str, Field(min_length=1, max_length=100)]
+
+
+class ProductImageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: Annotated[int, Field(strict=True, gt=0, le=2**53 - 1)]
+    url: Annotated[str, Field(min_length=1, max_length=2048)]
+    alt: Annotated[str, Field(max_length=300)]
+    is_primary: bool
+
+    @field_validator("url")
+    @classmethod
+    def public_image_url(cls, value: str) -> str:
+        if any(character.isspace() for character in value) or "\\" in value:
+            raise ValueError("Invalid public image URL")
+        if value.startswith("/") and not value.startswith("//"):
+            return value
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme == "https"
+            and parsed.hostname
+            and not parsed.username
+            and not parsed.password
+        ):
+            return value
+        raise ValueError("Invalid public image URL")
+
+
+class ProductSkuResponse(BaseModel):
+    id: Annotated[int, Field(strict=True, gt=0, le=2**53 - 1)]
+    sku: Annotated[str, Field(min_length=1, max_length=100)]
+    net_quantity: Annotated[str, Field(pattern=r"^[0-9]{1,8}\.[0-9]{3}$")]
+    net_unit: NetUnit
+    price: Annotated[str, Field(pattern=r"^[0-9]{1,10}\.[0-9]{2}$")]
+    available: bool
+    is_active: bool
+
+
+class ProductCharacteristicResponse(BaseModel):
+    label: Annotated[str, Field(min_length=1, max_length=200)]
+    value: Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class ProductDetailResponse(BaseModel):
+    id: Annotated[int, Field(strict=True, gt=0, le=2**53 - 1)]
+    slug: Annotated[str, Field(max_length=200, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+    name: Annotated[str, Field(min_length=1, max_length=200)]
+    brand: Annotated[str, Field(min_length=1, max_length=100)]
+    country: Annotated[str, Field(min_length=1, max_length=100)]
+    manufacturer: Annotated[str, Field(max_length=200)]
+    description: Annotated[str, Field(max_length=5000)]
+    ingredients: Annotated[str, Field(max_length=5000)]
+    category: ProductCategoryResponse
+    images: list[ProductImageResponse]
+    sku: ProductSkuResponse
+    characteristics: list[ProductCharacteristicResponse]

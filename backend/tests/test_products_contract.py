@@ -68,3 +68,69 @@ def test_openapi_exposes_product_filters_and_exact_string_prices() -> None:
     assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/ProductPageResponse"
     }
+
+
+@pytest.mark.parametrize(
+    "slug", ["Private_slug", "private--slug", "-private", "private-", "товар", "a" * 201]
+)
+def test_invalid_product_slug_returns_safe_validation_error_without_reading_database(
+    slug: str,
+) -> None:
+    with TestClient(create_app(), raise_server_exceptions=False) as client:
+        response = client.get(f"/api/v1/products/{slug}")
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert response.json()["error"]["details"] == {
+        "fields": {"slug": "INVALID" if len(slug) <= 200 else "TOO_LONG"}
+    }
+    assert slug not in response.text
+
+
+def test_openapi_describes_public_filters_and_details_without_inventory_secrets() -> None:
+    schema = create_app().openapi()
+    paths = schema["paths"]
+    for path, operation_id, response_model in (
+        ("/api/v1/products/filters", "products_filters", "ProductFiltersResponse"),
+        ("/api/v1/products/{slug}", "products_detail", "ProductDetailResponse"),
+    ):
+        operation = paths[path]["get"]
+        assert operation["operationId"] == operation_id
+        assert not operation.get("security")
+        assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
+            "$ref": f"#/components/schemas/{response_model}"
+        }
+    assert not paths["/api/v1/products/filters"]["get"].get("parameters")
+    parameter = paths["/api/v1/products/{slug}"]["get"]["parameters"][0]
+    assert parameter["in"] == "path" and parameter["required"]
+    assert parameter["schema"]["maxLength"] == 200
+    components = schema["components"]["schemas"]
+    assert set(components["ProductFiltersResponse"]["properties"]) == {"brands", "countries"}
+    assert set(components["ProductDetailResponse"]["properties"]) == {
+        "id",
+        "slug",
+        "name",
+        "brand",
+        "country",
+        "manufacturer",
+        "description",
+        "ingredients",
+        "category",
+        "images",
+        "sku",
+        "characteristics",
+    }
+    assert set(components["ProductSkuResponse"]["properties"]) == {
+        "id",
+        "sku",
+        "net_quantity",
+        "net_unit",
+        "price",
+        "available",
+        "is_active",
+    }
+    assert set(components["ProductImageResponse"]["properties"]) == {
+        "id",
+        "url",
+        "alt",
+        "is_primary",
+    }

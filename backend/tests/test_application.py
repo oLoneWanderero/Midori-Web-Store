@@ -37,6 +37,8 @@ def test_development_docs_and_schema() -> None:
             "/api/v1/me",
             "/api/v1/categories",
             "/api/v1/products",
+            "/api/v1/products/filters",
+            "/api/v1/products/{slug}",
         }
         assert client.get("/").status_code == 404
 

@@ -3,14 +3,22 @@
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select, true
+from sqlalchemy import ColumnElement, Select, func, or_, select, true
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import CTE
 
+from app.core.errors import ApiError
 from app.models import Brand, Category, Inventory, Product, ProductImage, ProductStatus, Sku
 from app.schemas.product import (
+    FilterOptionResponse,
+    ProductCategoryResponse,
+    ProductCharacteristicResponse,
+    ProductDetailResponse,
+    ProductFiltersResponse,
+    ProductImageResponse,
     ProductPageResponse,
     ProductQuery,
+    ProductSkuResponse,
     ProductSort,
     ProductSummaryResponse,
 )
@@ -47,20 +55,21 @@ def product_order(source: CTE, sort: ProductSort) -> tuple[ColumnElement[Any], .
     return sorts[sort], source.c.id.asc()
 
 
-def list_public_products(session: Session, filters: ProductQuery) -> ProductPageResponse:
-    categories = matching_category_ids(filters.category)
-    available = Inventory.on_hand > Inventory.reserved
-    matching = (
+def public_product_query(
+    category_slug: str | None = None,
+) -> Select[Product, Brand, Category, Sku, bool]:
+    """Keep visibility identical for summaries, details and filter dictionaries."""
+    categories = matching_category_ids(category_slug)
+    return (
         select(
-            Product.id,
-            Product.slug,
-            Product.name,
-            Brand.name.label("brand"),
-            Product.country_of_origin.label("country"),
-            Sku.price,
-            available.label("available"),
-            Product.published_at,
+            Product,
+            Brand,
+            Category,
+            Sku,
+            (Inventory.on_hand > Inventory.reserved).label("available"),
         )
+        .select_from(Product)
+        .join(Category, Product.category_id == Category.id)
         .join(Brand, Product.brand_id == Brand.id)
         .join(Sku, Sku.product_id == Product.id)
         .join(Inventory, Inventory.sku_id == Sku.id)
@@ -71,6 +80,20 @@ def list_public_products(session: Session, filters: ProductQuery) -> ProductPage
             Brand.is_active.is_(True),
             Sku.is_active.is_(True),
         )
+    )
+
+
+def list_public_products(session: Session, filters: ProductQuery) -> ProductPageResponse:
+    available = Inventory.on_hand > Inventory.reserved
+    matching = public_product_query(filters.category).with_only_columns(
+        Product.id,
+        Product.slug,
+        Product.name,
+        Brand.name.label("brand"),
+        Product.country_of_origin.label("country"),
+        Sku.price,
+        available.label("available"),
+        Product.published_at,
     )
     if filters.q:
         matching = matching.where(
@@ -140,4 +163,67 @@ def list_public_products(session: Session, filters: ProductQuery) -> ProductPage
         total=rows[0].total,
         page=filters.page,
         page_size=filters.page_size,
+    )
+
+
+def list_product_filters(session: Session) -> ProductFiltersResponse:
+    # DISTINCT reduces the entire visible catalog to its brand/country combinations.
+    rows = session.execute(
+        public_product_query()
+        .with_only_columns(Brand.slug, Brand.name, Product.country_of_origin)
+        .distinct()
+    ).all()
+    brands = {row.slug: row.name for row in rows}
+    countries = {row.country_of_origin for row in rows}
+    return ProductFiltersResponse(
+        brands=[
+            FilterOptionResponse(value=slug, label=name)
+            for slug, name in sorted(brands.items(), key=lambda item: (item[1], item[0]))
+        ],
+        countries=[
+            FilterOptionResponse(value=code, label=COUNTRY_NAMES.get(code, code))
+            for code in sorted(countries, key=lambda code: (COUNTRY_NAMES.get(code, code), code))
+        ],
+    )
+
+
+def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
+    rows = session.execute(
+        public_product_query()
+        .add_columns(ProductImage)
+        .outerjoin(ProductImage, ProductImage.product_id == Product.id)
+        .where(Product.slug == slug)
+        .order_by(ProductImage.is_primary.desc(), ProductImage.position, ProductImage.id)
+    ).all()
+    if not rows:
+        raise ApiError(404, "NOT_FOUND", "Товар не найден.")
+    product, brand, category, sku, available, _ = rows[0]
+    return ProductDetailResponse(
+        id=product.id,
+        slug=product.slug,
+        name=product.name,
+        brand=brand.name,
+        country=COUNTRY_NAMES.get(product.country_of_origin, product.country_of_origin),
+        manufacturer=product.manufacturer,
+        description=product.description,
+        ingredients=product.ingredients,
+        category=ProductCategoryResponse(slug=category.slug, name=category.name),
+        images=[
+            ProductImageResponse.model_validate(image)
+            for _, _, _, _, _, image in rows
+            if image is not None
+        ],
+        sku=ProductSkuResponse(
+            id=sku.id,
+            sku=sku.sku,
+            net_quantity=format(sku.net_quantity, ".3f"),
+            net_unit=sku.net_unit,
+            price=format(sku.price, ".2f"),
+            available=available,
+            is_active=sku.is_active,
+        ),
+        characteristics=[
+            ProductCharacteristicResponse(label=label, value=value)
+            for label, value in sorted(product.characteristics.items())
+        ],
     )

@@ -91,6 +91,32 @@ describe('product page', () => {
     expect(screen.getByRole('button', { name: 'Добавить в корзину' })).toBeEnabled()
   })
 
+  it('shows a placeholder and omits empty optional information from a valid server card', async () => {
+    const source = productFixtures[1]!
+    const originalFetch = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (new URL(input.toString()).pathname.endsWith(`/products/${source.slug}`))
+        return Promise.resolve(
+          Response.json({
+            ...fixtureProductDetail(source.slug),
+            manufacturer: '',
+            description: '',
+            ingredients: '',
+            images: [],
+          }),
+        )
+      return originalFetch(input, init)
+    })
+    setup(source.slug)
+    expect(await screen.findByRole('heading', { level: 1, name: source.name })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Описание' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Состав и материалы' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Производитель')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('img', { name: `Изображение товара «${source.name}» недоступно` }),
+    ).toHaveAttribute('src', '/images/product-placeholder.svg')
+  })
+
   it('disables quantity for an inactive product', async () => {
     const source = productFixtures[4]!
     setup(source.slug)

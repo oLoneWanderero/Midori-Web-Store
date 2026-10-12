@@ -117,14 +117,18 @@ export function ProductPage() {
         </section>
       </div>
       <div className="product-information">
-        <section>
-          <h2>Описание</h2>
-          <p>{details.description}</p>
-        </section>
-        <section>
-          <h2>Состав и материалы</h2>
-          <p>{details.ingredients}</p>
-        </section>
+        {details.description.trim() && (
+          <section>
+            <h2>Описание</h2>
+            <p>{details.description}</p>
+          </section>
+        )}
+        {details.ingredients.trim() && (
+          <section>
+            <h2>Состав и материалы</h2>
+            <p>{details.ingredients}</p>
+          </section>
+        )}
         <section className="product-characteristics">
           <h2>Характеристики</h2>
           <dl>
@@ -136,10 +140,12 @@ export function ProductPage() {
               <dt>Страна происхождения</dt>
               <dd>{details.country}</dd>
             </div>
-            <div>
-              <dt>Производитель</dt>
-              <dd>{details.manufacturer}</dd>
-            </div>
+            {details.manufacturer.trim() && (
+              <div>
+                <dt>Производитель</dt>
+                <dd>{details.manufacturer}</dd>
+              </div>
+            )}
             {details.characteristics.map((item) => (
               <div key={item.label}>
                 <dt>{item.label}</dt>

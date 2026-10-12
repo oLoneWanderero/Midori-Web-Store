@@ -1,32 +1,12 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
+import type { components } from '../../shared/api/generated/schema'
 
 export const productSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-export type NetUnit = 'G' | 'KG' | 'ML' | 'L' | 'PCS'
-export type ProductImage = { id: number; url: string; alt: string; is_primary: boolean }
-export type ProductSku = {
-  id: number
-  sku: string
-  net_quantity: string
-  net_unit: NetUnit
-  price: string
-  available: boolean
-  is_active: boolean
-}
-export type ProductDetail = {
-  id: number
-  slug: string
-  name: string
-  brand: string
-  country: string
-  manufacturer: string
-  description: string
-  ingredients: string
-  category: { slug: string; name: string }
-  images: ProductImage[]
-  sku: ProductSku
-  characteristics: { label: string; value: string }[]
-}
+export type NetUnit = components['schemas']['NetUnit']
+export type ProductImage = components['schemas']['ProductImageResponse']
+export type ProductSku = components['schemas']['ProductSkuResponse']
+export type ProductDetail = components['schemas']['ProductDetailResponse']
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -34,9 +14,9 @@ const positiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim()
 const money = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{1,8}\.\d{2}$/.test(value)
+  typeof value === 'string' && /^\d{1,10}\.\d{2}$/.test(value)
 const quantity = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{1,6}(?:\.\d{1,3})?$/.test(value) && Number(value) > 0
+  typeof value === 'string' && /^\d{1,8}(?:\.\d{1,3})?$/.test(value) && Number(value) > 0
 const units = new Set<NetUnit>(['G', 'KG', 'ML', 'L', 'PCS'])
 function invalid(): never {
   throw new ApiError('INVALID_RESPONSE', 'Не удалось прочитать данные товара.')
@@ -62,9 +42,9 @@ export function parseProductDetail(value: unknown): ProductDetail {
     !text(value.name) ||
     !text(value.brand) ||
     !text(value.country) ||
-    !text(value.manufacturer) ||
-    !text(value.description) ||
-    !text(value.ingredients) ||
+    typeof value.manufacturer !== 'string' ||
+    typeof value.description !== 'string' ||
+    typeof value.ingredients !== 'string' ||
     !record(value.category) ||
     !text(value.category.slug) ||
     !productSlugPattern.test(value.category.slug) ||
@@ -97,7 +77,8 @@ export function parseProductDetail(value: unknown): ProductDetail {
   if (
     !positiveInteger(item.id) ||
     !text(item.sku) ||
-    !/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(item.sku) ||
+    item.sku !== item.sku.trim() ||
+    item.sku.length > 100 ||
     !quantity(item.net_quantity) ||
     typeof item.net_unit !== 'string' ||
     !units.has(item.net_unit as NetUnit) ||

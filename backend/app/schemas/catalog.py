@@ -71,6 +71,13 @@ class ProductCreate(BaseModel):
     characteristics: dict[Name, Name] = Field(default_factory=dict)
     sku: SkuCreate
 
+    @field_validator("slug")
+    @classmethod
+    def routable_slug(cls, value: str) -> str:
+        if value == "filters":
+            raise ValueError("This product slug is reserved for catalog filters")
+        return value
+
     @field_validator("characteristics", mode="before")
     @classmethod
     def unique_labels(cls, value: object) -> object:

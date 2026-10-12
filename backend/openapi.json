@@ -144,6 +144,28 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "FilterOptionResponse": {
+        "properties": {
+          "label": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "FilterOptionResponse",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -185,6 +207,203 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "NetUnit": {
+        "enum": [
+          "G",
+          "KG",
+          "ML",
+          "L",
+          "PCS"
+        ],
+        "title": "NetUnit",
+        "type": "string"
+      },
+      "ProductCategoryResponse": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 100,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "ProductCategoryResponse",
+        "type": "object"
+      },
+      "ProductCharacteristicResponse": {
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "ProductCharacteristicResponse",
+        "type": "object"
+      },
+      "ProductDetailResponse": {
+        "properties": {
+          "brand": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Brand",
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategoryResponse"
+          },
+          "characteristics": {
+            "items": {
+              "$ref": "#/components/schemas/ProductCharacteristicResponse"
+            },
+            "title": "Characteristics",
+            "type": "array"
+          },
+          "country": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Country",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 5000,
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/ProductImageResponse"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "ingredients": {
+            "maxLength": 5000,
+            "title": "Ingredients",
+            "type": "string"
+          },
+          "manufacturer": {
+            "maxLength": 200,
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "sku": {
+            "$ref": "#/components/schemas/ProductSkuResponse"
+          },
+          "slug": {
+            "maxLength": 200,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "brand",
+          "country",
+          "manufacturer",
+          "description",
+          "ingredients",
+          "category",
+          "images",
+          "sku",
+          "characteristics"
+        ],
+        "title": "ProductDetailResponse",
+        "type": "object"
+      },
+      "ProductFiltersResponse": {
+        "properties": {
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/FilterOptionResponse"
+            },
+            "title": "Brands",
+            "type": "array"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/FilterOptionResponse"
+            },
+            "title": "Countries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "brands",
+          "countries"
+        ],
+        "title": "ProductFiltersResponse",
+        "type": "object"
+      },
+      "ProductImageResponse": {
+        "properties": {
+          "alt": {
+            "maxLength": 300,
+            "title": "Alt",
+            "type": "string"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "alt",
+          "is_primary"
+        ],
+        "title": "ProductImageResponse",
+        "type": "object"
+      },
       "ProductPageResponse": {
         "properties": {
           "items": {
@@ -220,6 +439,54 @@
           "page"
         ],
         "title": "ProductPageResponse",
+        "type": "object"
+      },
+      "ProductSkuResponse": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "net_quantity": {
+            "pattern": "^[0-9]{1,8}\\.[0-9]{3}$",
+            "title": "Net Quantity",
+            "type": "string"
+          },
+          "net_unit": {
+            "$ref": "#/components/schemas/NetUnit"
+          },
+          "price": {
+            "pattern": "^[0-9]{1,10}\\.[0-9]{2}$",
+            "title": "Price",
+            "type": "string"
+          },
+          "sku": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Sku",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sku",
+          "net_quantity",
+          "net_unit",
+          "price",
+          "available",
+          "is_active"
+        ],
+        "title": "ProductSkuResponse",
         "type": "object"
       },
       "ProductSort": {
@@ -1752,6 +2019,177 @@
           }
         },
         "summary": "Search public catalog products",
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/api/v1/products/filters": {
+      "get": {
+        "description": "Returns unique brands and countries used by the entire visible catalog, including out-of-stock products. Query filters and pagination do not narrow these dictionaries. Options are ordered by label, then value. Empty catalogs return empty lists. No authentication or CSRF token is required.",
+        "operationId": "products_filters",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductFiltersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated request identifier",
+                "schema": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request could not be accepted",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated request identifier",
+                "schema": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated request identifier",
+                "schema": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List public catalog filter options",
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/api/v1/products/{slug}": {
+      "get": {
+        "description": "Returns a published product with active category ancestors, brand and SKU. Unknown, hidden and incomplete cards return the same 404 response. Price and package quantity are exact decimal strings. Availability accounts for reserved stock; exact inventory quantities and barcode are never returned. Images are ordered by primary flag, position and id; no images means an empty list. No authentication or CSRF token is required.",
+        "operationId": "products_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request validation failed",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated request identifier",
+                "schema": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request could not be accepted",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated request identifier",
+                "schema": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Server-generated request identifier",
+                "schema": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get a public product and its sale unit",
         "tags": [
           "Catalog"
         ]

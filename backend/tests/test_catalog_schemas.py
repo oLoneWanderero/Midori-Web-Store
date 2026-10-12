@@ -24,6 +24,8 @@ def draft_input() -> dict[str, Any]:
     [
         ("name", " "),
         ("slug", "Invalid--Slug"),
+        ("slug", "filters"),
+        ("slug", " filters "),
         ("category_id", True),
         ("brand_id", 0),
         ("country_of_origin", "Япония"),
