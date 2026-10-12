@@ -34,6 +34,11 @@ def main() -> int:
         description="Check backend using an isolated PostgreSQL cluster"
     )
     parser.add_argument("--postgres-bin", type=Path, required=True)
+    parser.add_argument(
+        "--catalog-plans",
+        action="store_true",
+        help="Measure catalog queries on 10,000 fixtures instead of running the test suite",
+    )
     args = parser.parse_args()
     executable_suffix = ".exe" if os.name == "nt" else ""
     postgres_bin = args.postgres_bin.resolve()
@@ -93,9 +98,15 @@ def main() -> int:
                 port=port,
                 database="postgres",
             ).render_as_string(hide_password=False)
-            print("Checking backend with an isolated PostgreSQL server", flush=True)
+            script = "catalog_plans.py" if args.catalog_plans else "check.py"
+            print(f"Running {script} with an isolated PostgreSQL server", flush=True)
+            command = (
+                [sys.executable, "-m", "scripts.catalog_plans"]
+                if args.catalog_plans
+                else [sys.executable, str(backend_directory / "scripts" / script)]
+            )
             result = subprocess.run(
-                [sys.executable, str(backend_directory / "scripts" / "check.py")],
+                command,
                 cwd=backend_directory,
                 env=environment,
                 check=False,

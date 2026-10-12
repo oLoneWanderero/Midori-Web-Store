@@ -83,7 +83,8 @@ def public_product_query(
     )
 
 
-def list_public_products(session: Session, filters: ProductQuery) -> ProductPageResponse:
+def product_page_query(filters: ProductQuery) -> Select[Any]:
+    """Build the actual API statement, also used for EXPLAIN checks."""
     available = Inventory.on_hand > Inventory.reserved
     matching = public_product_query(filters.category).with_only_columns(
         Product.id,
@@ -130,7 +131,7 @@ def list_public_products(session: Session, filters: ProductQuery) -> ProductPage
         .scalar_subquery()
     )
     # The left join retains total even when the requested page has no items.
-    rows = session.execute(
+    return (
         select(
             page.c.id,
             page.c.slug,
@@ -144,7 +145,11 @@ def list_public_products(session: Session, filters: ProductQuery) -> ProductPage
         )
         .select_from(total.outerjoin(page, true()))
         .order_by(*product_order(page, filters.sort))
-    ).all()
+    )
+
+
+def list_public_products(session: Session, filters: ProductQuery) -> ProductPageResponse:
+    rows = session.execute(product_page_query(filters)).all()
     return ProductPageResponse(
         items=[
             ProductSummaryResponse(
@@ -166,13 +171,17 @@ def list_public_products(session: Session, filters: ProductQuery) -> ProductPage
     )
 
 
-def list_product_filters(session: Session) -> ProductFiltersResponse:
+def product_filters_query() -> Select[str, str, str]:
     # DISTINCT reduces the entire visible catalog to its brand/country combinations.
-    rows = session.execute(
+    return (
         public_product_query()
         .with_only_columns(Brand.slug, Brand.name, Product.country_of_origin)
         .distinct()
-    ).all()
+    )
+
+
+def list_product_filters(session: Session) -> ProductFiltersResponse:
+    rows = session.execute(product_filters_query()).all()
     brands = {row.slug: row.name for row in rows}
     countries = {row.country_of_origin for row in rows}
     return ProductFiltersResponse(
@@ -187,14 +196,18 @@ def list_product_filters(session: Session) -> ProductFiltersResponse:
     )
 
 
-def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
-    rows = session.execute(
+def product_detail_query(slug: str) -> Select[Product, Brand, Category, Sku, bool, ProductImage]:
+    return (
         public_product_query()
         .add_columns(ProductImage)
         .outerjoin(ProductImage, ProductImage.product_id == Product.id)
         .where(Product.slug == slug)
         .order_by(ProductImage.is_primary.desc(), ProductImage.position, ProductImage.id)
-    ).all()
+    )
+
+
+def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
+    rows = session.execute(product_detail_query(slug)).all()
     if not rows:
         raise ApiError(404, "NOT_FOUND", "Товар не найден.")
     product, brand, category, sku, available, _ = rows[0]

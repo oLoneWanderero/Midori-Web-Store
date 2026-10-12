@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import CTE
 
@@ -23,10 +23,14 @@ def public_category_ids() -> CTE:
     )
 
 
-def list_public_categories(session: Session) -> Sequence[Category]:
+def categories_query() -> Select[Category]:
     visible = public_category_ids()
-    return session.scalars(
+    return (
         select(Category)
         .join(visible, Category.id == visible.c.id)
         .order_by(Category.sort_order, Category.id)
-    ).all()
+    )
+
+
+def list_public_categories(session: Session) -> Sequence[Category]:
+    return session.scalars(categories_query()).all()
