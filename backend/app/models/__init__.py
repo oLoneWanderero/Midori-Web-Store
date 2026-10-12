@@ -1,6 +1,8 @@
 """Model registry for Alembic; import domain models here as they are implemented."""
 
 from app.db.base import Base as Base
+from app.models.cart import Cart as Cart
+from app.models.cart import CartItem as CartItem
 from app.models.catalog import Brand as Brand
 from app.models.catalog import Category as Category
 from app.models.catalog import NetUnit as NetUnit
