@@ -41,6 +41,8 @@ def staff_change(session: Session) -> Iterator[None]:
         codes = {
             "uq_products_slug": "SLUG_CONFLICT",
             "uq_brands_slug": "SLUG_CONFLICT",
+            "uq_categories_slug": "SLUG_CONFLICT",
+            "ck_categories_acyclic": "CATEGORY_CYCLE",
             "uq_skus_sku": "SKU_CONFLICT",
             "uq_skus_barcode": "SKU_CONFLICT",
         }
