@@ -10,7 +10,16 @@ from app.management.container import main
 
 
 @pytest.mark.parametrize(
-    "operation", ["serve", "migrate", "check", "create-admin", "cleanup-sessions", "seed-catalog"]
+    "operation",
+    [
+        "serve",
+        "migrate",
+        "check",
+        "create-admin",
+        "cleanup-sessions",
+        "seed-catalog",
+        "expire-orders",
+    ],
 )
 def test_container_command_uses_internal_database_address_and_encoded_password(
     operation: str,
@@ -46,6 +55,7 @@ def test_container_command_uses_internal_database_address_and_encoded_password(
             "create-admin": ["-m", "app.management.create_admin"],
             "cleanup-sessions": ["-m", "app.management.cleanup_sessions"],
             "seed-catalog": ["-m", "app.management.seed_catalog"],
+            "expire-orders": ["-m", "app.management.expire_orders"],
         }
         assert captured[1:] == expected[operation]
         assert os.environ["TEST_DATABASE_URL"] == "previous-test-database"
@@ -90,6 +100,17 @@ def test_cleanup_forwards_only_validated_batch_size(
         "--batch-size",
         batch_size,
     ]
+
+
+def test_expiration_forwards_the_one_shot_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"):
+        monkeypatch.setenv(name, "midori")
+    captured: list[str] = []
+    monkeypatch.setattr(
+        "app.management.container.os.execv", lambda path, arguments: captured.extend(arguments)
+    )
+    main(["expire-orders", "--once"])
+    assert captured == [sys.executable, "-m", "app.management.expire_orders", "--once"]
 
 
 @pytest.mark.parametrize(

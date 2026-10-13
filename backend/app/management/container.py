@@ -46,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     seed = operations.add_parser("seed-catalog", help="Append local catalog fixtures")
     seed.add_argument("--products", type=parse_product_count, help="Dataset size (default: 60)")
+    expiration = operations.add_parser("expire-orders", help="Run reservation expiration")
+    expiration.add_argument("--once", action="store_true", help="Run one bounded pass")
     arguments = parser.parse_args(argv)
     operation = arguments.operation
     try:
@@ -61,6 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         "create-admin": ["-m", "app.management.create_admin"],
         "cleanup-sessions": ["-m", "app.management.cleanup_sessions"],
         "seed-catalog": ["-m", "app.management.seed_catalog"],
+        "expire-orders": ["-m", "app.management.expire_orders"],
     }
     if operation == "cleanup-sessions" and arguments.batch_size is not None:
         commands[operation].extend(["--batch-size", str(arguments.batch_size)])
@@ -68,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
         commands[operation].extend(["--products", str(arguments.products)])
     if operation == "check":
         os.environ["TEST_DATABASE_URL"] = os.environ["DATABASE_URL"]
+    if operation == "expire-orders" and arguments.once:
+        commands[operation].append("--once")
     os.execv(sys.executable, [sys.executable, *commands[operation]])
 
 

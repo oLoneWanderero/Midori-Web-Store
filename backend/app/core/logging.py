@@ -17,6 +17,8 @@ EVENT_FIELDS: dict[str, tuple[str, ...]] = {
     "admin_bootstrap_failed": ("exception_type",),
     "admin_bootstrap_completed": (),
     "database_unavailable": ("exception_type", "request_id"),
+    "orders_expired": ("count",),
+    "order_expiration_failed": ("exception_type",),
 }
 
 
