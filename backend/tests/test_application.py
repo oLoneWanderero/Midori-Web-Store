@@ -43,6 +43,8 @@ def test_development_docs_and_schema() -> None:
             "/api/v1/cart/items",
             "/api/v1/cart/items/{sku_id}",
             "/api/v1/checkout/preview",
+            "/api/v1/orders",
+            "/api/v1/orders/public/{public_id}",
         }
         assert client.get("/").status_code == 404
 

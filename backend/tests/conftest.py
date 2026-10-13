@@ -39,6 +39,9 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "LOGIN_WINDOW_SECONDS",
         "GUEST_SESSION_COOKIE_NAME",
         "GUEST_SESSION_EXPIRE_HOURS",
+        "ORDER_INITIAL_RESERVATION_HOURS",
+        "ORDER_LOOKUP_LIMIT",
+        "ORDER_LOOKUP_WINDOW_SECONDS",
         "CSRF_COOKIE_NAME",
     ):
         monkeypatch.delenv(name, raising=False)

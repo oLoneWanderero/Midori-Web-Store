@@ -34,6 +34,12 @@ function dateTimeFormatter(timeZone?: string) {
   return formatter
 }
 
-export const formatOrderMoney = (value: string) => currency.format(Number(value))
+export function formatOrderMoney(value: string) {
+  const [rubles = '0', kopecks = '00'] = value.split('.')
+  return currency
+    .formatToParts(BigInt(rubles))
+    .map((part) => (part.type === 'fraction' ? kopecks : part.value))
+    .join('')
+}
 export const formatOrderDateTime = (value: string, timeZone?: string) =>
   dateTimeFormatter(timeZone).format(new Date(value))

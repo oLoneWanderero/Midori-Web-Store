@@ -30,10 +30,11 @@ def category_ancestors_query(category_id: int) -> Select[tuple[int]]:
     return select(ancestors.c.id)
 
 
-def lock_catalog_item(session: Session, sku_id: int) -> None:
+def lock_catalog_item(session: Session, sku_id: int, *, for_reservation: bool = False) -> None:
     # Lock inactive rows too; visibility is rechecked after every relevant lock is held.
     # Order: product, SKU, brand, ancestors by ID, inventory. Locks are shared so
     # independent carts can check the same stock without blocking each other.
+    # Reservations take the exclusive inventory lock immediately, avoiding lock upgrades.
     product = session.scalar(
         select(Product)
         .join(Sku, Sku.product_id == Product.id)
@@ -70,7 +71,9 @@ def lock_catalog_item(session: Session, sku_id: int) -> None:
         raise unavailable()
 
     inventory_id = session.scalar(
-        select(Inventory.sku_id).where(Inventory.sku_id == sku_id).with_for_update(read=True)
+        select(Inventory.sku_id)
+        .where(Inventory.sku_id == sku_id)
+        .with_for_update(read=not for_reservation)
     )
     if inventory_id is None:
         # Do not accept a newly inserted balance that this transaction has not locked.

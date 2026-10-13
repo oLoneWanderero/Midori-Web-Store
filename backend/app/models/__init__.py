@@ -18,6 +18,7 @@ from app.models.order import OrderItem as OrderItem
 from app.models.order import OrderStatus as OrderStatus
 from app.models.order import OrderStatusHistory as OrderStatusHistory
 from app.models.order import PaymentStatus as PaymentStatus
+from app.models.order_lookup_rate_limit import OrderLookupRateLimit as OrderLookupRateLimit
 from app.models.user import User as User
 from app.models.user import UserRole as UserRole
 from app.models.user import UserSession as UserSession

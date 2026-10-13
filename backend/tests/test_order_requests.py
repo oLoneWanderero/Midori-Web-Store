@@ -40,6 +40,18 @@ def test_equivalent_json_has_one_hash_and_key_is_excluded() -> None:
     )
 
 
+def test_multiline_comments_are_preserved_with_canonical_line_endings() -> None:
+    original = body()
+    first = CreateOrderRequest.model_validate(
+        {**original, "comment": " Первая строка\r\nВторая строка "}
+    )
+    second = CreateOrderRequest.model_validate(
+        {**original, "comment": "Первая строка\nВторая строка"}
+    )
+    assert first.comment == "Первая строка\nВторая строка"
+    assert request_hash(first) == request_hash(second)
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -67,6 +79,7 @@ def test_meaningful_changes_change_hash(field: str, value: object) -> None:
         ("phone", "+123"),
         ("email", "invalid"),
         ("comment", "x" * 501),
+        ("comment", "Строка\x00"),
         ("payment_method", "CARD"),
         ("items", []),
         ("items", [{"sku_id": 2, "quantity": 1}] * 2),

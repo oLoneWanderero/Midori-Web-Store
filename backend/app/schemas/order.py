@@ -25,6 +25,14 @@ def optional_text(value: object) -> object:
     return None if result == "" else result
 
 
+def normalize_comment(value: object) -> object:
+    if not isinstance(value, str):
+        return value
+    if any((ord(char) < 32 and char not in "\r\n\t") or ord(char) == 127 for char in value):
+        raise ValueError("Invalid comment characters")
+    return value.replace("\r\n", "\n").replace("\r", "\n").strip() or None
+
+
 def normalize_phone(value: object) -> object:
     if not isinstance(value, str):
         return value
@@ -46,7 +54,7 @@ class CreateOrderRequest(BaseModel):
     ]
     email: Annotated[Email | None, BeforeValidator(optional_text)] = None
     comment: Annotated[
-        str | None, Field(strict=True, max_length=500), BeforeValidator(optional_text)
+        str | None, Field(strict=True, max_length=500), BeforeValidator(normalize_comment)
     ] = None
     payment_method: Literal["PAY_ON_PICKUP"]
     items: Annotated[list[AddCartItemRequest], Field(min_length=1, max_length=1000)]

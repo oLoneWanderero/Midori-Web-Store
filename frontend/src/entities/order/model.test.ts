@@ -65,4 +65,20 @@ describe('public order model', () => {
       refetchOnWindowFocus: 'always',
     })
   })
+
+  it('checks large aggregate amounts without floating point rounding', () => {
+    const large = {
+      ...order,
+      items: Array.from({ length: 1000 }, () => ({
+        name: 'Товар',
+        quantity: 99,
+        unit_price: '9999999999.99',
+        line_total: '989999999999.01',
+      })),
+      total_quantity: 99000,
+      total: '989999999999010.00',
+    }
+    expect(parsePublicOrder(large).total).toBe(large.total)
+    expect(() => parsePublicOrder({ ...large, total: '989999999999010.01' })).toThrow()
+  })
 })

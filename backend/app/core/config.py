@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     login_window_seconds: int = Field(default=900, ge=1, le=86400)
     guest_session_cookie_name: str = "midori_guest_session"
     guest_session_expire_hours: int = Field(default=720, ge=1, le=8760)
+    order_initial_reservation_hours: int = Field(default=24, ge=1, le=8760)
+    order_lookup_limit: int = Field(default=60, ge=1, le=10000)
+    order_lookup_window_seconds: int = Field(default=60, ge=1, le=86400)
     csrf_cookie_name: str = "csrf_token"
     db_pool_size: int = Field(default=5, ge=1, le=50)
     db_max_overflow: int = Field(default=5, ge=0, le=50)
