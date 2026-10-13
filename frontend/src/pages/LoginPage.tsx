@@ -10,8 +10,9 @@ import type { LoginValues } from '../features/auth/model'
 import { readLoginNavigationState } from '../features/auth/navigation'
 import {
   applyAuthenticatedSession,
-  cancelSessionQueries,
+  beginSessionTransition,
   clearSignedOutTransition,
+  resumeSessionQueries,
 } from '../features/auth/session-cache'
 import { Button, Input, LoadingState } from '../shared/ui'
 import './auth.css'
@@ -42,7 +43,7 @@ export function LoginPage() {
     clearErrors('root')
     mutation.reset()
     try {
-      await cancelSessionQueries(queryClient)
+      await beginSessionTransition(queryClient)
       const result = await mutation.mutateAsync(values)
       reset()
       setSubmittedLogin(true)
@@ -52,6 +53,7 @@ export function LoginPage() {
         state: result.cartMerge ? { cartMerge: result.cartMerge } : null,
       })
     } catch (error) {
+      resumeSessionQueries(queryClient)
       void queryClient.invalidateQueries({ queryKey: currentUserQueryKey })
       applyAuthError(error, setError, ['email', 'password'])
     }

@@ -13,7 +13,9 @@ import type { CurrentUser } from '../entities/user/model'
 import { logout, logoutAll } from '../features/auth/model'
 import {
   cancelSessionQueries,
+  beginSessionTransition,
   clearAuthenticatedSession,
+  resumeSessionQueries,
   loadGuestCart,
   markSignedOutTransition,
 } from '../features/auth/session-cache'
@@ -176,6 +178,7 @@ export function ProfilePage() {
       })
   }
   const reconcile = async () => {
+    resumeSessionQueries(queryClient)
     try {
       const user = await getCurrentUser()
       if (!user) await finish()
@@ -184,9 +187,15 @@ export function ProfilePage() {
       void queryClient.invalidateQueries({ queryKey: currentUserQueryKey })
     }
   }
-  const logoutMutation = useMutation({ mutationFn: logout, onSuccess: finish, onError: reconcile })
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+    onMutate: () => beginSessionTransition(queryClient),
+    onSuccess: finish,
+    onError: reconcile,
+  })
   const logoutAllMutation = useMutation({
     mutationFn: logoutAll,
+    onMutate: () => beginSessionTransition(queryClient),
     onSuccess: finish,
     onError: reconcile,
   })

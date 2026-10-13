@@ -32,9 +32,11 @@ def migrate(database: Database, revision: str, *, downgrade: bool = False) -> No
 
 def snapshot(database: Database) -> list[list[tuple[object, ...]]]:
     with database.engine.connect() as connection:
+        existing = set(inspect(connection).get_table_names())
         return [
             [tuple(row) for row in connection.execute(select(table).order_by(*table.primary_key))]
             for table in Base.metadata.sorted_tables
+            if table.name in existing
         ]
 
 
@@ -110,6 +112,7 @@ def test_invariants_upgrade_downgrade_and_upgrade_preserve_all_existing_rows(
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     with database.engine.connect() as connection:
         config.attributes["connection"] = connection
+        command.upgrade(config, "head")
         command.check(config)
         primary_index = next(
             index

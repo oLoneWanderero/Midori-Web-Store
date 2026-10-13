@@ -1,12 +1,19 @@
 """Cookie authentication endpoints; services commit before credentials are issued."""
 
 from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse
 
 from app.api.dependencies import AuthenticatedUser, DatabaseSession, SessionToken
 from app.core.config import Settings
-from app.core.csrf import prepare_csrf, rotate_security_context, set_security_cookie
+from app.core.csrf import (
+    hash_guest_token,
+    prepare_csrf,
+    rotate_security_context,
+    set_security_cookie,
+    single_cookie,
+)
 from app.core.errors import error_response_docs
-from app.schemas.auth import CurrentUserResponse, LoginRequest, RegisterRequest
+from app.schemas.auth import CurrentUserResponse, LoginRequest, LoginResponse, RegisterRequest
 from app.services import auth as service
 from app.services.login_limits import consume_login_attempt
 
@@ -60,14 +67,16 @@ def register(data: RegisterRequest, session: DatabaseSession) -> Response:
 
 @router.post(
     "/login",
-    status_code=204,
-    response_class=Response,
+    response_model=LoginResponse,
     operation_id="auth_login",
     summary="Create a new user session and rotate CSRF cookies",
     description=(
         "CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; "
         "only its hash is stored. Replaces the current browser session and rotates guest/CSRF. "
-        "Read /auth/me to confirm the account. Cart merging is not implemented yet. "
+        "Atomically merges and consumes the signed guest cart and returns the account cart "
+        "with per-position outcomes. Quantities are capped by current stock and 99; "
+        "unavailable guest positions are excluded. Stock is not reserved. "
+        "Read /auth/me to confirm the account. "
         "Login attempts have shared account and peer-IP quotas, including successful attempts. "
         "An exhausted quota returns 429 with Retry-After in seconds before password verification."
     ),
@@ -87,23 +96,26 @@ def login(
         email=data.email,
         client_ip=request.client.host if request.client is not None else "unknown",
     )
-    token = service.login(
+    result = service.login(
         session,
         email=data.email,
         password=data.password.get_secret_value(),
         expire_hours=settings.session_expire_hours,
         previous_token=previous_token,
+        guest_token_hash=hash_guest_token(
+            single_cookie(request, settings.guest_session_cookie_name), settings
+        ),
     )
-    response = Response(status_code=204)
+    response = JSONResponse(result.response.model_dump(mode="json"))
     set_security_cookie(
         response,
         settings.session_cookie_name,
-        token,
+        result.token,
         settings,
         http_only=True,
         max_age=settings.session_expire_hours * 3600,
     )
-    rotate_security_context(response, settings, token)
+    rotate_security_context(response, settings, result.token)
     return response
 
 

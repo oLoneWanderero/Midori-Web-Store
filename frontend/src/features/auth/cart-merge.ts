@@ -8,7 +8,7 @@ export type CartMergeSummary = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const count = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 999
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
 export function parseCartMergeSummary(value: unknown): CartMergeSummary {
   if (

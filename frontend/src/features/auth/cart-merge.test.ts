@@ -22,8 +22,31 @@ describe('cart merge summary', () => {
     { guest_item_count: 2, merged_item_count: 1, adjusted_item_count: 0, removed_item_count: 0 },
     { guest_item_count: -1, merged_item_count: 0, adjusted_item_count: 0, removed_item_count: 0 },
     { guest_item_count: 1, merged_item_count: '1', adjusted_item_count: 0, removed_item_count: 0 },
+    {
+      guest_item_count: 1.5,
+      merged_item_count: 1.5,
+      adjusted_item_count: 0,
+      removed_item_count: 0,
+    },
+    {
+      guest_item_count: 2 ** 53,
+      merged_item_count: 2 ** 53,
+      adjusted_item_count: 0,
+      removed_item_count: 0,
+    },
   ])('rejects a malformed or inconsistent server summary', (value) => {
     expect(() => parseCartMergeSummary(value)).toThrow()
+  })
+
+  it('accepts server position counts above the old mock limit', () => {
+    expect(
+      parseCartMergeSummary({
+        guest_item_count: 1000,
+        merged_item_count: 999,
+        adjusted_item_count: 1,
+        removed_item_count: 0,
+      }).guestItemCount,
+    ).toBe(1000)
   })
 
   it('ignores an empty or untrusted navigation summary', () => {

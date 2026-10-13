@@ -17,8 +17,10 @@ const currency = new Intl.NumberFormat('ru-RU', {
 
 function CartItemRow({ item }: { item: CartItem }) {
   const [imageFailed, setImageFailed] = useState(false)
-  const update = useCartMutation((quantity: number) => updateCartItem(item.sku_id, quantity))
-  const remove = useCartMutation(() => removeCartItem(item.sku_id))
+  const update = useCartMutation((quantity: number, signal) =>
+    updateCartItem(item.sku_id, quantity, signal),
+  )
+  const remove = useCartMutation((_variables, signal) => removeCartItem(item.sku_id, signal))
   const busy = update.isPending || remove.isPending
   const quantityConflict = update.error instanceof ApiError && update.error.status === 409
   const networkFailure =
@@ -107,7 +109,7 @@ function CartItemRow({ item }: { item: CartItem }) {
 
 export function CartPage() {
   const cart = useQuery(cartQuery)
-  const clear = useCartMutation(() => clearCart())
+  const clear = useCartMutation((_variables, signal) => clearCart(signal))
   const clearNetworkFailure =
     clear.error instanceof ApiError && clear.error.code === 'NETWORK_ERROR'
 

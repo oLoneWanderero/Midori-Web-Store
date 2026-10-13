@@ -25,7 +25,7 @@ const positiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim()
 const money = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{1,10}\.\d{2}$/.test(value)
+  typeof value === 'string' && /^\d+\.\d{2}$/.test(value)
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 function invalid(): never {
@@ -94,13 +94,25 @@ export const cartQuery = queryOptions({
   queryFn: async ({ signal }) => parseCart(await api.request('/cart', { signal })),
 })
 
-async function changeCart(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) {
-  return parseCart(await api.request(path, { method, ...(body === undefined ? {} : { body }) }))
+async function changeCart(
+  path: string,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  body?: unknown,
+  signal?: AbortSignal,
+) {
+  return parseCart(
+    await api.request(path, {
+      method,
+      ...(body === undefined ? {} : { body }),
+      ...(signal ? { signal } : {}),
+    }),
+  )
 }
 
-export const addCartItem = (skuId: number, quantity: number) =>
-  changeCart('/cart/items', 'POST', { sku_id: skuId, quantity })
-export const updateCartItem = (skuId: number, quantity: number) =>
-  changeCart(`/cart/items/${skuId}`, 'PATCH', { quantity })
-export const removeCartItem = (skuId: number) => changeCart(`/cart/items/${skuId}`, 'DELETE')
-export const clearCart = () => changeCart('/cart', 'DELETE')
+export const addCartItem = (skuId: number, quantity: number, signal?: AbortSignal) =>
+  changeCart('/cart/items', 'POST', { sku_id: skuId, quantity }, signal)
+export const updateCartItem = (skuId: number, quantity: number, signal?: AbortSignal) =>
+  changeCart(`/cart/items/${skuId}`, 'PATCH', { quantity }, signal)
+export const removeCartItem = (skuId: number, signal?: AbortSignal) =>
+  changeCart(`/cart/items/${skuId}`, 'DELETE', undefined, signal)
+export const clearCart = (signal?: AbortSignal) => changeCart('/cart', 'DELETE', undefined, signal)

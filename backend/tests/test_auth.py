@@ -165,7 +165,16 @@ def test_login_persists_only_hash_and_rotates_all_security_cookies_after_commit(
     old_headers = headers(client)
     old_guest = client.cookies["midori_guest_session"]
     response = login(client, email=" ANNA@EXAMPLE.COM ")
-    assert response.status_code == 204 and response.content == b""
+    assert response.status_code == 200
+    assert response.json() == {
+        "cart": {"items": [], "total_quantity": 0, "total": "0.00", "currency": "RUB"},
+        "cart_merge": {
+            "guest_item_count": 0,
+            "merged_item_count": 0,
+            "adjusted_item_count": 0,
+            "removed_item_count": 0,
+        },
+    }
     token = client.cookies["midori_session"]
     csrf = client.cookies["csrf_token"]
     assert client.cookies["midori_guest_session"] != old_guest
@@ -196,7 +205,7 @@ def test_login_persists_only_hash_and_rotates_all_security_cookies_after_commit(
 def test_session_restores_in_another_app_instance_and_reading_does_not_extend_ttl(
     client: TestClient, account: User, migrated_database: Database
 ) -> None:
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
     original = saved_sessions(migrated_database)[0]
     settings = Settings(
         database_url=migrated_database.engine.url.render_as_string(hide_password=False)
@@ -224,7 +233,7 @@ def test_production_login_and_logout_use_secure_cookies_and_configured_ttl(
         response = browser.post(
             BASE + "/login", headers=source, json={"email": EMAIL, "password": PASSWORD}
         )
-        assert response.status_code == 204
+        assert response.status_code == 200
         assert all("Secure" in header for header in response.headers.get_list("set-cookie"))
         records = saved_sessions(migrated_database)
         assert len(records) == 1 and records[0].expires_at - records[0].created_at == timedelta(
@@ -239,13 +248,13 @@ def test_production_login_and_logout_use_secure_cookies_and_configured_ttl(
 def test_repeated_login_replaces_only_the_current_browser_session(
     client: TestClient, account: User, migrated_database: Database
 ) -> None:
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
     old_token, old_csrf = client.cookies["midori_session"], client.cookies["csrf_token"]
     with migrated_database.sessions() as session:
         independent = service.login(
             session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-        )
-    assert login(client).status_code == 204
+        ).token
+    assert login(client).status_code == 200
     assert client.cookies["midori_session"] != old_token
     assert client.cookies["csrf_token"] != old_csrf
     hashes = {record.token_hash for record in saved_sessions(migrated_database)}
@@ -278,13 +287,13 @@ def test_wrong_password_and_unknown_account_share_error_and_verification_cost(
 
 def test_password_whitespace_is_significant(client: TestClient, account: User) -> None:
     assert_error(login(client, password=PASSWORD.strip()), 401, "INVALID_CREDENTIALS")
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
 
 
 def test_failed_login_does_not_destroy_an_existing_session(
     client: TestClient, account: User
 ) -> None:
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
     original = dict(client.cookies)
     assert_error(login(client, password="wrong-password"), 401, "INVALID_CREDENTIALS")
     assert dict(client.cookies) == original
@@ -308,7 +317,7 @@ def test_successful_login_rehashes_old_parameters(migrated_database: Database) -
 def test_session_expiry_is_checked_in_database_without_cleanup(
     client: TestClient, account: User, migrated_database: Database
 ) -> None:
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
     now = datetime.now(UTC)
     with migrated_database.sessions.begin() as session:
         session.execute(
@@ -317,7 +326,7 @@ def test_session_expiry_is_checked_in_database_without_cleanup(
     assert_error(client.get(BASE + "/me"), 401, "SESSION_EXPIRED")
     assert_error(client.post(BASE + "/logout-all", headers=headers(client)), 401, "SESSION_EXPIRED")
     assert len(saved_sessions(migrated_database)) == 1
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
     assert len(saved_sessions(migrated_database)) == 1
     assert client.get(BASE + "/me").status_code == 200
 
@@ -336,7 +345,7 @@ def test_missing_malformed_or_revoked_session_is_not_authenticated(
 def test_logout_revokes_only_one_device_and_rotates_guest_and_csrf(
     client: TestClient, account: User, migrated_database: Database
 ) -> None:
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
     old_token, old_guest, old_csrf = (
         client.cookies["midori_session"],
         client.cookies["midori_guest_session"],
@@ -345,7 +354,7 @@ def test_logout_revokes_only_one_device_and_rotates_guest_and_csrf(
     with migrated_database.sessions() as session:
         other_token = service.login(
             session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-        )
+        ).token
     response = client.post(BASE + "/logout", headers=headers(client))
     assert response.status_code == 204 and response.content == b""
     assert "midori_session" not in client.cookies
@@ -367,20 +376,20 @@ def test_logout_revokes_only_one_device_and_rotates_guest_and_csrf(
 def test_logout_all_revokes_every_device_of_only_the_current_account(
     client: TestClient, account: User, migrated_database: Database, password_hash: str
 ) -> None:
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
     with migrated_database.sessions.begin() as session:
         session.add(User(name="Другой", email="other@example.com", password_hash=password_hash))
     with migrated_database.sessions() as session:
         another_device = service.login(
             session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-        )
+        ).token
         other_user = service.login(
             session,
             email="other@example.com",
             password=PASSWORD,
             expire_hours=24,
             previous_token=None,
-        )
+        ).token
     current_token = client.cookies["midori_session"]
     response = client.post(BASE + "/logout-all", headers=headers(client))
     assert response.status_code == 204 and "midori_session" not in client.cookies
@@ -397,7 +406,7 @@ def test_logout_all_revokes_every_device_of_only_the_current_account(
 def test_blocked_account_cannot_login_or_use_session_but_can_logout(
     client: TestClient, account: User, migrated_database: Database
 ) -> None:
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
     with migrated_database.sessions.begin() as session:
         session.execute(update(User).where(User.id == account.id).values(is_blocked=True))
     assert_error(login(client, password="wrong-password"), 401, "INVALID_CREDENTIALS")
@@ -421,7 +430,7 @@ def test_commit_failure_never_issues_cookies_or_confirms_a_change(
     operation: str,
 ) -> None:
     if operation in {"logout", "logout-all"}:
-        assert login(client).status_code == 204
+        assert login(client).status_code == 200
     mutation_headers = headers(client)
     original = dict(client.cookies)
 
@@ -448,7 +457,7 @@ def test_auth_logs_never_contain_credentials_or_personal_fields(
     client: TestClient, account: User, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO)
-    assert login(client).status_code == 204
+    assert login(client).status_code == 200
     tokens = list(client.cookies.values())
     assert client.get(BASE + "/me").status_code == 200
     assert client.post(BASE + "/logout", headers=headers(client)).status_code == 204
@@ -480,7 +489,7 @@ def test_login_waiting_for_logout_all_creates_a_new_session_after_revocation(
     with migrated_database.sessions() as session:
         old_token = service.login(
             session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-        )
+        ).token
     reached_lock = Event()
     verify = verify_password
 
@@ -495,7 +504,7 @@ def test_login_waiting_for_logout_all_creates_a_new_session_after_revocation(
         with migrated_database.sessions() as session:
             return service.login(
                 session, email=EMAIL, password=PASSWORD, expire_hours=24, previous_token=None
-            )
+            ).token
 
     with ThreadPoolExecutor(max_workers=1) as executor, migrated_database.sessions() as revoking:
         assert service.current_user(revoking, old_token, lock=True).id == account.id

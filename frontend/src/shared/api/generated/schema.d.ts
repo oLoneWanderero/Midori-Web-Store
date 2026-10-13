@@ -32,7 +32,7 @@ export interface paths {
     put?: never
     /**
      * Create a new user session and rotate CSRF cookies
-     * @description CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; only its hash is stored. Replaces the current browser session and rotates guest/CSRF. Read /auth/me to confirm the account. Cart merging is not implemented yet. Login attempts have shared account and peer-IP quotas, including successful attempts. An exhausted quota returns 429 with Retry-After in seconds before password verification.
+     * @description CSRF protection is required. Issues a host-only HttpOnly session cookie after commit; only its hash is stored. Replaces the current browser session and rotates guest/CSRF. Atomically merges and consumes the signed guest cart and returns the account cart with per-position outcomes. Quantities are capped by current stock and 99; unavailable guest positions are excluded. Stock is not reserved. Read /auth/me to confirm the account. Login attempts have shared account and peer-IP quotas, including successful attempts. An exhausted quota returns 429 with Retry-After in seconds before password verification.
      */
     post: operations['auth_login']
     delete?: never
@@ -118,6 +118,74 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/cart': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read the current guest or account cart
+     * @description An absent session returns an empty cart without creating cookies or business data. A supplied user session takes precedence over a guest session and must be valid. Prices and availability are read in one catalog snapshot; stock is not reserved. Unavailable positions stay visible. Availability covers the saved quantity.
+     */
+    get: operations['cart_get']
+    put?: never
+    post?: never
+    /**
+     * Clear the current cart
+     * @description Requires CSRF protection. An absent or empty cart is a successful no-op.
+     */
+    delete: operations['cart_clear']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/cart/items': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Add a SKU or increment its quantity
+     * @description Requires a signed guest session or a valid account session, and CSRF protection. Creates the cart lazily and adds to an existing quantity. Returns the complete cart after commit. Requires a published product, an active SKU, brand and category branch, and enough unreserved stock for the resulting quantity (1..99). Catalog data is locked for validation until commit. Does not reserve stock. Do not automatically retry POST.
+     */
+    post: operations['cart_add_item']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/cart/items/{sku_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Remove a cart position, including an unavailable SKU
+     * @description Requires CSRF protection. An absent position is a successful no-op.
+     */
+    delete: operations['cart_remove_item']
+    options?: never
+    head?: never
+    /**
+     * Set the absolute quantity of an existing cart position
+     * @description Requires CSRF protection. Validates the new absolute quantity (1..99), product visibility and unreserved stock under catalog locks held until commit. A reduction can restore availability when stock has fallen. Conflicts leave the cart unchanged. Returns current prices and totals without reserving stock.
+     */
+    patch: operations['cart_set_quantity']
+    trace?: never
+  }
   '/api/v1/categories': {
     parameters: {
       query?: never
@@ -132,6 +200,26 @@ export interface paths {
     get: operations['categories_list']
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/checkout/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Calculate the current cart before placing a preorder
+     * @description Requires CSRF protection and a signed guest or valid account session. Ownership comes only from cookies; the optional JSON body must be empty or null. Reads saved quantities, current prices and availability in one SQL snapshot. Unavailable positions remain visible with available=false; an empty cart returns 200. Does not change the cart, create an order, reserve stock or pin catalog rows. The result does not guarantee prices or availability at order creation.
+     */
+    post: operations['checkout_preview']
     delete?: never
     options?: never
     head?: never
@@ -257,6 +345,73 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** AddCartItemRequest */
+    AddCartItemRequest: {
+      /** Quantity */
+      quantity: number
+      /** Sku Id */
+      sku_id: number
+    }
+    /** CartItemResponse */
+    CartItemResponse: {
+      /** Available */
+      available: boolean
+      /** Image Url */
+      image_url: string | null
+      /** Line Total */
+      line_total: string
+      /** Name */
+      name: string
+      /** Product Slug */
+      product_slug: string
+      /** Quantity */
+      quantity: number
+      /** Sku Id */
+      sku_id: number
+      /** Unit Price */
+      unit_price: string
+    }
+    /**
+     * CartMergeSummary
+     * @description Each guest position has exactly one outcome, regardless of its quantity.
+     */
+    CartMergeSummary: {
+      /**
+       * Adjusted Item Count
+       * @default 0
+       */
+      adjusted_item_count: number
+      /**
+       * Guest Item Count
+       * @default 0
+       */
+      guest_item_count: number
+      /**
+       * Merged Item Count
+       * @default 0
+       */
+      merged_item_count: number
+      /**
+       * Removed Item Count
+       * @default 0
+       */
+      removed_item_count: number
+    }
+    /** CartResponse */
+    CartResponse: {
+      /**
+       * Currency
+       * @default RUB
+       * @constant
+       */
+      currency: 'RUB'
+      /** Items */
+      items: components['schemas']['CartItemResponse'][]
+      /** Total */
+      total: string
+      /** Total Quantity */
+      total_quantity: number
+    }
     /** CategoriesResponse */
     CategoriesResponse: {
       /** Items */
@@ -275,6 +430,8 @@ export interface components {
       /** Slug */
       slug: string
     }
+    /** CheckoutPreviewRequest */
+    CheckoutPreviewRequest: Record<string, never>
     /** CurrentUserResponse */
     CurrentUserResponse: {
       /** Email */
@@ -333,6 +490,11 @@ export interface components {
        * Format: password
        */
       password: string
+    }
+    /** LoginResponse */
+    LoginResponse: {
+      cart: components['schemas']['CartResponse']
+      cart_merge: components['schemas']['CartMergeSummary']
     }
     /**
      * NetUnit
@@ -475,6 +637,11 @@ export interface components {
        */
       password: string
     }
+    /** SetCartQuantityRequest */
+    SetCartQuantityRequest: {
+      /** Quantity */
+      quantity: number
+    }
     /**
      * UserRole
      * @enum {string}
@@ -576,11 +743,13 @@ export interface operations {
         }
       }
       /** @description Successful Response */
-      204: {
+      200: {
         headers: {
           [name: string]: unknown
         }
-        content?: never
+        content: {
+          'application/json': components['schemas']['LoginResponse']
+        }
       }
       /** @description Invalid email or password */
       401: {
@@ -917,6 +1086,426 @@ export interface operations {
       }
     }
   }
+  cart_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CartResponse']
+        }
+      }
+      /** @description The supplied user session is invalid or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or session/CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  cart_clear: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CartResponse']
+        }
+      }
+      /** @description The supplied user session is invalid or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or session/CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  cart_add_item: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AddCartItemRequest']
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CartResponse']
+        }
+      }
+      /** @description The supplied user session is invalid or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or session/CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description SKU_UNAVAILABLE or QUANTITY_CONFLICT; the cart is unchanged */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  cart_remove_item: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        sku_id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CartResponse']
+        }
+      }
+      /** @description The supplied user session is invalid or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or session/CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  cart_set_quantity: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        sku_id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetCartQuantityRequest']
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CartResponse']
+        }
+      }
+      /** @description The supplied user session is invalid or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or session/CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The position is absent from this cart */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description SKU_UNAVAILABLE or QUANTITY_CONFLICT; the cart is unchanged */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
   categories_list: {
     parameters: {
       query?: never
@@ -944,6 +1533,85 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CategoriesResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  checkout_preview: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['CheckoutPreviewRequest'] | null
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CartResponse']
+        }
+      }
+      /** @description The supplied user session is invalid or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or session/CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
         }
       }
       /** @description Request validation failed */
