@@ -11,7 +11,8 @@ class AccountHeadersMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "")
         private = scope["type"] == "http" and (
-            path == "/api/v1/me" or path.startswith(("/api/v1/me/", "/api/v1/staff/"))
+            path == "/api/v1/me"
+            or path.startswith(("/api/v1/me/", "/api/v1/staff/", "/api/v1/admin/"))
         )
 
         async def send_private(message: Message) -> None:

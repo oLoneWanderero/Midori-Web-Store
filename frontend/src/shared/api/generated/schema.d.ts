@@ -1,6 +1,143 @@
 // Generated from backend/openapi.json by npm run api:types. Do not edit manually.
 
 export interface paths {
+  '/api/v1/admin/categories': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Categories */
+    get: operations['categories_api_v1_admin_categories_get']
+    put?: never
+    /** Create Category */
+    post: operations['create_category_api_v1_admin_categories_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/categories/{category_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Update Category */
+    put: operations['update_category_api_v1_admin_categories__category_id__put']
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/categories/{category_id}/archive': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Archive Category */
+    post: operations['archive_category_api_v1_admin_categories__category_id__archive_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/categories/{category_id}/restore': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Restore Category */
+    post: operations['restore_category_api_v1_admin_categories__category_id__restore_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/users': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Users */
+    get: operations['users_api_v1_admin_users_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/users/{user_id}/block': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Block User */
+    post: operations['block_user_api_v1_admin_users__user_id__block_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/users/{user_id}/role': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /** Change Role */
+    patch: operations['change_role_api_v1_admin_users__user_id__role_patch']
+    trace?: never
+  }
+  '/api/v1/admin/users/{user_id}/unblock': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Unblock User */
+    post: operations['unblock_user_api_v1_admin_users__user_id__unblock_post']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/auth/csrf': {
     parameters: {
       query?: never
@@ -986,6 +1123,57 @@ export interface components {
       /** Reason */
       reason: string
     }
+    /** AdminCategoryList */
+    AdminCategoryList: {
+      /** Items */
+      items: components['schemas']['AdminCategoryResponse'][]
+    }
+    /** AdminCategoryResponse */
+    AdminCategoryResponse: {
+      /** Active Children Count */
+      active_children_count: number
+      /** Description */
+      description: string | null
+      /** Id */
+      id: number
+      /** Is Active */
+      is_active: boolean
+      /** Name */
+      name: string
+      /** Parent Id */
+      parent_id: number | null
+      /** Product Count */
+      product_count: number
+      /** Slug */
+      slug: string
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string
+    }
+    /** AdminUserResponse */
+    AdminUserResponse: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /** Email */
+      email: string
+      /** Id */
+      id: number
+      /** Is Blocked */
+      is_blocked: boolean
+      /** Name */
+      name: string
+      role: components['schemas']['UserRole']
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string
+    }
     /** BrandInput */
     BrandInput: {
       /** Description */
@@ -1090,6 +1278,17 @@ export interface components {
     CategoriesResponse: {
       /** Items */
       items: components['schemas']['CategoryResponse'][]
+    }
+    /** CategoryInput */
+    CategoryInput: {
+      /** Description */
+      description?: string | null
+      /** Name */
+      name: string
+      /** Parent Id */
+      parent_id: number | null
+      /** Slug */
+      slug: string
     }
     /** CategoryResponse */
     CategoryResponse: {
@@ -1578,6 +1777,17 @@ export interface components {
       /** Total Quantity */
       total_quantity: number
     }
+    /** StaffPage[AdminUserResponse] */
+    StaffPage_AdminUserResponse_: {
+      /** Items */
+      items: components['schemas']['AdminUserResponse'][]
+      /** Page */
+      page: number
+      /** Page Size */
+      page_size: number
+      /** Total */
+      total: number
+    }
     /** StaffPage[BrandResponse] */
     StaffPage_BrandResponse_: {
       /** Items */
@@ -1761,6 +1971,10 @@ export interface components {
      * @enum {string}
      */
     UserRole: 'CUSTOMER' | 'STAFF' | 'ADMIN'
+    /** UserRoleInput */
+    UserRoleInput: {
+      role: components['schemas']['UserRole']
+    }
     /** WriteOffStockInput */
     WriteOffStockInput: {
       /** Quantity */
@@ -1777,6 +1991,925 @@ export interface components {
 }
 export type $defs = Record<string, never>
 export interface operations {
+  categories_api_v1_admin_categories_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AdminCategoryList']
+        }
+      }
+      /** @description A valid session is required */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Administrator access or CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested category or user does not exist */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Category dependencies or protected administrator access */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  create_category_api_v1_admin_categories_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CategoryInput']
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AdminCategoryResponse']
+        }
+      }
+      /** @description A valid session is required */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Administrator access or CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested category or user does not exist */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Category dependencies or protected administrator access */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  update_category_api_v1_admin_categories__category_id__put: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        category_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CategoryInput']
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AdminCategoryResponse']
+        }
+      }
+      /** @description A valid session is required */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Administrator access or CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested category or user does not exist */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Category dependencies or protected administrator access */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  archive_category_api_v1_admin_categories__category_id__archive_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        category_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['CancelAccountOrderRequest'] | null
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AdminCategoryResponse']
+        }
+      }
+      /** @description A valid session is required */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Administrator access or CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested category or user does not exist */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Category dependencies or protected administrator access */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  restore_category_api_v1_admin_categories__category_id__restore_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        category_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['CancelAccountOrderRequest'] | null
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AdminCategoryResponse']
+        }
+      }
+      /** @description A valid session is required */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Administrator access or CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested category or user does not exist */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Category dependencies or protected administrator access */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  users_api_v1_admin_users_get: {
+    parameters: {
+      query?: {
+        page?: number
+        page_size?: number
+        q?: string
+        role?: components['schemas']['UserRole'] | null
+        status?: ('active' | 'blocked') | null
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['StaffPage_AdminUserResponse_']
+        }
+      }
+      /** @description A valid session is required */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Administrator access or CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested category or user does not exist */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Category dependencies or protected administrator access */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  block_user_api_v1_admin_users__user_id__block_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        user_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['CancelAccountOrderRequest'] | null
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AdminUserResponse']
+        }
+      }
+      /** @description A valid session is required */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Administrator access or CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested category or user does not exist */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Category dependencies or protected administrator access */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  change_role_api_v1_admin_users__user_id__role_patch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        user_id: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserRoleInput']
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AdminUserResponse']
+        }
+      }
+      /** @description A valid session is required */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Administrator access or CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested category or user does not exist */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Category dependencies or protected administrator access */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  unblock_user_api_v1_admin_users__user_id__unblock_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        user_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['CancelAccountOrderRequest'] | null
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AdminUserResponse']
+        }
+      }
+      /** @description A valid session is required */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Administrator access or CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The requested category or user does not exist */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Category dependencies or protected administrator access */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
   auth_csrf: {
     parameters: {
       query?: never

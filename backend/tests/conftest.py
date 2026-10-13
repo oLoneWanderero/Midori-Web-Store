@@ -16,7 +16,7 @@ from sqlalchemy.engine import make_url
 from app.core.config import Settings, get_settings
 from app.db.session import Database
 
-pytest_plugins = ("catalog_test_helpers",)
+pytest_plugins = ("catalog_test_helpers", "admin_helpers")
 
 
 @pytest.fixture(autouse=True)

@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.account_orders import router as account_orders_router
+from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.cart import router as cart_router
 from app.api.v1.categories import router as categories_router
@@ -20,6 +21,7 @@ router.include_router(health_router)
 router.include_router(auth_router)
 router.include_router(profile_router)
 router.include_router(account_orders_router)
+router.include_router(admin_router)
 router.include_router(staff_orders_router)
 router.include_router(staff_catalog_router)
 router.include_router(staff_images_router)
