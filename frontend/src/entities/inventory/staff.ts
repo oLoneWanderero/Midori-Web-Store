@@ -1,46 +1,15 @@
+import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 import { privateQueryKey } from '../../shared/api/query-scopes'
 
 export const stockMovementTypes = ['RECEIPT', 'SALE', 'WRITE_OFF', 'ADJUSTMENT'] as const
-export type StockMovementType = (typeof stockMovementTypes)[number]
+export type StockMovementType = Schema<'StockMovementType'>
 
-export type StaffInventoryItem = {
-  sku_id: number
-  product_id: number
-  product_name: string
-  product_slug: string
-  image_url: string | null
-  article: string
-  is_active: boolean
-  on_hand: number
-  reserved: number
-  available: number
-  updated_at: string
-}
-
-export type StaffInventoryPage = {
-  items: StaffInventoryItem[]
-  total: number
-  page: number
-  page_size: number
-}
-export type StaffStockMovement = {
-  id: number
-  sku_id: number
-  type: StockMovementType
-  quantity: number
-  employee_name: string
-  order_id: number | null
-  reason: string
-  created_at: string
-}
-export type StaffStockMovementPage = {
-  items: StaffStockMovement[]
-  total: number
-  page: number
-  page_size: number
-}
+export type StaffInventoryItem = Schema<'StaffInventoryResponse'>
+export type StaffInventoryPage = Schema<'StaffPage_StaffInventoryResponse_'>
+export type StaffStockMovement = Schema<'StockMovementResponse'>
+export type StaffStockMovementPage = Schema<'StaffPage_StockMovementResponse_'>
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -189,7 +158,10 @@ export const staffInventoryDetailQuery = (skuId: string) =>
       if (!/^[1-9]\d{0,18}$/.test(skuId))
         throw new ApiError('INVENTORY_NOT_FOUND', 'Складская позиция не найдена.', 404)
       const item = parseStaffInventoryItem(
-        await api.request(`/staff/inventory/${skuId}`, { signal }),
+        await api.request('/staff/inventory/{sku_id}', {
+          params: { sku_id: String(skuId) },
+          signal,
+        }),
       )
       if (String(item.sku_id) !== skuId) return invalid()
       return item
@@ -202,7 +174,8 @@ export const staffStockMovementsQuery = (skuId: number, page: number, pageSize =
     queryKey: [...staffInventoryQueryKey, 'movements', skuId, { page, pageSize }] as const,
     queryFn: async ({ signal }) =>
       parseStaffStockMovementPage(
-        await api.request(`/staff/inventory/${skuId}/movements`, {
+        await api.request('/staff/inventory/{sku_id}/movements', {
+          params: { sku_id: String(skuId) },
           query: new URLSearchParams({ page: String(page), page_size: String(pageSize) }),
           signal,
         }),
@@ -215,7 +188,8 @@ export const staffStockMovementsQuery = (skuId: number, page: number, pageSize =
 
 export async function receiveStock(skuId: number, quantity: number, comment: string) {
   return parseStaffInventoryItem(
-    await api.request(`/staff/inventory/${skuId}/receive`, {
+    await api.request('/staff/inventory/{sku_id}/receive', {
+      params: { sku_id: String(skuId) },
       method: 'POST',
       body: { quantity, comment },
     }),
@@ -224,7 +198,8 @@ export async function receiveStock(skuId: number, quantity: number, comment: str
 
 export async function writeOffStock(skuId: number, quantity: number, reason: string) {
   return parseStaffInventoryItem(
-    await api.request(`/staff/inventory/${skuId}/write-off`, {
+    await api.request('/staff/inventory/{sku_id}/write-off', {
+      params: { sku_id: String(skuId) },
       method: 'POST',
       body: { quantity, reason },
     }),
@@ -233,7 +208,8 @@ export async function writeOffStock(skuId: number, quantity: number, reason: str
 
 export async function adjustStock(skuId: number, actualOnHand: number, reason: string) {
   return parseStaffInventoryItem(
-    await api.request(`/staff/inventory/${skuId}/adjust`, {
+    await api.request('/staff/inventory/{sku_id}/adjust', {
+      params: { sku_id: String(skuId) },
       method: 'POST',
       body: { actual_on_hand: actualOnHand, reason },
     }),

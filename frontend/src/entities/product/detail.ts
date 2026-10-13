@@ -125,5 +125,5 @@ export const productDetailQuery = (slug: string) =>
   queryOptions({
     queryKey: ['products', 'detail', slug],
     queryFn: async ({ signal }) =>
-      parseProductDetail(await api.request(`/products/${slug}`, { signal })),
+      parseProductDetail(await api.request('/products/{slug}', { params: { slug }, signal })),
   })

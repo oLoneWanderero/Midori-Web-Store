@@ -16,13 +16,13 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/check-production.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "api:export": "node scripts/export-openapi.mjs",
     "api:types": "node scripts/generate-api.mjs",
     "api:generate": "npm run api:export && npm run api:types",
     "api:check": "npm run api:export -- --check && npm run api:types -- --check",
-    "check": "npm run api:types -- --check && prettier --check . && tsc -b --pretty false && eslint . --max-warnings 0 && vitest run && vite build"
+    "check": "npm run api:types -- --check && prettier --check . && tsc -b --pretty false && eslint . --max-warnings 0 && vitest run && vite build && node scripts/check-production.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.9.1",

@@ -16,26 +16,27 @@ export const staffProductFormSchema = z.object({
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
     'Используйте строчные латинские буквы, цифры и дефисы.',
   ),
-  description: required('Описание', 5000),
+  description: z.string().trim().max(5000, 'Описание слишком длинное.'),
   category_id: z
     .string()
     .trim()
     .min(1, 'Выберите категорию.')
     .regex(/^\d+$/, 'Выберите категорию.'),
   brand_id: z.string().trim().min(1, 'Выберите бренд.').regex(/^\d+$/, 'Выберите бренд.'),
-  country_of_origin: required('Страна происхождения', 100),
-  manufacturer: required('Производитель', 200),
-  ingredients: required('Состав и материалы', 5000),
+  country_of_origin: required('Страна происхождения', 2)
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, 'Введите код страны из двух букв, например JP.'),
+  manufacturer: z.string().trim().max(200, 'Название производителя слишком длинное.'),
+  ingredients: z.string().trim().max(5000, 'Состав слишком длинный.'),
   sku: required('Артикул', 100),
   barcode: z
     .string()
     .trim()
     .max(64, 'Штрихкод слишком длинный.')
     .regex(/^$|^[0-9A-Za-z-]+$/, 'Проверьте штрихкод.'),
-  net_quantity: required('Количество в упаковке', 20).regex(
-    /^(?:0|[1-9]\d{0,7})(?:[.,]\d{1,3})?$/,
-    'Введите положительное число.',
-  ),
+  net_quantity: required('Количество в упаковке', 20)
+    .regex(/^(?:0|[1-9]\d{0,7})(?:[.,]\d{1,3})?$/, 'Введите положительное число.')
+    .refine((value) => Number(value.replace(',', '.')) > 0, 'Введите число больше нуля.'),
   net_unit: z.enum(staffProductUnits, { error: 'Выберите единицу измерения.' }),
   price: required('Цена', 20).regex(
     /^(?:0|[1-9]\d{0,9})(?:[.,]\d{1,2})?$/,
@@ -79,7 +80,10 @@ export function staffProductValues(product: StaffProduct): StaffProductFormValue
   }
 }
 
-export function staffProductInput(values: StaffProductFormValues): StaffProductInput {
+export function staffProductInput(
+  values: StaffProductFormValues,
+  characteristics: Record<string, string> = {},
+): StaffProductInput {
   const money = Number(values.price.replace(',', '.')).toFixed(2)
   return {
     name: values.name.trim(),
@@ -90,6 +94,7 @@ export function staffProductInput(values: StaffProductFormValues): StaffProductI
     country_of_origin: values.country_of_origin.trim(),
     manufacturer: values.manufacturer.trim(),
     ingredients: values.ingredients.trim(),
+    characteristics: { ...characteristics },
     sku: {
       sku: values.sku.trim(),
       barcode: values.barcode.trim() || null,

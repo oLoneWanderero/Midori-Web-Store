@@ -28,7 +28,7 @@ async function fillNewProduct() {
   await userEvent.type(screen.getByLabelText('Адрес товара'), 'face-mask-hikari')
   await userEvent.selectOptions(screen.getByLabelText('Категория'), '2')
   await userEvent.selectOptions(screen.getByLabelText('Бренд'), '1')
-  await userEvent.type(screen.getByLabelText('Страна происхождения'), 'Япония')
+  await userEvent.type(screen.getByLabelText('Страна происхождения'), 'JP')
   await userEvent.type(screen.getByLabelText('Производитель'), 'Hikari Labs')
   await userEvent.type(
     screen.getByLabelText('Описание'),

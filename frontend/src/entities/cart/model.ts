@@ -1,23 +1,9 @@
+import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 
-export type CartItem = {
-  sku_id: number
-  product_slug: string
-  name: string
-  image_url: string | null
-  quantity: number
-  unit_price: string
-  line_total: string
-  available: boolean
-}
-
-export type Cart = {
-  items: CartItem[]
-  total_quantity: number
-  total: string
-  currency: 'RUB'
-}
+export type CartItem = Schema<'CartItemResponse'>
+export type Cart = Schema<'CartResponse'>
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -94,25 +80,33 @@ export const cartQuery = queryOptions({
   queryFn: async ({ signal }) => parseCart(await api.request('/cart', { signal })),
 })
 
-async function changeCart(
-  path: string,
-  method: 'POST' | 'PATCH' | 'DELETE',
-  body?: unknown,
-  signal?: AbortSignal,
-) {
+export async function addCartItem(skuId: number, quantity: number, signal?: AbortSignal) {
   return parseCart(
-    await api.request(path, {
-      method,
-      ...(body === undefined ? {} : { body }),
-      ...(signal ? { signal } : {}),
+    await api.request('/cart/items', { method: 'POST', body: { sku_id: skuId, quantity }, signal }),
+  )
+}
+
+export async function updateCartItem(skuId: number, quantity: number, signal?: AbortSignal) {
+  return parseCart(
+    await api.request('/cart/items/{sku_id}', {
+      method: 'PATCH',
+      params: { sku_id: skuId },
+      body: { quantity },
+      signal,
     }),
   )
 }
 
-export const addCartItem = (skuId: number, quantity: number, signal?: AbortSignal) =>
-  changeCart('/cart/items', 'POST', { sku_id: skuId, quantity }, signal)
-export const updateCartItem = (skuId: number, quantity: number, signal?: AbortSignal) =>
-  changeCart(`/cart/items/${skuId}`, 'PATCH', { quantity }, signal)
-export const removeCartItem = (skuId: number, signal?: AbortSignal) =>
-  changeCart(`/cart/items/${skuId}`, 'DELETE', undefined, signal)
-export const clearCart = (signal?: AbortSignal) => changeCart('/cart', 'DELETE', undefined, signal)
+export async function removeCartItem(skuId: number, signal?: AbortSignal) {
+  return parseCart(
+    await api.request('/cart/items/{sku_id}', {
+      method: 'DELETE',
+      params: { sku_id: skuId },
+      signal,
+    }),
+  )
+}
+
+export async function clearCart(signal?: AbortSignal) {
+  return parseCart(await api.request('/cart', { method: 'DELETE', signal }))
+}

@@ -245,7 +245,10 @@ export function StaffProductEditorPage() {
   }
   const save = useMutation({
     mutationFn: async (values: StaffProductFormValues) => {
-      let next = await saveStaffProduct(staffProductInput(values), product.data?.id)
+      let next = await saveStaffProduct(
+        staffProductInput(values, product.data?.characteristics),
+        product.data?.id,
+      )
       if (!product.data && files.length > 0) next = await uploadStaffProductImages(next.id, files)
       return next
     },
@@ -405,6 +408,7 @@ export function StaffProductEditorPage() {
             </Select>
             <Input
               label="Страна происхождения"
+              placeholder="Код страны, например JP"
               error={form.formState.errors.country_of_origin?.message}
               {...form.register('country_of_origin')}
             />

@@ -1624,10 +1624,10 @@ export interface components {
       /** Barcode */
       barcode?: string | null
       /** Net Quantity */
-      net_quantity: number | string
+      net_quantity: string
       net_unit: components['schemas']['NetUnit']
       /** Price */
-      price: number | string
+      price: string
       /** Sku */
       sku: string
     }

@@ -1,3 +1,4 @@
+import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 
@@ -9,25 +10,10 @@ export const orderStatuses = [
   'CANCELLED',
   'EXPIRED',
 ] as const
-export type OrderStatus = (typeof orderStatuses)[number]
+export type OrderStatus = Schema<'OrderStatus'>
 
-export type PublicOrderItem = {
-  name: string
-  quantity: number
-  unit_price: string
-  line_total: string
-}
-
-export type PublicOrder = {
-  public_id: string
-  status: OrderStatus
-  created_at: string
-  reserved_until: string | null
-  items: PublicOrderItem[]
-  total_quantity: number
-  total: string
-  currency: 'RUB'
-}
+export type PublicOrderItem = Schema<'PublicOrderItemResponse'>
+export type PublicOrder = Schema<'PublicOrderResponse'>
 
 const orderStatusSet = new Set<OrderStatus>(orderStatuses)
 const publicIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -116,7 +102,10 @@ export function parsePublicOrder(value: unknown): PublicOrder {
 export async function getPublicOrder(publicId: string, signal?: AbortSignal): Promise<PublicOrder> {
   if (!isPublicOrderId(publicId)) throw new ApiError('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
   const order = parsePublicOrder(
-    await api.request(`/orders/public/${publicId}`, { ...(signal ? { signal } : {}) }),
+    await api.request('/orders/public/{public_id}', {
+      params: { public_id: publicId },
+      ...(signal ? { signal } : {}),
+    }),
   )
   if (order.public_id.toLowerCase() !== publicId.toLowerCase()) return invalidOrder()
   return order

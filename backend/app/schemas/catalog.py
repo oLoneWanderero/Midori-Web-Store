@@ -27,7 +27,7 @@ Slug = Annotated[
 Money = Annotated[
     Decimal,
     Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
-    BeforeValidator(decimal_input),
+    BeforeValidator(decimal_input, json_schema_input_type=str),
 ]
 
 
@@ -44,7 +44,7 @@ class SkuCreate(BaseModel):
     net_quantity: Annotated[
         Decimal,
         Field(gt=0, max_digits=11, decimal_places=3, allow_inf_nan=False),
-        BeforeValidator(decimal_input),
+        BeforeValidator(decimal_input, json_schema_input_type=str),
     ]
     net_unit: NetUnit
 

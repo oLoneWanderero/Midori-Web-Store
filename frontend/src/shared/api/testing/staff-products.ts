@@ -15,6 +15,7 @@ export type FixtureStaffProduct = {
   country_code: string
   manufacturer: string
   ingredients: string
+  characteristics: Record<string, string>
   status: Status
   updated_at: string
   sku: {
@@ -51,10 +52,13 @@ function seededProducts(references: CatalogManagementFixture): FixtureStaffProdu
       description: product.template.description,
       category_id: detailCategory.id,
       brand_id: brand.id,
-      country_of_origin: product.country,
+      country_of_origin: product.country_code,
       country_code: product.country_code,
       manufacturer: `${product.brand} Goods`,
       ingredients: product.template.ingredients,
+      characteristics: Object.fromEntries(
+        product.template.characteristics.map((item) => [item.label, item.value]),
+      ),
       status,
       updated_at: new Date(Date.UTC(2026, 8, 20 + (product.id % 9), 4, 0)).toISOString(),
       sku: {
@@ -127,12 +131,9 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
     if (
       !name ||
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ||
-      !description ||
       !references.categories().some((item) => item.id === categoryId) ||
       !references.brands().some((item) => item.id === brandId) ||
-      !country ||
-      !manufacturer ||
-      !ingredients ||
+      !/^[A-Z]{2}$/.test(country) ||
       !skuCode ||
       !/^(?:0|[1-9]\d{0,7})(?:\.\d{1,3})?$/.test(quantity) ||
       Number(quantity) <= 0 ||
@@ -140,8 +141,7 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
       !price
     )
       return undefined
-    const countryCode =
-      filterFixture.countries.find((item) => item.label === country)?.value ?? 'JP'
+    const countryCode = country
     return {
       id: existing?.id ?? nextProductId,
       name,
@@ -153,6 +153,9 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
       country_code: countryCode,
       manufacturer,
       ingredients,
+      characteristics: record(body.characteristics)
+        ? (body.characteristics as Record<string, string>)
+        : {},
       status: existing?.status ?? 'DRAFT',
       updated_at: new Date().toISOString(),
       sku: {
@@ -389,7 +392,9 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
           name: product.name,
           brand: brand.name,
           brand_slug: brand.slug,
-          country: product.country_of_origin,
+          country:
+            filterFixture.countries.find((item) => item.value === product.country_code)?.label ??
+            product.country_code,
           country_code: product.country_code,
           category: category.slug,
           price: product.sku.price,
@@ -403,7 +408,10 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
             ingredients: product.ingredients,
             image: 'placeholder',
             package: [product.sku.net_quantity, product.sku.net_unit],
-            characteristics: [],
+            characteristics: Object.entries(product.characteristics).map(([label, value]) => ({
+              label,
+              value,
+            })),
           },
         }
       })

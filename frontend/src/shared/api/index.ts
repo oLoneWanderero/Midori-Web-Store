@@ -1,5 +1,6 @@
 import { createApiClient } from './client'
 import type { Transport } from './client'
+import { withApiContract } from './contract'
 
 const fixtureTransport =
   import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_API === 'true'
@@ -22,15 +23,21 @@ const fixtureTransport =
 
 const fetchTransport: Transport = (input, init) => globalThis.fetch(input, init)
 const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+const csrfCookieName = import.meta.env.VITE_CSRF_COOKIE_NAME || 'csrf_token'
 
-export const backendApi = createApiClient({ baseUrl, transport: fetchTransport })
+export const backendApi = withApiContract(
+  createApiClient({ baseUrl, transport: fetchTransport, csrfCookieName }),
+)
 
 const transport: Transport = fixtureTransport
   ? async (input, init) => (await fixtureTransport)(input, init)
   : fetchTransport
 
-export const api = createApiClient({
-  baseUrl,
-  transport,
-})
+export const api = withApiContract(
+  createApiClient({
+    baseUrl,
+    transport,
+    csrfCookieName,
+  }),
+)
 export { ApiError } from './errors'

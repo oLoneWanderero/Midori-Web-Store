@@ -1,59 +1,23 @@
+import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 import { privateQueryKey } from '../../shared/api/query-scopes'
 import { isPublicOrderId, orderStatuses, parsePublicOrder } from './model'
-import type { OrderStatus, PublicOrder } from './model'
+import type { OrderStatus } from './model'
 
-export type StaffOrderSummary = {
-  id: number
-  public_id: string
-  status: OrderStatus
-  created_at: string
-  reserved_until: string | null
-  total_quantity: number
-  total: string
-  currency: 'RUB'
-}
-
-export type StaffOrderPage = {
-  items: StaffOrderSummary[]
-  total: number
-  page: number
-  page_size: number
-}
-
-export type StaffOrderItem = {
-  sku_id: number
-  article: string
-  name: string
-  quantity: number
-  unit_price: string
-  line_total: string
-}
-
-export type StaffOrderHistoryEntry = {
-  id: number
-  status: OrderStatus
-  created_at: string
-  actor_type: 'CUSTOMER' | 'STAFF' | 'SYSTEM'
-  actor_name: string | null
-}
-
-export type StaffOrder = Omit<PublicOrder, 'items'> & {
-  id: number
-  customer_name: string
-  phone: string
-  email: string | null
-  comment: string | null
-  payment_method: 'PAY_ON_PICKUP'
-  fulfillment_method: 'PICKUP'
-  items: StaffOrderItem[]
-  history: StaffOrderHistoryEntry[]
+export type StaffOrderSummary = Schema<'AccountOrderSummaryResponse'>
+export type StaffOrderPage = Schema<'StaffOrderPageResponse'>
+export type StaffOrderItem = Schema<'StaffOrderItemResponse'>
+export type StaffOrderHistoryEntry = Schema<'StaffOrderHistoryResponse'>
+export type StaffOrder = Omit<
+  Schema<'StaffOrderResponse'>,
+  'payment_status' | 'available_actions'
+> & {
   available_actions?: StaffOrderCommand[]
 }
 
 export const staffOrderCommands = ['start-assembling', 'mark-ready', 'complete', 'cancel'] as const
-export type StaffOrderCommand = (typeof staffOrderCommands)[number]
+export type StaffOrderCommand = Schema<'StaffOrderCommand'>
 
 const commandStatus: Record<StaffOrderCommand, { from: OrderStatus; to: OrderStatus }> = {
   'start-assembling': { from: 'NEW', to: 'ASSEMBLING' },
@@ -277,7 +241,9 @@ export const staffOrderQuery = (orderId: string) =>
     queryKey: staffOrderQueryKey(orderId),
     queryFn: async ({ signal }) => {
       if (!isStaffOrderId(orderId)) throw new ApiError('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
-      const order = parseStaffOrder(await api.request(`/staff/orders/${orderId}`, { signal }))
+      const order = parseStaffOrder(
+        await api.request('/staff/orders/{order_id}', { params: { order_id: orderId }, signal }),
+      )
       if (String(order.id) !== orderId) return invalid()
       return order
     },
@@ -305,7 +271,10 @@ export async function runStaffOrderCommand(
 ): Promise<StaffOrder> {
   if (!isStaffOrderId(orderId)) throw new ApiError('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
   const order = parseStaffOrder(
-    await api.request(`/staff/orders/${orderId}/${command}`, { method: 'POST' }),
+    await api.request(`/staff/orders/{order_id}/${command}`, {
+      params: { order_id: orderId },
+      method: 'POST',
+    }),
   )
   if (String(order.id) !== orderId || order.status !== staffOrderCommandResultStatus(command))
     return invalid()

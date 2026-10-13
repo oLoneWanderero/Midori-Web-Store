@@ -4,12 +4,13 @@
 Starts PostgreSQL, migrations, the API and Vite for local development.
 .DESCRIPTION
 Requires Docker Desktop (Linux containers), Node.js and npm. Creates a local
-.env with random secrets if absent. Uses frontend fixtures unless -RealApi is
+.env with random secrets if absent. Uses the real API unless -MockApi is
 specified. Ctrl+C stops Vite and the Compose project, keeping database data.
 #>
 [CmdletBinding()]
 param(
     [switch]$RealApi,
+    [switch]$MockApi,
     [ValidateRange(1, 65535)]
     [int]$FrontendPort = 5173,
     [string]$EnvFile = '',
@@ -84,6 +85,9 @@ function Set-FrontendEnvironment([string]$Name, [string]$Value) {
 }
 
 try {
+    if ($RealApi -and $MockApi) {
+        throw 'Choose either -RealApi or -MockApi, not both.'
+    }
     $docker = Require-Command 'docker.exe'
     $node = Require-Command 'node.exe'
     $npm = Require-Command 'npm.cmd'
@@ -124,6 +128,7 @@ try {
     }
     $configuration = ($configurationJson -join "`n") | ConvertFrom-Json
     $apiPort = [int]$configuration.services.backend.ports[0].published
+    $csrfCookieName = [string]$configuration.services.backend.environment.CSRF_COOKIE_NAME
     # Do not retain the resolved Compose configuration, which includes secrets.
     $configuration = $null
     $configurationJson = $null
@@ -152,14 +157,15 @@ try {
 
     Set-FrontendEnvironment 'API_PROXY_TARGET' "http://127.0.0.1:$apiPort"
     Set-FrontendEnvironment 'VITE_API_BASE_URL' '/api/v1'
-    Set-FrontendEnvironment 'VITE_USE_MOCK_API' $(if ($RealApi) { 'false' } else { 'true' })
+    Set-FrontendEnvironment 'VITE_CSRF_COOKIE_NAME' $csrfCookieName
+    Set-FrontendEnvironment 'VITE_USE_MOCK_API' $(if ($MockApi) { 'true' } else { 'false' })
     Write-Host "Site: http://127.0.0.1:$FrontendPort"
     Write-Host "API docs: http://127.0.0.1:$apiPort/docs"
-    if ($RealApi) {
-        Write-Host 'Frontend uses the real API. Routes not implemented on the backend are unavailable.'
+    if (-not $MockApi) {
+        Write-Host 'Frontend uses the real API.'
     }
     else {
-        Write-Host 'Frontend uses test data. Use -RealApi to switch to the real API.'
+        Write-Host 'Frontend uses test data (-MockApi). Accounts and orders are not saved to PostgreSQL.'
     }
     Write-Host 'Press Ctrl+C to stop the project. Database data will be kept.'
     Push-Location $frontend

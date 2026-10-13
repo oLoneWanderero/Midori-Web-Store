@@ -6,20 +6,21 @@ type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   query?: URLSearchParams
-  signal?: AbortSignal
+  signal?: AbortSignal | undefined
 }
 
 type ClientOptions = {
   baseUrl: string
   transport?: Transport
   getCsrfToken?: () => string | undefined
+  csrfCookieName?: string
 }
 
-function readCsrfCookie(): string | undefined {
+function readCsrfCookie(name: string): string | undefined {
   return document.cookie
     .split('; ')
-    .find((cookie) => cookie.startsWith('csrf_token='))
-    ?.slice('csrf_token='.length)
+    .find((cookie) => cookie.startsWith(`${name}=`))
+    ?.slice(name.length + 1)
 }
 
 function validatePath(path: string) {
@@ -31,7 +32,8 @@ function validatePath(path: string) {
 export function createApiClient({
   baseUrl,
   transport = globalThis.fetch,
-  getCsrfToken = readCsrfCookie,
+  csrfCookieName = 'csrf_token',
+  getCsrfToken = () => readCsrfCookie(csrfCookieName),
 }: ClientOptions) {
   const base = new URL(baseUrl, window.location.origin)
   if (

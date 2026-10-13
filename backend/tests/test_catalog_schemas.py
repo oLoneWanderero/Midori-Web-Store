@@ -5,7 +5,14 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.catalog import ProductCreate
+from app.schemas.catalog import ProductCreate, SkuCreate
+
+
+def test_decimal_input_schema_matches_string_only_http_contract() -> None:
+    properties = SkuCreate.model_json_schema(mode="validation")["properties"]
+    for field in ("price", "net_quantity"):
+        assert properties[field]["type"] == "string"
+        assert "anyOf" not in properties[field]
 
 
 def draft_input() -> dict[str, Any]:

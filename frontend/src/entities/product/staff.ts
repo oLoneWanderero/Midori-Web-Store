@@ -1,73 +1,19 @@
+import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 import { privateQueryKey } from '../../shared/api/query-scopes'
 
 export const staffProductStatuses = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const
-export type StaffProductStatus = (typeof staffProductStatuses)[number]
+export type StaffProductStatus = Schema<'ProductStatus'>
 export const staffProductUnits = ['G', 'KG', 'ML', 'L', 'PCS'] as const
-export type StaffProductUnit = (typeof staffProductUnits)[number]
+export type StaffProductUnit = Schema<'NetUnit'>
 
-export type StaffProductSummary = {
-  id: number
-  name: string
-  slug: string
-  status: StaffProductStatus
-  category_name: string
-  brand_name: string
-  sku: string
-  price: string
-  image_url: string | null
-  updated_at: string
-}
-
-export type StaffProductImage = {
-  id: number
-  url: string
-  alt: string
-  position: number
-  is_primary: boolean
-}
-export type StaffProduct = {
-  id: number
-  name: string
-  slug: string
-  description: string
-  category_id: number
-  brand_id: number
-  country_of_origin: string
-  manufacturer: string
-  ingredients: string
-  status: StaffProductStatus
-  updated_at: string
-  sku: {
-    id: number
-    sku: string
-    barcode: string | null
-    net_quantity: string
-    net_unit: StaffProductUnit
-    price: string
-    is_active: boolean
-  }
-  images: StaffProductImage[]
-}
-
-export type StaffProductPage = {
-  items: StaffProductSummary[]
-  total: number
-  page: number
-  page_size: number
-}
-export type StaffCatalogOptions = {
-  categories: { id: number; name: string; is_active: boolean }[]
-  brands: { id: number; name: string; is_active: boolean }[]
-}
-
-export type StaffProductInput = Omit<
-  StaffProduct,
-  'id' | 'status' | 'updated_at' | 'images' | 'sku'
-> & {
-  sku: Omit<StaffProduct['sku'], 'id' | 'is_active'>
-}
+export type StaffProductSummary = Schema<'StaffProductSummary'>
+export type StaffProductImage = Schema<'StaffImageResponse'>
+export type StaffProduct = Schema<'StaffProductResponse'>
+export type StaffProductPage = Schema<'StaffPage_StaffProductSummary_'>
+export type StaffCatalogOptions = Schema<'StaffCatalogOptions'>
+export type StaffProductInput = Schema<'StaffProductInput'>
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -157,7 +103,8 @@ export function parseStaffProduct(value: unknown): StaffProduct {
     value.description.length > 5000 ||
     !positiveInteger(value.category_id) ||
     !positiveInteger(value.brand_id) ||
-    !text(value.country_of_origin, 100) ||
+    typeof value.country_of_origin !== 'string' ||
+    !/^[A-Z]{2}$/.test(value.country_of_origin) ||
     typeof value.manufacturer !== 'string' ||
     value.manufacturer.length > 200 ||
     typeof value.ingredients !== 'string' ||
@@ -168,6 +115,15 @@ export function parseStaffProduct(value: unknown): StaffProduct {
   )
     return invalid()
   const sku = value.sku
+  const characteristics = value.characteristics ?? {}
+  if (
+    !record(characteristics) ||
+    Object.keys(characteristics).length > 50 ||
+    Object.entries(characteristics).some(
+      ([label, content]) => !text(label, 200) || !text(content, 200),
+    )
+  )
+    return invalid()
   if (
     !positiveInteger(sku.id) ||
     !text(sku.sku, 100) ||
@@ -216,6 +172,7 @@ export function parseStaffProduct(value: unknown): StaffProduct {
     country_of_origin: value.country_of_origin.trim(),
     manufacturer: value.manufacturer.trim(),
     ingredients: value.ingredients.trim(),
+    characteristics: characteristics as Record<string, string>,
     status: status(value.status),
     updated_at: value.updated_at,
     sku: {
@@ -280,7 +237,12 @@ export const staffProductQuery = (id: string) =>
     queryFn: async ({ signal }) => {
       if (!/^[1-9]\d{0,18}$/.test(id))
         throw new ApiError('PRODUCT_NOT_FOUND', 'Товар не найден.', 404)
-      const product = parseStaffProduct(await api.request(`/staff/products/${id}`, { signal }))
+      const product = parseStaffProduct(
+        await api.request('/staff/products/{product_id}', {
+          params: { product_id: String(id) },
+          signal,
+        }),
+      )
       if (String(product.id) !== id) return invalid()
       return product
     },
@@ -296,10 +258,13 @@ export const staffCatalogOptionsQuery = queryOptions({
 
 export async function saveStaffProduct(input: StaffProductInput, id?: number) {
   return parseStaffProduct(
-    await api.request(id ? `/staff/products/${id}` : '/staff/products', {
-      method: id ? 'PUT' : 'POST',
-      body: input,
-    }),
+    await (id
+      ? api.request('/staff/products/{product_id}', {
+          method: 'PUT',
+          params: { product_id: String(id) },
+          body: input,
+        })
+      : api.request('/staff/products', { method: 'POST', body: input })),
   )
 }
 
@@ -307,7 +272,11 @@ export async function uploadStaffProductImages(productId: number, files: File[])
   const body = new FormData()
   files.forEach((file) => body.append('files', file))
   return parseStaffProduct(
-    await api.request(`/staff/products/${productId}/images`, { method: 'POST', body }),
+    await api.request('/staff/products/{product_id}/images', {
+      params: { product_id: String(productId) },
+      method: 'POST',
+      body,
+    }),
   )
 }
 
@@ -317,7 +286,8 @@ export async function arrangeStaffProductImages(
   primaryImageId: number,
 ) {
   return parseStaffProduct(
-    await api.request(`/staff/products/${productId}/images/order`, {
+    await api.request('/staff/products/{product_id}/images/order', {
+      params: { product_id: String(productId) },
       method: 'PATCH',
       body: { image_ids: imageIds, primary_image_id: primaryImageId },
     }),
@@ -326,13 +296,19 @@ export async function arrangeStaffProductImages(
 
 export async function deleteStaffProductImage(productId: number, imageId: number) {
   return parseStaffProduct(
-    await api.request(`/staff/products/${productId}/images/${imageId}`, { method: 'DELETE' }),
+    await api.request('/staff/products/{product_id}/images/{image_id}', {
+      params: { product_id: String(productId), image_id: String(imageId) },
+      method: 'DELETE',
+    }),
   )
 }
 
 export async function changeStaffProductStatus(productId: number, command: 'publish' | 'archive') {
   const product = parseStaffProduct(
-    await api.request(`/staff/products/${productId}/${command}`, { method: 'POST' }),
+    await api.request(`/staff/products/{product_id}/${command}`, {
+      params: { product_id: String(productId) },
+      method: 'POST',
+    }),
   )
   const expected = command === 'publish' ? 'PUBLISHED' : 'ARCHIVED'
   if (product.status !== expected) return invalid()

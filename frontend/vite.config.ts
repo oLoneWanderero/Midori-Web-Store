@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { loadEnv } from 'vite'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import { orderTrackingHeaders } from './tools/order-tracking-headers.ts'
 
 export default defineConfig(({ mode }) => {
@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
     },
     preview: { port: 4173, strictPort: true },
     test: {
+      exclude: [...configDefaults.exclude, 'integration/**'],
       environment: 'jsdom',
       // Leave capacity for Vite's lazy route transforms during UI tests.
       maxWorkers: 4,

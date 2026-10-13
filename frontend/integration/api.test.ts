@@ -1,0 +1,277 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createQueryClient } from '../src/app/providers/query-client'
+import { api } from '../src/shared/api'
+import { productsQuery } from '../src/entities/product/catalog'
+import { productDetailQuery } from '../src/entities/product/detail'
+import { categoriesQuery } from '../src/entities/category/api'
+import { addCartItem, cartQuery } from '../src/entities/cart/model'
+import { currentUserQuery, getCurrentUser, updateCurrentUser } from '../src/entities/user/model'
+import { login, logout, register } from '../src/features/auth/model'
+import {
+  applyAuthenticatedSession,
+  beginSessionTransition,
+  clearAuthenticatedSession,
+} from '../src/features/auth/session-cache'
+import { createOrder, ensureOrderAttempt, previewCheckout } from '../src/features/checkout/model'
+import { getPublicOrder } from '../src/entities/order/model'
+import { accountOrdersQuery, cancelAccountOrder } from '../src/entities/order/account'
+import { staffOrdersQuery, runStaffOrderCommand } from '../src/entities/order/staff'
+import {
+  staffInventoryDetailQuery,
+  receiveStock,
+  staffStockMovementsQuery,
+  writeOffStock,
+} from '../src/entities/inventory/staff'
+import {
+  adminCategoriesQuery,
+  saveAdminCategory,
+  changeAdminCategoryState,
+  saveStaffBrand,
+} from '../src/entities/admin/catalog'
+import {
+  adminUsersQuery,
+  changeAdminUserBlock,
+  changeAdminUserRole,
+} from '../src/entities/admin/users'
+import { saveStaffProduct, staffProductQuery } from '../src/entities/product/staff'
+
+const nativeFetch = globalThis.fetch
+const origin = import.meta.env.VITE_INTEGRATION_ORIGIN
+const baseUrl = import.meta.env.VITE_API_BASE_URL
+const password = 'ReviewPass123!'
+const csrfCookieName = import.meta.env.VITE_CSRF_COOKIE_NAME || 'csrf_token'
+type Browser = Map<string, string>
+let browser: Browser
+let queryClient: ReturnType<typeof createQueryClient>
+
+function activate(cookies: Browser) {
+  browser = cookies
+  document.cookie = `${csrfCookieName}=; Max-Age=0; Path=/`
+  const csrf = browser.get(csrfCookieName)
+  if (csrf) document.cookie = `${csrfCookieName}=${csrf}; Path=/`
+}
+
+beforeEach(() => {
+  if (!origin || !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+\/api\/v1$/.test(baseUrl ?? ''))
+    throw new Error('Run through backend/scripts/integration_review.py with a disposable database')
+  activate(new Map())
+  queryClient = createQueryClient()
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const headers = new Headers(init?.headers)
+    headers.set('Origin', origin)
+    if (browser.size)
+      headers.set('Cookie', [...browser].map(([key, value]) => `${key}=${value}`).join('; '))
+    const response = await nativeFetch(input, { ...init, headers })
+    for (const cookie of response.headers.getSetCookie()) {
+      const first = cookie.split(';')[0]!
+      const separator = first.indexOf('=')
+      const name = first.slice(0, separator)
+      const value = first.slice(separator + 1)
+      if (/max-age=0/i.test(cookie)) browser.delete(name)
+      else browser.set(name, value)
+    }
+    activate(browser)
+    return response
+  })
+})
+
+afterEach(() => {
+  queryClient.clear()
+  vi.unstubAllGlobals()
+})
+
+async function signIn(role: 'customer' | 'staff' | 'admin') {
+  return login({ email: `${role}@review.example.com`, password })
+}
+
+async function selectProduct() {
+  const page = await queryClient.fetchQuery(productsQuery('page=1&page_size=12', 1, 12))
+  const product = page.items.find((item) => item.available)
+  expect(product).toBeDefined()
+  return queryClient.fetchQuery(productDetailQuery(product!.slug))
+}
+
+async function order(ownerId: number | null) {
+  const product = await selectProduct()
+  await addCartItem(product.sku.id, 1)
+  const preview = await previewCheckout()
+  const attempt = ensureOrderAttempt(
+    undefined,
+    ownerId,
+    { customer_name: 'Проверка интеграции', phone: '+79141234567', email: '', comment: '' },
+    preview,
+  )
+  const created = await createOrder(attempt)
+  expect(await createOrder(attempt)).toEqual(created)
+  expect((await queryClient.fetchQuery({ ...cartQuery, staleTime: 0 })).items).toEqual([])
+  return { created, product }
+}
+
+it('reads the real catalog, pagination, guest cookies, checkout and public order', async () => {
+  expect(await getCurrentUser()).toBeNull()
+  expect((await queryClient.fetchQuery(categoriesQuery())).length).toBeGreaterThan(0)
+  const second = await queryClient.fetchQuery(productsQuery('page=2&page_size=12', 2, 12))
+  expect(second.items).toHaveLength(12)
+  const { created } = await order(null)
+  const snapshot = await getPublicOrder(created.public_id)
+  expect(snapshot.status).toBe('NEW')
+  expect(snapshot.total_quantity).toBe(1)
+  expect([...browser.keys()].some((key) => /^midori_review_.*_guest$/.test(key))).toBe(true)
+  expect(browser.has(csrfCookieName)).toBe(true)
+  expect([...browser.keys()].some((key) => /^midori_review_.*_session$/.test(key))).toBe(false)
+  await expect(api.request('/me/orders')).rejects.toMatchObject({ status: 401 })
+  const response = await nativeFetch(baseUrl + '/categories', { headers: { Origin: origin } })
+  expect(response.headers.get('access-control-allow-origin')).toBe(origin)
+  expect(response.headers.get('access-control-allow-credentials')).toBe('true')
+})
+
+it('persists registration, merges the guest cart and cancels an account order', async () => {
+  const product = await selectProduct()
+  await addCartItem(product.sku.id, 1)
+  const email = `registered-${crypto.randomUUID()}@example.com`
+  await register({ name: 'Новый покупатель', email, password, passwordConfirm: password })
+  const signedIn = await login({ email, password })
+  expect(signedIn.user.email).toBe(email)
+  expect(signedIn.cart.total_quantity).toBe(1)
+  const updated = await updateCurrentUser({ name: 'Измененное имя', email })
+  expect(updated.name).toBe('Измененное имя')
+  const preview = await previewCheckout()
+  const attempt = ensureOrderAttempt(
+    undefined,
+    signedIn.user.id,
+    { customer_name: updated.name, phone: '+79141234567', email, comment: '' },
+    preview,
+  )
+  const created = await createOrder(attempt)
+  const orders = await queryClient.fetchQuery(accountOrdersQuery(1))
+  const own = orders.items.find((item) => item.public_id === created.public_id)!
+  expect((await cancelAccountOrder(String(own.id))).status).toBe('CANCELLED')
+  await logout()
+  expect(await getCurrentUser()).toBeNull()
+  const anotherLogin = await login({ email, password })
+  expect(anotherLogin.user.name).toBe(updated.name)
+})
+
+it('fulfills an order with stock movements and rejects administrator access for staff', async () => {
+  const customer = await signIn('customer')
+  const { created, product } = await order(customer.user.id)
+  activate(new Map())
+  await signIn('staff')
+  await expect(api.request('/admin/users')).rejects.toMatchObject({
+    status: 403,
+    code: 'FORBIDDEN',
+  })
+  const queue = await queryClient.fetchQuery(staffOrdersQuery(1, 'NEW'))
+  const pending = queue.items.find((item) => item.public_id === created.public_id)!
+  const before = await queryClient.fetchQuery(staffInventoryDetailQuery(String(product.sku.id)))
+  for (const command of ['start-assembling', 'mark-ready', 'complete'] as const)
+    await runStaffOrderCommand(String(pending.id), command)
+  const after = await queryClient.fetchQuery({
+    ...staffInventoryDetailQuery(String(product.sku.id)),
+    staleTime: 0,
+  })
+  expect(after.on_hand).toBe(before.on_hand - 1)
+  const receipt = await receiveStock(product.sku.id, 2, 'Проверка поступления')
+  expect(receipt.on_hand).toBe(after.on_hand + 2)
+  await writeOffStock(product.sku.id, 1, 'Проверка списания')
+  const movements = await queryClient.fetchQuery(staffStockMovementsQuery(product.sku.id, 1))
+  expect(movements.items.map((item) => item.type)).toEqual(
+    expect.arrayContaining(['SALE', 'RECEIPT', 'WRITE_OFF']),
+  )
+})
+
+it('uses real category, brand and product commands without losing characteristics', async () => {
+  await signIn('admin')
+  const slug = `review-${crypto.randomUUID()}`
+  const category = await saveAdminCategory({
+    name: 'Проверка категорий',
+    slug,
+    parent_id: null,
+    description: null,
+  })
+  expect(
+    (await queryClient.fetchQuery(adminCategoriesQuery)).some((item) => item.id === category.id),
+  ).toBe(true)
+  const brand = await saveStaffBrand({ name: 'Review brand', slug })
+  const product = await saveStaffProduct({
+    name: 'Проверка товара',
+    slug,
+    category_id: category.id,
+    brand_id: brand.id,
+    country_of_origin: 'JP',
+    description: 'Проверка карточки',
+    manufacturer: '',
+    ingredients: '',
+    characteristics: { Тип: 'Уход' },
+    sku: { sku: slug, price: '120.50', net_quantity: '50', net_unit: 'ML' },
+  })
+  const saved = await queryClient.fetchQuery(staffProductQuery(String(product.id)))
+  expect(saved.characteristics).toEqual({ Тип: 'Уход' })
+  await expect(changeAdminCategoryState(category.id, 'archive')).rejects.toMatchObject({
+    status: 409,
+    code: 'CATEGORY_DEPENDENCY_CONFLICT',
+  })
+  const free = await saveAdminCategory({
+    name: 'Свободная категория',
+    slug: slug + '-free',
+    parent_id: null,
+  })
+  expect((await changeAdminCategoryState(free.id, 'archive')).is_active).toBe(false)
+  expect((await changeAdminCategoryState(free.id, 'restore')).is_active).toBe(true)
+})
+
+it('revokes another browser session on blocking and clears private cache on account change', async () => {
+  const customerCookies = browser
+  const customer = await signIn('customer')
+  const customerClient = createQueryClient()
+  applyAuthenticatedSession(customerClient, customer.user, customer.cart)
+  await customerClient.fetchQuery(accountOrdersQuery(1))
+  applyAuthenticatedSession(queryClient, customer.user, customer.cart)
+  await queryClient.fetchQuery(accountOrdersQuery(1))
+  activate(new Map())
+  await beginSessionTransition(queryClient)
+  const admin = await signIn('admin')
+  applyAuthenticatedSession(queryClient, admin.user, admin.cart)
+  expect(queryClient.getQueriesData({ queryKey: ['private', 'orders'] })).toEqual([])
+  const users = await queryClient.fetchQuery(
+    adminUsersQuery(1, customer.user.email, 'CUSTOMER', 'active'),
+  )
+  expect(users.items.some((item) => item.id === customer.user.id)).toBe(true)
+  await expect(changeAdminUserRole(admin.user.id, 'CUSTOMER')).rejects.toMatchObject({
+    status: 409,
+    code: 'SELF_ADMIN_CHANGE',
+  })
+  await changeAdminUserRole(customer.user.id, 'STAFF')
+  await changeAdminUserBlock(customer.user.id, 'block')
+  const adminCookies = browser
+  activate(customerCookies)
+  expect(await customerClient.fetchQuery({ ...currentUserQuery, staleTime: 0 })).toBeNull()
+  expect(customerClient.getQueriesData({ queryKey: ['private', 'orders'] })).toEqual([])
+  customerClient.clear()
+  activate(adminCookies)
+  await changeAdminUserBlock(customer.user.id, 'unblock')
+  await changeAdminUserRole(customer.user.id, 'CUSTOMER')
+  activate(customerCookies)
+  expect(await getCurrentUser()).toBeNull()
+  await signIn('customer')
+  await logout()
+  clearAuthenticatedSession(queryClient)
+  expect(queryClient.getQueriesData({ queryKey: ['private', 'admin'] })).toEqual([])
+})
+
+it('preserves cart state on a real conflict and forwards request cancellation', async () => {
+  const product = await selectProduct()
+  await expect(addCartItem(product.sku.id, 99)).rejects.toMatchObject({
+    status: 409,
+    code: 'QUANTITY_CONFLICT',
+  })
+  expect((await queryClient.fetchQuery({ ...cartQuery, staleTime: 0 })).items).toEqual([])
+  const controller = new AbortController()
+  const request = api.request('/products', { signal: controller.signal })
+  controller.abort()
+  await expect(request).rejects.toMatchObject({ name: 'AbortError' })
+  const rejected = await nativeFetch(baseUrl + '/auth/csrf', {
+    headers: { Origin: 'https://foreign.example' },
+  })
+  expect(rejected.status).toBe(403)
+})

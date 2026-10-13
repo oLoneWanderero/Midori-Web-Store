@@ -9,6 +9,19 @@ import { clearCheckoutAttemptStorage } from '../../shared/lib/checkout-attempt-s
 
 export const signedOutTransitionKey = ['session-transition', 'signed-out'] as const
 
+export function discardPrivateSessionData(queryClient: QueryClient) {
+  beginCartContextChange(queryClient)
+  const privateData = (query: { queryKey: readonly unknown[] }) =>
+    query.queryKey[0] === privateQueryKey[0] &&
+    !(query.queryKey[1] === 'auth' && query.queryKey[2] === 'me')
+  void queryClient.cancelQueries({ predicate: privateData })
+  void queryClient.cancelQueries({ queryKey: cartQueryKey })
+  queryClient.removeQueries({ predicate: privateData })
+  queryClient.removeQueries({ queryKey: cartQueryKey })
+  clearCheckoutAttemptStorage()
+  finishCartContextChange(queryClient)
+}
+
 export async function cancelSessionQueries(queryClient: QueryClient) {
   await Promise.all([
     queryClient.cancelQueries({ queryKey: privateQueryKey }),

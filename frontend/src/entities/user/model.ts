@@ -1,15 +1,10 @@
+import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 import { privateQueryKey } from '../../shared/api/query-scopes'
 
-export type UserRole = 'CUSTOMER' | 'STAFF' | 'ADMIN'
-
-export type CurrentUser = {
-  id: number
-  name: string
-  email: string
-  role: UserRole
-}
+export type UserRole = Schema<'UserRole'>
+export type CurrentUser = Schema<'CurrentUserResponse'>
 
 const roles = new Set<UserRole>(['CUSTOMER', 'STAFF', 'ADMIN'])
 const record = (value: unknown): value is Record<string, unknown> =>
