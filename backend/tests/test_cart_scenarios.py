@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from threading import Barrier, Event
 
@@ -212,14 +213,18 @@ def test_concurrent_increments_cannot_exceed_stock_or_quantity_limits(
     )
     start = Barrier(2)
 
-    def add() -> httpx.Response:
-        with TestClient(create_app(settings), raise_server_exceptions=False) as browser:
-            browser.cookies.update(cookies)
-            start.wait(timeout=5)
-            return command(browser, "add", sku.id, 1)
+    def add(browser: TestClient) -> httpx.Response:
+        start.wait(timeout=5)
+        return command(browser, "add", sku.id, 1)
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        responses = list(pool.map(lambda _: add(), range(2)))
+    with ExitStack() as stack:
+        browsers = [stack.enter_context(TestClient(create_app(settings))) for _ in range(2)]
+        # Build lazy route schemas sequentially; only the cart commands need to race.
+        for browser in browsers:
+            browser.cookies.update(cookies)
+            assert browser.get(PATH).status_code == 200
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(add, browsers))
     assert sorted(response.status_code for response in responses) == [200, 409]
     failed = next(response for response in responses if response.status_code == 409)
     assert failed.json()["error"]["code"] == "QUANTITY_CONFLICT"
