@@ -40,6 +40,8 @@ const origin = import.meta.env.VITE_INTEGRATION_ORIGIN
 const baseUrl = import.meta.env.VITE_API_BASE_URL
 const password = 'ReviewPass123!'
 const csrfCookieName = import.meta.env.VITE_CSRF_COOKIE_NAME || 'csrf_token'
+const guestCookieName = import.meta.env.VITE_INTEGRATION_GUEST_COOKIE_NAME
+const sessionCookieName = import.meta.env.VITE_INTEGRATION_SESSION_COOKIE_NAME
 type Browser = Map<string, string>
 let browser: Browser
 let queryClient: ReturnType<typeof createQueryClient>
@@ -52,7 +54,12 @@ function activate(cookies: Browser) {
 }
 
 beforeEach(() => {
-  if (!origin || !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+\/api\/v1$/.test(baseUrl ?? ''))
+  if (
+    !origin ||
+    !guestCookieName ||
+    !sessionCookieName ||
+    !/^http:\/\/(?:localhost|127\.0\.0\.1):\d+\/api\/v1$/.test(baseUrl ?? '')
+  )
     throw new Error('Run through backend/scripts/integration_review.py with a disposable database')
   activate(new Map())
   queryClient = createQueryClient()
@@ -116,9 +123,9 @@ it('reads the real catalog, pagination, guest cookies, checkout and public order
   const snapshot = await getPublicOrder(created.public_id)
   expect(snapshot.status).toBe('NEW')
   expect(snapshot.total_quantity).toBe(1)
-  expect([...browser.keys()].some((key) => /^midori_review_.*_guest$/.test(key))).toBe(true)
+  expect(browser.has(guestCookieName)).toBe(true)
   expect(browser.has(csrfCookieName)).toBe(true)
-  expect([...browser.keys()].some((key) => /^midori_review_.*_session$/.test(key))).toBe(false)
+  expect(browser.has(sessionCookieName)).toBe(false)
   await expect(api.request('/me/orders')).rejects.toMatchObject({ status: 401 })
   const response = await nativeFetch(baseUrl + '/categories', { headers: { Origin: origin } })
   expect(response.headers.get('access-control-allow-origin')).toBe(origin)

@@ -189,6 +189,8 @@ def main() -> int:
             "VITE_CSRF_COOKIE_NAME": settings.csrf_cookie_name,
             "API_PROXY_TARGET": api_url,
             "VITE_INTEGRATION_ORIGIN": origin,
+            "VITE_INTEGRATION_GUEST_COOKIE_NAME": settings.guest_session_cookie_name,
+            "VITE_INTEGRATION_SESSION_COOKIE_NAME": settings.session_cookie_name,
         }
         log = stack.enter_context((directory / "services.log").open("wb"))
         flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
