@@ -94,13 +94,25 @@ export const cartQuery = queryOptions({
   queryFn: async ({ signal }) => parseCart(await api.request('/cart', { signal })),
 })
 
-async function changeCart(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) {
-  return parseCart(await api.request(path, { method, ...(body === undefined ? {} : { body }) }))
+async function changeCart(
+  path: string,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  body?: unknown,
+  signal?: AbortSignal,
+) {
+  return parseCart(
+    await api.request(path, {
+      method,
+      ...(body === undefined ? {} : { body }),
+      ...(signal ? { signal } : {}),
+    }),
+  )
 }
 
-export const addCartItem = (skuId: number, quantity: number) =>
-  changeCart('/cart/items', 'POST', { sku_id: skuId, quantity })
-export const updateCartItem = (skuId: number, quantity: number) =>
-  changeCart(`/cart/items/${skuId}`, 'PATCH', { quantity })
-export const removeCartItem = (skuId: number) => changeCart(`/cart/items/${skuId}`, 'DELETE')
-export const clearCart = () => changeCart('/cart', 'DELETE')
+export const addCartItem = (skuId: number, quantity: number, signal?: AbortSignal) =>
+  changeCart('/cart/items', 'POST', { sku_id: skuId, quantity }, signal)
+export const updateCartItem = (skuId: number, quantity: number, signal?: AbortSignal) =>
+  changeCart(`/cart/items/${skuId}`, 'PATCH', { quantity }, signal)
+export const removeCartItem = (skuId: number, signal?: AbortSignal) =>
+  changeCart(`/cart/items/${skuId}`, 'DELETE', undefined, signal)
+export const clearCart = (signal?: AbortSignal) => changeCart('/cart', 'DELETE', undefined, signal)

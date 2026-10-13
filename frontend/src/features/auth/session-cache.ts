@@ -4,6 +4,7 @@ import type { Cart } from '../../entities/cart/model'
 import { currentUserQueryKey } from '../../entities/user/model'
 import type { CurrentUser } from '../../entities/user/model'
 import { privateQueryKey } from '../../shared/api/query-scopes'
+import { beginCartContextChange, finishCartContextChange } from '../../shared/api/cart-context'
 import { clearCheckoutAttemptStorage } from '../../shared/lib/checkout-attempt-storage'
 
 export const signedOutTransitionKey = ['session-transition', 'signed-out'] as const
@@ -15,7 +16,18 @@ export async function cancelSessionQueries(queryClient: QueryClient) {
   ])
 }
 
+export async function beginSessionTransition(queryClient: QueryClient) {
+  beginCartContextChange(queryClient)
+  await cancelSessionQueries(queryClient)
+}
+
+export function resumeSessionQueries(queryClient: QueryClient) {
+  finishCartContextChange(queryClient)
+  void queryClient.invalidateQueries({ queryKey: cartQueryKey })
+}
+
 export function applyAuthenticatedSession(queryClient: QueryClient, user: CurrentUser, cart: Cart) {
+  finishCartContextChange(queryClient)
   clearCheckoutAttemptStorage()
   queryClient.removeQueries({ queryKey: privateQueryKey })
   queryClient.setQueryData(currentUserQueryKey, user)
@@ -23,6 +35,7 @@ export function applyAuthenticatedSession(queryClient: QueryClient, user: Curren
 }
 
 export function clearAuthenticatedSession(queryClient: QueryClient) {
+  finishCartContextChange(queryClient)
   clearCheckoutAttemptStorage()
   queryClient.removeQueries({ queryKey: privateQueryKey })
   queryClient.setQueryData(currentUserQueryKey, null)

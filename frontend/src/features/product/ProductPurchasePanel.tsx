@@ -19,7 +19,7 @@ export function ProductPurchasePanel({ sku }: { sku: ProductSku }) {
     : sku.available
       ? 'В наличии'
       : 'Нет в наличии'
-  const add = useCartMutation(() => addCartItem(sku.id, quantity))
+  const add = useCartMutation((_variables, signal) => addCartItem(sku.id, quantity, signal))
   const quantityConflict = add.error instanceof ApiError && add.error.status === 409
   const networkFailure = add.error instanceof ApiError && add.error.code === 'NETWORK_ERROR'
   const quantityControlsEnabled = quantityEnabled && !add.isPending
