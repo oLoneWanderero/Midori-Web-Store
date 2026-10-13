@@ -52,6 +52,13 @@ describe('account orders model', () => {
     expect(isAccountOrderId('not-an-id')).toBe(false)
   })
 
+  it('accepts aggregate totals larger than a unit price', () => {
+    const large = { ...summary, total: '989999999999010.01' }
+    expect(
+      parseAccountOrderPage({ items: [large], total: 1, page: 1, page_size: 10 }, 1, 10).items[0],
+    ).toEqual(large)
+  })
+
   it.each([
     ['NEW', true],
     ['ASSEMBLING', true],

@@ -281,6 +281,66 @@ export interface paths {
     patch: operations['profile_update']
     trace?: never
   }
+  '/api/v1/me/orders': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the current account's orders
+     * @description Orders are owned only by the account from the session cookie. Newest first, with id descending as a stable tie breaker. Page size is 1–100, default 10. Empty or out-of-range pages retain the correct total and requested page. One SQL snapshot contains both the page and total. Contacts, items and staff data are omitted from summaries. Guest orders are not assigned by matching contacts.
+     */
+    get: operations['account_orders_list']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/me/orders/{order_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Read an order owned by the current account
+     * @description Returns saved contacts, item prices, totals and status history in one SQL snapshot. History contains only status and time; staff names and internal references are omitted. Malformed, unknown and foreign order IDs return the same safe 404.
+     */
+    get: operations['account_order_get']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/me/orders/{order_id}/cancel': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Cancel an owned preorder and release its reservation
+     * @description Requires CSRF and a valid account session, rechecked after the account lock. Accepts no body, null or an empty object. Only NEW, ASSEMBLING and READY with a future reservation deadline can be cancelled. Order and inventory locks serialize concurrent commands. Reservation release, CANCELLED and its history commit atomically before success. Physical stock, cart and snapshots remain unchanged. Repeated cancellation or a final/expired state returns ORDER_STATE_CONFLICT. Automatic expiration is handled separately.
+     */
+    post: operations['account_order_cancel']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/orders': {
     parameters: {
       query?: never
@@ -385,6 +445,104 @@ export interface paths {
 export type webhooks = Record<string, never>
 export interface components {
   schemas: {
+    /** AccountOrderHistoryResponse */
+    AccountOrderHistoryResponse: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      status: components['schemas']['OrderStatus']
+    }
+    /** AccountOrderPageResponse */
+    AccountOrderPageResponse: {
+      /** Items */
+      items: components['schemas']['AccountOrderSummaryResponse'][]
+      /** Page */
+      page: number
+      /** Page Size */
+      page_size: number
+      /** Total */
+      total: number
+    }
+    /** AccountOrderResponse */
+    AccountOrderResponse: {
+      /** Comment */
+      comment: string | null
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Currency
+       * @default RUB
+       * @constant
+       */
+      currency: 'RUB'
+      /** Customer Name */
+      customer_name: string
+      /** Email */
+      email: string | null
+      /**
+       * Fulfillment Method
+       * @constant
+       */
+      fulfillment_method: 'PICKUP'
+      /** History */
+      history: components['schemas']['AccountOrderHistoryResponse'][]
+      /** Id */
+      id: number
+      /** Items */
+      items: components['schemas']['PublicOrderItemResponse'][]
+      /**
+       * Payment Method
+       * @constant
+       */
+      payment_method: 'PAY_ON_PICKUP'
+      /** Phone */
+      phone: string
+      /**
+       * Public Id
+       * Format: uuid
+       */
+      public_id: string
+      /** Reserved Until */
+      reserved_until: string | null
+      status: components['schemas']['OrderStatus']
+      /** Total */
+      total: string
+      /** Total Quantity */
+      total_quantity: number
+    }
+    /** AccountOrderSummaryResponse */
+    AccountOrderSummaryResponse: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Currency
+       * @default RUB
+       * @constant
+       */
+      currency: 'RUB'
+      /** Id */
+      id: number
+      /**
+       * Public Id
+       * Format: uuid4
+       */
+      public_id: string
+      /** Reserved Until */
+      reserved_until: string | null
+      status: components['schemas']['OrderStatus']
+      /** Total */
+      total: string
+      /** Total Quantity */
+      total_quantity: number
+    }
     /** AddCartItemRequest */
     AddCartItemRequest: {
       /** Quantity */
@@ -392,6 +550,8 @@ export interface components {
       /** Sku Id */
       sku_id: number
     }
+    /** CancelAccountOrderRequest */
+    CancelAccountOrderRequest: Record<string, never>
     /** CartItemResponse */
     CartItemResponse: {
       /** Available */
@@ -2001,6 +2161,275 @@ export interface operations {
         }
       }
       /** @description The requested email is unavailable; the profile is unchanged */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  account_orders_list: {
+    parameters: {
+      query?: {
+        page?: number
+        page_size?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AccountOrderPageResponse']
+        }
+      }
+      /** @description The session is absent, revoked or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or CSRF failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  account_order_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        order_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AccountOrderResponse']
+        }
+      }
+      /** @description The session is absent, revoked or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or CSRF failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The order is unavailable to the current account */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  account_order_cancel: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        order_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['CancelAccountOrderRequest'] | null
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['AccountOrderResponse']
+        }
+      }
+      /** @description The session is absent, revoked or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or CSRF failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The order is unavailable to the current account */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The state or reservation deadline prevents cancellation */
       409: {
         headers: {
           /** @description Server-generated request identifier */
