@@ -37,7 +37,7 @@ export const canCancelAccountOrder = (order: Pick<AccountOrder, 'status'>) =>
   cancellableAccountOrderStatuses.has(order.status)
 
 const statusSet = new Set<OrderStatus>(orderStatuses)
-const moneyPattern = /^\d{1,10}\.\d{2}$/
+const moneyPattern = /^\d{1,18}\.\d{2}$/
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

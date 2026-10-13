@@ -5,6 +5,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp
 
+from app.core.account_headers import AccountHeadersMiddleware
 from app.core.config import Settings
 from app.core.csrf import CSRF_HEADER
 from app.core.csrf_middleware import CsrfMiddleware
@@ -30,4 +31,6 @@ class Application(FastAPI):
             allowed_hosts=settings.trusted_hosts,
             www_redirect=False,
         )
-        return RequestLoggingMiddleware(OrderTrackingHeadersMiddleware(trusted_app))
+        return RequestLoggingMiddleware(
+            AccountHeadersMiddleware(OrderTrackingHeadersMiddleware(trusted_app))
+        )
