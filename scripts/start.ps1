@@ -143,11 +143,11 @@ try {
         }
     }
 
-    Write-Host 'Starting database, migrations and backend...'
+    Write-Host 'Starting database, migrations, backend and reservation expiration...'
     $composeStarted = $true
-    & $docker compose @composeArguments up --build --wait --wait-timeout 120 backend
+    & $docker compose @composeArguments up --build --wait --wait-timeout 120 backend order-expiration
     if ($LASTEXITCODE -ne 0) {
-        throw 'Backend startup failed. Inspect docker compose logs backend migrate.'
+        throw 'Backend startup failed. Inspect docker compose logs backend order-expiration migrate.'
     }
 
     Set-FrontendEnvironment 'API_PROXY_TARGET' "http://127.0.0.1:$apiPort"

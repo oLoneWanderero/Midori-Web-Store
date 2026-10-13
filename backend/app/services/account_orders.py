@@ -2,11 +2,10 @@
 
 import re
 
-from sqlalchemy import String, cast, func, select, true
-from sqlalchemy.dialects.postgresql import aggregate_order_by
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
-from app.models import Order, OrderItem, OrderStatusHistory
+from app.models import Order
 from app.schemas.account_order import (
     AccountOrderPageResponse,
     AccountOrderQuery,
@@ -15,6 +14,8 @@ from app.schemas.account_order import (
 )
 from app.services.auth import current_user
 from app.services.order_cancellation import cancel_reserved_order
+from app.services.order_lifecycle import state_conflict
+from app.services.order_queries import order_details_query
 from app.services.order_tracking import order_not_found
 
 
@@ -74,66 +75,8 @@ def list_account_orders(
 
 
 def read_account_order(session: Session, user_id: int, order_id: int) -> AccountOrderResponse:
-    # Separate correlated aggregates avoid multiplying items by history events.
-    # Casting money inside JSON keeps decimals as exact strings, never float values.
-    items = (
-        select(
-            func.jsonb_agg(
-                aggregate_order_by(
-                    func.jsonb_build_object(
-                        "name",
-                        OrderItem.name,
-                        "quantity",
-                        OrderItem.quantity,
-                        "unit_price",
-                        cast(OrderItem.unit_price, String),
-                        "line_total",
-                        cast(OrderItem.line_total, String),
-                    ),
-                    OrderItem.position,
-                )
-            )
-        )
-        .where(OrderItem.order_id == Order.id)
-        .scalar_subquery()
-    )
-    history = (
-        select(
-            func.jsonb_agg(
-                aggregate_order_by(
-                    func.jsonb_build_object(
-                        "status",
-                        OrderStatusHistory.status,
-                        "created_at",
-                        OrderStatusHistory.created_at,
-                    ),
-                    OrderStatusHistory.created_at,
-                    OrderStatusHistory.id,
-                )
-            )
-        )
-        .where(OrderStatusHistory.order_id == Order.id)
-        .scalar_subquery()
-    )
     row = session.execute(
-        select(
-            Order.id,
-            Order.public_id,
-            Order.status,
-            Order.created_at,
-            Order.reserved_until,
-            Order.customer_name,
-            Order.phone,
-            Order.email,
-            Order.comment,
-            Order.payment_method,
-            Order.fulfillment_method,
-            Order.total_quantity,
-            cast(Order.total, String).label("total"),
-            Order.currency,
-            items.label("items"),
-            history.label("history"),
-        ).where(Order.id == order_id, Order.user_id == user_id)
+        order_details_query().where(Order.id == order_id, Order.user_id == user_id)
     ).one_or_none()
     if row is None:
         raise order_not_found()
@@ -154,11 +97,15 @@ def cancel_account_order(
         )
         if order is None:
             raise order_not_found()
-        cancel_reserved_order(session, order, user)
+        cancelled = cancel_reserved_order(session, order, user)
         session.flush()
         response = read_account_order(session, user.id, order.id)
         session.commit()
-        return response
+        conflict = None if cancelled else state_conflict(order)
     except Exception:
         session.rollback()
         raise
+    # An expected conflict after expiration must not undo the committed release.
+    if conflict is not None:
+        raise conflict
+    return response

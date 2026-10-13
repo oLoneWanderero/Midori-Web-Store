@@ -375,9 +375,9 @@ def test_deadline_is_checked_after_waiting_for_inventory_not_at_request_start(
         event.remove(migrated_database.engine, "before_cursor_execute", observe)
     with migrated_database.sessions() as session:
         current = session.get(Order, order.id)
-        assert current is not None and current.status is OrderStatus.NEW
+        assert current is not None and current.status is OrderStatus.EXPIRED
         assert all(
-            row.reserved == 2
+            row.reserved == 0
             for row in session.scalars(
                 select(Inventory).where(Inventory.sku_id.in_([sku.id for sku in skus]))
             )

@@ -52,10 +52,14 @@ export function StaffOrderActions({ order }: { order: StaffOrder }) {
   const pending = mutation.isPending
   const busy = pending || syncing
   const pendingCommand = mutation.variables
-  const canStart = canRunStaffOrderCommand(order.status, 'start-assembling')
-  const canMarkReady = canRunStaffOrderCommand(order.status, 'mark-ready')
-  const canComplete = canRunStaffOrderCommand(order.status, 'complete')
-  const canCancel = canRunStaffOrderCommand(order.status, 'cancel')
+  const canStart = canRunStaffOrderCommand(
+    order.status,
+    'start-assembling',
+    order.available_actions,
+  )
+  const canMarkReady = canRunStaffOrderCommand(order.status, 'mark-ready', order.available_actions)
+  const canComplete = canRunStaffOrderCommand(order.status, 'complete', order.available_actions)
+  const canCancel = canRunStaffOrderCommand(order.status, 'cancel', order.available_actions)
 
   const sessionExpired = (caught: unknown) =>
     caught instanceof ApiError &&

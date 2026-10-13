@@ -49,6 +49,7 @@ export type StaffOrder = Omit<PublicOrder, 'items'> & {
   fulfillment_method: 'PICKUP'
   items: StaffOrderItem[]
   history: StaffOrderHistoryEntry[]
+  available_actions?: StaffOrderCommand[]
 }
 
 export const staffOrderCommands = ['start-assembling', 'mark-ready', 'complete', 'cancel'] as const
@@ -62,7 +63,7 @@ const commandStatus: Record<StaffOrderCommand, { from: OrderStatus; to: OrderSta
 }
 
 const statusSet = new Set<OrderStatus>(orderStatuses)
-const moneyPattern = /^\d{1,10}\.\d{2}$/
+const moneyPattern = /^\d{1,18}\.\d{2}$/
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -221,6 +222,22 @@ export function parseStaffOrder(value: unknown): StaffOrder {
   )
     return invalid()
 
+  let availableActions: StaffOrderCommand[] | undefined
+  if (value.available_actions !== undefined) {
+    if (
+      !Array.isArray(value.available_actions) ||
+      value.available_actions.some(
+        (action: unknown) =>
+          typeof action !== 'string' ||
+          !staffOrderCommands.includes(action as StaffOrderCommand) ||
+          !canRunStaffOrderCommand(publicOrder.status, action as StaffOrderCommand),
+      ) ||
+      new Set(value.available_actions).size !== value.available_actions.length
+    )
+      return invalid()
+    availableActions = value.available_actions as StaffOrderCommand[]
+  }
+
   return {
     ...publicOrder,
     id: value.id,
@@ -232,6 +249,7 @@ export function parseStaffOrder(value: unknown): StaffOrder {
     fulfillment_method: 'PICKUP',
     items,
     history,
+    ...(availableActions ? { available_actions: [...availableActions] } : {}),
   }
 }
 
@@ -267,7 +285,12 @@ export const staffOrderQuery = (orderId: string) =>
     refetchOnWindowFocus: 'always',
   })
 
-export function canRunStaffOrderCommand(status: OrderStatus, command: StaffOrderCommand) {
+export function canRunStaffOrderCommand(
+  status: OrderStatus,
+  command: StaffOrderCommand,
+  availableActions?: readonly StaffOrderCommand[],
+) {
+  if (availableActions && !availableActions.includes(command)) return false
   if (command === 'cancel') return status === 'NEW' || status === 'ASSEMBLING' || status === 'READY'
   return commandStatus[command].from === status
 }

@@ -58,6 +58,23 @@ const detail = {
 }
 
 describe('staff orders model', () => {
+  it('uses server action restrictions without requiring them from development fixtures', () => {
+    const order = parseStaffOrder({ ...detail, available_actions: [] })
+    expect(order.available_actions).toEqual([])
+    expect(canRunStaffOrderCommand('READY', 'complete', order.available_actions)).toBe(false)
+    expect(canRunStaffOrderCommand('READY', 'cancel', ['complete'])).toBe(false)
+    expect(() => parseStaffOrder({ ...detail, available_actions: ['start-assembling'] })).toThrow()
+    expect(() =>
+      parseStaffOrder({ ...detail, available_actions: ['complete', 'complete'] }),
+    ).toThrow()
+  })
+
+  it('accepts aggregate totals larger than a unit price', () => {
+    const large = { ...summary, total: '989999999999010.01' }
+    expect(
+      parseStaffOrderPage({ items: [large], total: 1, page: 1, page_size: 10 }, 1, 10).items[0],
+    ).toEqual(large)
+  })
   it('parses a consistent page and refreshes operational data', () => {
     expect(
       parseStaffOrderPage({ items: [summary], total: 1, page: 1, page_size: 10 }, 1, 10).items[0],

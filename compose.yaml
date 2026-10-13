@@ -23,6 +23,12 @@ x-backend-environment: &backend-environment
   GUEST_SESSION_COOKIE_NAME: ${GUEST_SESSION_COOKIE_NAME:-midori_guest_session}
   GUEST_SESSION_EXPIRE_HOURS: ${GUEST_SESSION_EXPIRE_HOURS:-720}
   CSRF_COOKIE_NAME: ${CSRF_COOKIE_NAME:-csrf_token}
+  ORDER_INITIAL_RESERVATION_HOURS: ${ORDER_INITIAL_RESERVATION_HOURS:-24}
+  ORDER_PICKUP_RESERVATION_HOURS: ${ORDER_PICKUP_RESERVATION_HOURS:-48}
+  ORDER_LOOKUP_LIMIT: ${ORDER_LOOKUP_LIMIT:-60}
+  ORDER_LOOKUP_WINDOW_SECONDS: ${ORDER_LOOKUP_WINDOW_SECONDS:-60}
+  ORDER_EXPIRATION_INTERVAL_SECONDS: ${ORDER_EXPIRATION_INTERVAL_SECONDS:-60}
+  ORDER_EXPIRATION_BATCH_SIZE: ${ORDER_EXPIRATION_BATCH_SIZE:-100}
 
 x-backend-build: &backend-build
   context: ./backend
@@ -70,6 +76,18 @@ services:
       timeout: 5s
       retries: 12
       start_period: 5s
+
+  order-expiration:
+    build: *backend-build
+    environment: *backend-environment
+    command: ["python", "-m", "app.management.container", "expire-orders"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   checks:
     profiles: ["checks"]

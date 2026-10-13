@@ -382,7 +382,7 @@ def test_terminal_orders_cannot_change_or_release_inventory_again(
     assert state(migrated_database) == before
 
 
-def test_past_deadline_prevents_cancellation_without_guessing_expiration(
+def test_past_deadline_commits_expiration_before_cancellation_conflict(
     client: TestClient, account: Account, skus: list[Sku], migrated_database: Database
 ) -> None:
     order = saved_order(
@@ -392,9 +392,13 @@ def test_past_deadline_prevents_cancellation_without_guessing_expiration(
     response = client.post(f"{PATH}/{order.id}/cancel", headers=headers(client))
     assert (
         response.status_code == 409
-        and response.json()["error"]["details"]["current_status"] == "NEW"
+        and response.json()["error"]["details"]["current_status"] == "EXPIRED"
     )
-    assert state(migrated_database) == before
+    assert state(migrated_database) != before
+    with migrated_database.sessions() as session:
+        current = session.get(Order, order.id)
+        assert current is not None and current.status is OrderStatus.EXPIRED
+        assert all(row.reserved == 0 for row in session.scalars(select(Inventory)))
 
 
 @pytest.mark.parametrize(
