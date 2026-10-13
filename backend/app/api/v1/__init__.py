@@ -11,6 +11,8 @@ from app.api.v1.health import router as health_router
 from app.api.v1.orders import router as orders_router
 from app.api.v1.products import router as products_router
 from app.api.v1.profile import router as profile_router
+from app.api.v1.staff_catalog import router as staff_catalog_router
+from app.api.v1.staff_images import router as staff_images_router
 from app.api.v1.staff_orders import router as staff_orders_router
 
 router = APIRouter(prefix="/api/v1")
@@ -19,6 +21,8 @@ router.include_router(auth_router)
 router.include_router(profile_router)
 router.include_router(account_orders_router)
 router.include_router(staff_orders_router)
+router.include_router(staff_catalog_router)
+router.include_router(staff_images_router)
 router.include_router(categories_router)
 router.include_router(products_router)
 router.include_router(cart_router)

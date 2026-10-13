@@ -15,6 +15,7 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./
+RUN mkdir -p /app/uploads && chown midori:midori /app/uploads
 USER midori
 EXPOSE 8000
 CMD ["python", "-m", "app.management.container", "serve"]

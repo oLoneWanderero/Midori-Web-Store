@@ -16,7 +16,7 @@ def quantity_conflict() -> ApiError:
     return ApiError(409, "QUANTITY_CONFLICT", "Не удалось применить выбранное количество.")
 
 
-def category_ancestors_query(category_id: int) -> Select[tuple[int]]:
+def category_ancestors_query(category_id: int) -> Select[int]:
     ancestors = (
         select(Category.id, Category.parent_id)
         .where(Category.id == category_id)

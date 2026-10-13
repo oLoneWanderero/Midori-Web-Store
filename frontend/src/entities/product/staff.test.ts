@@ -28,6 +28,19 @@ const product = {
 }
 
 describe('staff product model', () => {
+  it('accepts incomplete text fields in a server draft', () => {
+    const parsed = parseStaffProduct({
+      ...product,
+      description: '',
+      manufacturer: '',
+      ingredients: '',
+      images: [],
+    })
+    expect(parsed.description).toBe('')
+    expect(parsed.images).toEqual([])
+    expect(() => parseStaffProduct({ ...product, description: null })).toThrow()
+  })
+
   it('parses a single-SKU product and orders its images', () => {
     const parsed = parseStaffProduct({
       ...product,

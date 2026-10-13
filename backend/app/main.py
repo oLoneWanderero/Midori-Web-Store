@@ -8,11 +8,13 @@ from fastapi import FastAPI, Request
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import HTMLResponse
 
+from app.api.uploads import router as uploads_router
 from app.api.v1 import router as api_router
 from app.core.config import Settings, get_settings
 from app.core.docs import swagger_html
 from app.core.errors import error_responses, register_error_handlers
 from app.core.http import Application
+from app.core.upload_limit import UploadLimitMiddleware
 from app.db.session import Database
 
 logger = logging.getLogger("midori.application")
@@ -50,7 +52,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     register_error_handlers(app)
+    app.add_middleware(UploadLimitMiddleware, settings=settings)
     app.include_router(api_router)
+    app.include_router(uploads_router)
     if settings.docs_enabled:
 
         @app.get("/docs", include_in_schema=False)

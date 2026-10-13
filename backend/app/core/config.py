@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     order_expiration_batch_size: int = Field(default=100, ge=1, le=1000)
     order_lookup_limit: int = Field(default=60, ge=1, le=10000)
     order_lookup_window_seconds: int = Field(default=60, ge=1, le=86400)
+    upload_dir: Path = ENV_FILE.parent / "uploads"
+    max_upload_size: int = Field(default=5 * 1024 * 1024, ge=1, le=20 * 1024 * 1024)
+    max_upload_pixels: int = Field(default=16_000_000, ge=1, le=32_000_000)
     csrf_cookie_name: str = "csrf_token"
     db_pool_size: int = Field(default=5, ge=1, le=50)
     db_max_overflow: int = Field(default=5, ge=0, le=50)
@@ -63,6 +66,11 @@ class Settings(BaseSettings):
         if value.startswith("__"):
             raise ValueError("Reserved cookie prefixes are not supported")
         return value
+
+    @field_validator("upload_dir")
+    @classmethod
+    def resolve_upload_dir(cls, value: Path) -> Path:
+        return (value if value.is_absolute() else ENV_FILE.parent / value).resolve()
 
     @model_validator(mode="after")
     def validate_distinct_cookie_names(self) -> Settings:
