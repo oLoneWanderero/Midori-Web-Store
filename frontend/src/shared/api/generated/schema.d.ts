@@ -281,6 +281,46 @@ export interface paths {
     patch: operations['profile_update']
     trace?: never
   }
+  '/api/v1/orders': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Create a preorder with stock reservation
+     * @description Requires CSRF and a valid signed guest or account session. The unique UUIDv4 client_request_id identifies a canonical request, not a cart. Same owner and content returns the original order with 200, even after the cart was cleared. Changed content returns 409; another owner receives 404. A new order must match the saved cart exactly. Current catalog prices and availability are checked under locks. Reservation, snapshots and cart clearing commit atomically. Payment is made at pickup; no online payment is created.
+     */
+    post: operations['create_order']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/orders/public/{public_id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Track a preorder by its random public link
+     * @description Anonymous access by UUIDv4. Returns historical item names, quantities, prices, totals, status and reservation deadline only. Contacts, owner identifiers, internal IDs and staff history are never included. Malformed and unknown identifiers both return ORDER_NOT_FOUND. Status changes are persisted by server operations; the deadline alone does not change status.
+     */
+    get: operations['get_public_order']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/products': {
     parameters: {
       query?: never
@@ -432,6 +472,37 @@ export interface components {
     }
     /** CheckoutPreviewRequest */
     CheckoutPreviewRequest: Record<string, never>
+    /** CreateOrderRequest */
+    CreateOrderRequest: {
+      /**
+       * Client Request Id
+       * Format: uuid4
+       */
+      client_request_id: string
+      /** Comment */
+      comment?: string | null
+      /** Customer Name */
+      customer_name: string
+      /** Email */
+      email?: string | null
+      /** Items */
+      items: components['schemas']['AddCartItemRequest'][]
+      /**
+       * Payment Method
+       * @constant
+       */
+      payment_method: 'PAY_ON_PICKUP'
+      /** Phone */
+      phone: string
+    }
+    /** CreateOrderResponse */
+    CreateOrderResponse: {
+      /**
+       * Public Id
+       * Format: uuid4
+       */
+      public_id: string
+    }
     /** CurrentUserResponse */
     CurrentUserResponse: {
       /** Email */
@@ -501,6 +572,11 @@ export interface components {
      * @enum {string}
      */
     NetUnit: 'G' | 'KG' | 'ML' | 'L' | 'PCS'
+    /**
+     * OrderStatus
+     * @enum {string}
+     */
+    OrderStatus: 'NEW' | 'ASSEMBLING' | 'READY' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED'
     /** ProductCategoryResponse */
     ProductCategoryResponse: {
       /** Name */
@@ -621,6 +697,45 @@ export interface components {
       email?: string
       /** Name */
       name?: string
+    }
+    /** PublicOrderItemResponse */
+    PublicOrderItemResponse: {
+      /** Line Total */
+      line_total: string
+      /** Name */
+      name: string
+      /** Quantity */
+      quantity: number
+      /** Unit Price */
+      unit_price: string
+    }
+    /** PublicOrderResponse */
+    PublicOrderResponse: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string
+      /**
+       * Currency
+       * @default RUB
+       * @constant
+       */
+      currency: 'RUB'
+      /** Items */
+      items: components['schemas']['PublicOrderItemResponse'][]
+      /**
+       * Public Id
+       * Format: uuid
+       */
+      public_id: string
+      /** Reserved Until */
+      reserved_until: string | null
+      status: components['schemas']['OrderStatus']
+      /** Total */
+      total: string
+      /** Total Quantity */
+      total_quantity: number
     }
     /** RegisterRequest */
     RegisterRequest: {
@@ -1898,6 +2013,193 @@ export interface operations {
       }
       /** @description Request validation failed */
       422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  create_order: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateOrderRequest']
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Previously committed order */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CreateOrderResponse']
+        }
+      }
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CreateOrderResponse']
+        }
+      }
+      /** @description The account session is expired or revoked */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description CSRF protection failed or account is blocked */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The request key is unavailable to this owner */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Cart, availability or idempotency conflict */
+      409: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  get_public_order: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        public_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PublicOrderResponse']
+        }
+      }
+      /** @description The public order is unavailable */
+      404: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The peer lookup quota is exhausted */
+      429: {
         headers: {
           /** @description Server-generated request identifier */
           'X-Request-ID'?: string

@@ -43,7 +43,9 @@ def test_cart_upgrade_downgrade_and_reupgrade_preserve_existing_data(database: D
         )
     with database.engine.connect() as connection:
         original_tables = [
-            table for table in Base.metadata.sorted_tables if table.name not in CART_TABLES
+            table
+            for table in Base.metadata.sorted_tables
+            if table.name in inspect(connection).get_table_names() and table.name not in CART_TABLES
         ]
         before = [
             connection.execute(select(table).order_by(*table.primary_key)).all()
@@ -59,7 +61,6 @@ def test_cart_upgrade_downgrade_and_reupgrade_preserve_existing_data(database: D
             for table in original_tables
         ] == before
         connection.rollback()
-        command.check(config)
 
     with database.sessions.begin() as session:
         sku_id = session.scalar(select(Sku.id).order_by(Sku.id).limit(1))
@@ -77,6 +78,7 @@ def test_cart_upgrade_downgrade_and_reupgrade_preserve_existing_data(database: D
         connection.rollback()
         command.upgrade(config, HEAD)
         assert connection.scalar(select(func.count()).select_from(Cart)) == 0
+        command.upgrade(config, "head")
         command.check(config)
 
 

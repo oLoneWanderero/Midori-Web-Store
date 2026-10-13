@@ -31,7 +31,7 @@ export type PublicOrder = {
 
 const orderStatusSet = new Set<OrderStatus>(orderStatuses)
 const publicIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const moneyPattern = /^\d{1,10}\.\d{2}$/
+const moneyPattern = /^\d{1,18}\.\d{2}$/
 const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -40,10 +40,7 @@ const money = (value: unknown): value is string =>
   typeof value === 'string' && moneyPattern.test(value)
 const positiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-const moneyKopecks = (value: string) => {
-  const [rubles, kopecks] = value.split('.')
-  return Number(rubles) * 100 + Number(kopecks)
-}
+const moneyKopecks = (value: string) => BigInt(value.replace('.', ''))
 
 export function isPublicOrderId(value: unknown): value is string {
   return typeof value === 'string' && publicIdPattern.test(value)
@@ -87,7 +84,7 @@ export function parsePublicOrder(value: unknown): PublicOrder {
       !money(item.line_total)
     )
       return invalidOrder()
-    if (moneyKopecks(item.unit_price) * item.quantity !== moneyKopecks(item.line_total))
+    if (moneyKopecks(item.unit_price) * BigInt(item.quantity) !== moneyKopecks(item.line_total))
       return invalidOrder()
     return {
       name: item.name.trim(),
@@ -99,7 +96,7 @@ export function parsePublicOrder(value: unknown): PublicOrder {
   if (items.reduce((sum, item) => sum + item.quantity, 0) !== value.total_quantity)
     return invalidOrder()
   if (
-    items.reduce((sum, item) => sum + moneyKopecks(item.line_total), 0) !==
+    items.reduce((sum, item) => sum + moneyKopecks(item.line_total), 0n) !==
     moneyKopecks(value.total)
   )
     return invalidOrder()

@@ -8,6 +8,7 @@ from starlette.types import ASGIApp
 from app.core.config import Settings
 from app.core.csrf import CSRF_HEADER
 from app.core.csrf_middleware import CsrfMiddleware
+from app.core.order_tracking_headers import OrderTrackingHeadersMiddleware
 from app.core.request_context import REQUEST_ID_HEADER
 from app.core.request_logging import RequestLoggingMiddleware
 
@@ -29,4 +30,4 @@ class Application(FastAPI):
             allowed_hosts=settings.trusted_hosts,
             www_redirect=False,
         )
-        return RequestLoggingMiddleware(trusted_app)
+        return RequestLoggingMiddleware(OrderTrackingHeadersMiddleware(trusted_app))

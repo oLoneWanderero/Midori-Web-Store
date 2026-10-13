@@ -12,6 +12,13 @@ from app.models.catalog import ProductStatus as ProductStatus
 from app.models.catalog import Sku as Sku
 from app.models.inventory import Inventory as Inventory
 from app.models.login_rate_limit import LoginRateLimit as LoginRateLimit
+from app.models.order import Order as Order
+from app.models.order import OrderActorType as OrderActorType
+from app.models.order import OrderItem as OrderItem
+from app.models.order import OrderStatus as OrderStatus
+from app.models.order import OrderStatusHistory as OrderStatusHistory
+from app.models.order import PaymentStatus as PaymentStatus
+from app.models.order_lookup_rate_limit import OrderLookupRateLimit as OrderLookupRateLimit
 from app.models.user import User as User
 from app.models.user import UserRole as UserRole
 from app.models.user import UserSession as UserSession
