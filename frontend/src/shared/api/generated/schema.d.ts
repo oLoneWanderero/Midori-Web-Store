@@ -206,6 +206,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/checkout/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Calculate the current cart before placing a preorder
+     * @description Requires CSRF protection and a signed guest or valid account session. Ownership comes only from cookies; the optional JSON body must be empty or null. Reads saved quantities, current prices and availability in one SQL snapshot. Unavailable positions remain visible with available=false; an empty cart returns 200. Does not change the cart, create an order, reserve stock or pin catalog rows. The result does not guarantee prices or availability at order creation.
+     */
+    post: operations['checkout_preview']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/health/live': {
     parameters: {
       query?: never
@@ -410,6 +430,8 @@ export interface components {
       /** Slug */
       slug: string
     }
+    /** CheckoutPreviewRequest */
+    CheckoutPreviewRequest: Record<string, never>
     /** CurrentUserResponse */
     CurrentUserResponse: {
       /** Email */
@@ -1511,6 +1533,85 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['CategoriesResponse']
+        }
+      }
+      /** @description Request validation failed */
+      422: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+    }
+  }
+  checkout_preview: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['CheckoutPreviewRequest'] | null
+      }
+    }
+    responses: {
+      /** @description The request could not be accepted */
+      '4XX': {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['CartResponse']
+        }
+      }
+      /** @description The supplied user session is invalid or expired */
+      401: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
+        }
+      }
+      /** @description The account is blocked or session/CSRF protection failed */
+      403: {
+        headers: {
+          /** @description Server-generated request identifier */
+          'X-Request-ID'?: string
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorResponse']
         }
       }
       /** @description Request validation failed */

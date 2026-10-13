@@ -2,15 +2,13 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, Path
 
-from app.api.dependencies import DatabaseSession, SessionToken
-from app.core.config import Settings
-from app.core.csrf import SAFE_METHODS, csrf_error, hash_guest_token, single_cookie
+from app.api.cart_dependencies import CartOwner, RequiredCartOwner
+from app.api.dependencies import DatabaseSession
 from app.core.errors import error_response_docs
 from app.schemas.cart import AddCartItemRequest, CartResponse, SetCartQuantityRequest
 from app.services import cart
-from app.services.auth import current_user
 
 router = APIRouter(prefix="/cart", tags=["Cart"])
 ACCESS_ERRORS: dict[int | str, dict[str, Any]] = {
@@ -22,35 +20,6 @@ CHANGE_ERRORS: dict[int | str, dict[str, Any]] = {
     409: error_response_docs("SKU_UNAVAILABLE or QUANTITY_CONFLICT; the cart is unchanged"),
 }
 CartSkuPath = Annotated[int, Path(gt=0, le=2**53 - 1)]
-
-
-def get_cart_owner(
-    request: Request, response: Response, token: SessionToken, session: DatabaseSession
-) -> cart.CartOwner | None:
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Vary"] = "Cookie"
-    if token is not None:
-        # Preserve the auth lock order and recheck revocation before an account mutation.
-        user = current_user(session, token, lock=request.method not in SAFE_METHODS)
-        return cart.CartOwner(user_id=user.id)
-
-    settings: Settings = request.app.state.settings
-    guest_token = single_cookie(request, settings.guest_session_cookie_name)
-    if guest_token is None and request.method in SAFE_METHODS:
-        return None
-    return cart.CartOwner(guest_token_hash=hash_guest_token(guest_token, settings))
-
-
-CartOwner = Annotated[cart.CartOwner | None, Depends(get_cart_owner)]
-
-
-def require_cart_owner(owner: CartOwner) -> cart.CartOwner:
-    if owner is None:
-        raise csrf_error()
-    return owner
-
-
-MutationOwner = Annotated[cart.CartOwner, Depends(require_cart_owner)]
 
 
 @router.get(
@@ -86,7 +55,7 @@ def get_cart(owner: CartOwner, session: DatabaseSession) -> CartResponse:
     responses=CHANGE_ERRORS,
 )
 def post_item(
-    data: AddCartItemRequest, owner: MutationOwner, session: DatabaseSession
+    data: AddCartItemRequest, owner: RequiredCartOwner, session: DatabaseSession
 ) -> CartResponse:
     return cart.add_item(session, owner, data.sku_id, data.quantity)
 
@@ -107,7 +76,7 @@ def post_item(
 def patch_item(
     sku_id: CartSkuPath,
     data: SetCartQuantityRequest,
-    owner: MutationOwner,
+    owner: RequiredCartOwner,
     session: DatabaseSession,
 ) -> CartResponse:
     return cart.set_quantity(session, owner, sku_id, data.quantity)
@@ -122,7 +91,7 @@ def patch_item(
     responses=ACCESS_ERRORS,
 )
 def delete_item(
-    sku_id: CartSkuPath, owner: MutationOwner, session: DatabaseSession
+    sku_id: CartSkuPath, owner: RequiredCartOwner, session: DatabaseSession
 ) -> CartResponse:
     return cart.remove_item(session, owner, sku_id)
 
@@ -135,5 +104,5 @@ def delete_item(
     description="Requires CSRF protection. An absent or empty cart is a successful no-op.",
     responses=ACCESS_ERRORS,
 )
-def delete_cart(owner: MutationOwner, session: DatabaseSession) -> CartResponse:
+def delete_cart(owner: RequiredCartOwner, session: DatabaseSession) -> CartResponse:
     return cart.clear_cart(session, owner)
