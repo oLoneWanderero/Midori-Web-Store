@@ -33,7 +33,7 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         connection.rollback()
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0006_carts"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0007_orders"
         assert set(inspect(connection).get_table_names()) == {
             "alembic_version",
             "users",
@@ -47,6 +47,9 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
             "inventory",
             "carts",
             "cart_items",
+            "orders",
+            "order_items",
+            "order_status_history",
         }
         connection.rollback()
         command.check(config)
@@ -59,7 +62,7 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         assert connection.scalar(text("SELECT COUNT(*) FROM alembic_version")) == 0
         connection.rollback()
         command.upgrade(config, "head")
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0006_carts"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0007_orders"
 
 
 def test_sessions_commit_and_rollback_unfinished_work(database: Database) -> None:
@@ -163,11 +166,11 @@ def test_migration_command_uses_environment_and_exits_cleanly(
     url = database_settings.database_url.get_secret_value()
     environment["DATABASE_URL"] = url
     for arguments, expected_revision in (
-        (["upgrade", "head"], "0006_carts"),
-        (["check"], "0006_carts"),
-        (["current"], "0006_carts"),
-        (["downgrade", "-1"], "0005_catalog_invariants"),
-        (["upgrade", "head"], "0006_carts"),
+        (["upgrade", "head"], "0007_orders"),
+        (["check"], "0007_orders"),
+        (["current"], "0007_orders"),
+        (["downgrade", "-1"], "0006_carts"),
+        (["upgrade", "head"], "0007_orders"),
     ):
         result = subprocess.run(
             [sys.executable, "-m", "app.management.migrate", *arguments],
