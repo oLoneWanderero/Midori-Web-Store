@@ -16,6 +16,31 @@ def test_defaults() -> None:
     assert settings.login_account_limit == 5
     assert settings.login_ip_limit == 30
     assert settings.login_window_seconds == 900
+    assert settings.max_upload_size == 5 * 1024 * 1024
+    assert settings.max_upload_pixels == 16_000_000
+    assert settings.upload_dir == ENV_FILE.parent / "uploads"
+
+
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("MAX_UPLOAD_SIZE", "0"),
+        ("MAX_UPLOAD_SIZE", str(20 * 1024 * 1024 + 1)),
+        ("MAX_UPLOAD_PIXELS", "0"),
+        ("MAX_UPLOAD_PIXELS", "32000001"),
+    ],
+)
+def test_upload_limits_are_bounded(name: str, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError):
+        Settings()
+
+
+def test_relative_upload_directory_does_not_depend_on_working_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert Settings(upload_dir=Path("uploads")).upload_dir == ENV_FILE.parent / "uploads"
 
 
 @pytest.mark.parametrize("environment", ["development", "test", "production"])

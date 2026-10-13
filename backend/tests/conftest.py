@@ -16,6 +16,8 @@ from sqlalchemy.engine import make_url
 from app.core.config import Settings, get_settings
 from app.db.session import Database
 
+pytest_plugins = ("catalog_test_helpers",)
+
 
 @pytest.fixture(autouse=True)
 def isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
@@ -45,6 +47,9 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "ORDER_EXPIRATION_BATCH_SIZE",
         "ORDER_LOOKUP_LIMIT",
         "ORDER_LOOKUP_WINDOW_SECONDS",
+        "UPLOAD_DIR",
+        "MAX_UPLOAD_SIZE",
+        "MAX_UPLOAD_PIXELS",
         "CSRF_COOKIE_NAME",
     ):
         monkeypatch.delenv(name, raising=False)

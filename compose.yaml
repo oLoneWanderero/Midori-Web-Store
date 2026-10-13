@@ -29,6 +29,9 @@ x-backend-environment: &backend-environment
   ORDER_LOOKUP_WINDOW_SECONDS: ${ORDER_LOOKUP_WINDOW_SECONDS:-60}
   ORDER_EXPIRATION_INTERVAL_SECONDS: ${ORDER_EXPIRATION_INTERVAL_SECONDS:-60}
   ORDER_EXPIRATION_BATCH_SIZE: ${ORDER_EXPIRATION_BATCH_SIZE:-100}
+  UPLOAD_DIR: /app/uploads
+  MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-5242880}
+  MAX_UPLOAD_PIXELS: ${MAX_UPLOAD_PIXELS:-16000000}
 
 x-backend-build: &backend-build
   context: ./backend
@@ -63,6 +66,8 @@ services:
   backend:
     build: *backend-build
     environment: *backend-environment
+    volumes:
+      - uploads:/app/uploads
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
     depends_on:
@@ -104,3 +109,4 @@ services:
 
 volumes:
   postgres-data:
+  uploads:

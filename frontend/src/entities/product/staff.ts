@@ -153,12 +153,15 @@ export function parseStaffProduct(value: unknown): StaffProduct {
     !positiveInteger(value.id) ||
     !text(value.name, 200) ||
     !text(value.slug, 200) ||
-    !text(value.description, 5000) ||
+    typeof value.description !== 'string' ||
+    value.description.length > 5000 ||
     !positiveInteger(value.category_id) ||
     !positiveInteger(value.brand_id) ||
     !text(value.country_of_origin, 100) ||
-    !text(value.manufacturer, 200) ||
-    !text(value.ingredients, 5000) ||
+    typeof value.manufacturer !== 'string' ||
+    value.manufacturer.length > 200 ||
+    typeof value.ingredients !== 'string' ||
+    value.ingredients.length > 5000 ||
     !timestamp(value.updated_at) ||
     !record(value.sku) ||
     !Array.isArray(value.images)
