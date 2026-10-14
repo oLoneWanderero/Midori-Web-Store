@@ -346,12 +346,15 @@ def test_every_staff_catalog_route_rejects_untrusted_access(
         ("PUT", "/products/1", data),
         ("POST", "/products/1/publish", None),
         ("POST", "/products/1/archive", None),
+        ("POST", "/products/1/restore", None),
+        ("DELETE", "/products/1", None),
         ("GET", "/brands", None),
         ("GET", "/brands/1", None),
         ("POST", "/brands", {"name": "Бренд", "slug": "brand"}),
         ("PUT", "/brands/1", {"name": "Бренд", "slug": "brand"}),
         ("POST", "/brands/1/archive", None),
         ("POST", "/brands/1/restore", None),
+        ("DELETE", "/brands/1", None),
         ("GET", "/inventory", None),
         ("GET", "/inventory/1", None),
         ("GET", "/inventory/1/movements", None),
@@ -384,6 +387,7 @@ def test_mutations_require_csrf_and_commands_reject_body_fields(
     for path in (
         f"/products/{product['id']}/publish",
         f"/products/{product['id']}/archive",
+        f"/products/{product['id']}/restore",
         f"/brands/{ctx.brand.id}/archive",
     ):
         assert (

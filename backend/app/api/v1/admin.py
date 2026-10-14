@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.api.dependencies import DatabaseSession, SessionToken, require_roles
 from app.api.v1.staff_catalog import EmptyBody, parse_id
@@ -69,6 +69,14 @@ def restore_category(
     return admin_categories.change_category_state(
         session, token, parse_id(category_id, "CATEGORY_NOT_FOUND"), restore=True
     )
+
+
+@router.delete("/categories/{category_id}", status_code=204)
+def delete_category(
+    category_id: str, session: DatabaseSession, token: SessionToken, data: EmptyBody = None
+) -> Response:
+    admin_categories.delete_category(session, token, parse_id(category_id, "CATEGORY_NOT_FOUND"))
+    return Response(status_code=204)
 
 
 @router.get("/users", response_model=StaffPage[AdminUserResponse])

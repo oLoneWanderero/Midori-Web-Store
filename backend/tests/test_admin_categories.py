@@ -219,6 +219,7 @@ def test_invalid_category_inputs_and_missing_ids_do_not_write(
             ("PUT", f"{ROOT}/{category_id}", input_category()),
             ("POST", f"{ROOT}/{category_id}/archive", None),
             ("POST", f"{ROOT}/{category_id}/restore", None),
+            ("DELETE", f"{ROOT}/{category_id}", None),
         ):
             response = ctx.client.request(method, path, json=body, headers=ctx.headers)
             assert (

@@ -106,6 +106,14 @@ export function staffProductInput(
 }
 
 export function staffProductError(error: unknown) {
+  if (error instanceof ApiError && error.code === 'PRODUCT_HISTORY_CONFLICT')
+    return 'У товара есть история заказов или складских операций. Его можно перенести в архив, но нельзя удалить.'
+  if (error instanceof ApiError && error.code === 'PRODUCT_STOCK_CONFLICT')
+    return 'Нельзя удалить товар, пока на складе есть остаток или резерв.'
+  if (error instanceof ApiError && error.code === 'PRODUCT_RESTORE_REFERENCE_CONFLICT')
+    return 'Сначала восстановите бренд и категорию товара, включая родительские категории.'
+  if (error instanceof ApiError && error.code === 'PRODUCT_STATE_CONFLICT')
+    return 'Состояние товара изменилось. Обновите карточку и повторите действие.'
   if (error instanceof ApiError && error.code === 'SLUG_CONFLICT')
     return 'Такой адрес товара уже используется.'
   if (error instanceof ApiError && error.code === 'SKU_CONFLICT')

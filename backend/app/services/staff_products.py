@@ -274,3 +274,22 @@ def change_product_state(
         session.flush()
         response = read_product(session, product.id)
     return response
+
+
+def restore_product(session: Session, token: str | None, product_id: int) -> StaffProductResponse:
+    with staff_change(session):
+        lock_staff(session, token)
+        product, sku = lock_product(session, product_id)
+        if product.status is not ProductStatus.ARCHIVED:
+            raise conflict("PRODUCT_STATE_CONFLICT")
+        if not lock_references(
+            session, product.brand_id, product.category_id, existing=product, require_active=False
+        ):
+            raise conflict("PRODUCT_RESTORE_REFERENCE_CONFLICT")
+        product.status = ProductStatus.DRAFT
+        product.published_at = None
+        product.updated_at = func.clock_timestamp()
+        sku.is_active = True
+        session.flush()
+        response = read_product(session, product_id)
+    return response

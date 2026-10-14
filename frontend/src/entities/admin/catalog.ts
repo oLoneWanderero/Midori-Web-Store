@@ -201,3 +201,11 @@ export async function saveStaffBrand(input: BrandInput, id?: number) {
 export async function changeStaffBrandState(id: number, command: 'archive' | 'restore') {
   return parseBrand(await api.request(`/staff/brands/${id}/${command}`, { method: 'POST' }))
 }
+
+export async function deleteAdminCategory(id: number): Promise<void> {
+  await api.request(`/admin/categories/${id}`, { method: 'DELETE' })
+}
+
+export async function deleteStaffBrand(id: number): Promise<void> {
+  await api.request(`/staff/brands/${id}`, { method: 'DELETE' })
+}

@@ -25,6 +25,7 @@ import {
 } from '../features/staff/product-form'
 import type { StaffProductFormValues } from '../features/staff/product-form'
 import { productPlaceholderUrl } from '../entities/product/image'
+import { ProductLifecycleActions } from '../features/staff/ProductLifecycleActions'
 import { ApiError } from '../shared/api'
 import {
   Breadcrumbs,
@@ -522,17 +523,21 @@ export function StaffProductEditorPage() {
           }}
         />
       )}
-      {current && current.status !== 'ARCHIVED' && (
+      {current && (
         <section
           className="staff-product-panel staff-product-publication"
           aria-labelledby="product-publication-title"
         >
           <div>
-            <h2 id="product-publication-title">Публикация</h2>
+            <h2 id="product-publication-title">
+              {current.status === 'ARCHIVED' ? 'Архив' : 'Публикация'}
+            </h2>
             <p>
-              {current.status === 'DRAFT'
-                ? 'Опубликовать можно заполненную карточку с основным изображением.'
-                : 'Опубликованный товар доступен покупателям в каталоге.'}
+              {current.status === 'ARCHIVED'
+                ? 'Восстановите товар в черновики, чтобы отредактировать и опубликовать карточку.'
+                : current.status === 'DRAFT'
+                  ? 'Опубликовать можно заполненную карточку с основным изображением.'
+                  : 'Опубликованный товар доступен покупателям в каталоге.'}
             </p>
           </div>
           <div>
@@ -545,9 +550,23 @@ export function StaffProductEditorPage() {
                 Опубликовать
               </Button>
             )}
-            <Button variant="secondary" disabled={busy} onClick={() => setArchiveOpen(true)}>
-              Перенести в архив
-            </Button>
+            {current.status !== 'ARCHIVED' && (
+              <Button variant="secondary" disabled={busy} onClick={() => setArchiveOpen(true)}>
+                Перенести в архив
+              </Button>
+            )}
+            <ProductLifecycleActions
+              product={current}
+              disabled={busy}
+              onError={(error) => {
+                setNotice(undefined)
+                setActionError(error)
+              }}
+              onRestored={() => setNotice('Товар восстановлен в черновики.')}
+              onDeleted={() => {
+                void navigate('/staff/products', { replace: true })
+              }}
+            />
           </div>
         </section>
       )}

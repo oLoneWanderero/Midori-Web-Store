@@ -388,13 +388,19 @@ export function createFixtureTransport(
   storage?: FixtureCartStorage,
 ): Transport {
   const referenceTime = Date.now()
-  const productCounter: { current?: (kind: 'category' | 'brand', id: number) => number } = {}
+  const productCounter: {
+    current?: (kind: 'category' | 'brand', id: number, includeArchived?: boolean) => number
+  } = {}
+  const deletionGuard: { current?: (skuId: number) => string | undefined } = {}
   const catalogManagementFixture = createCatalogManagementFixture(
-    (kind, id) => productCounter.current?.(kind, id) ?? 0,
+    (kind, id, includeArchived) => productCounter.current?.(kind, id, includeArchived) ?? 0,
   )
-  const staffProductFixture = createStaffProductFixture(catalogManagementFixture)
+  const staffProductFixture = createStaffProductFixture(catalogManagementFixture, (skuId) =>
+    deletionGuard.current?.(skuId),
+  )
   productCounter.current = staffProductFixture.productCount
   const staffInventoryFixture = createStaffInventoryFixture(staffProductFixture.inventoryProducts)
+  deletionGuard.current = staffInventoryFixture.deletionIssue
   const adminUsersFixture = createAdminUsersFixture()
   const guestCart = storedCart(storage, fixtureGuestCartStorageKey)
   const accountCart = storedCart(storage, fixtureAccountCartStorageKey)

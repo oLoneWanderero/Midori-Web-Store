@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { staffProductStatuses, staffProductsQuery } from '../entities/product/staff'
 import type { StaffProductStatus } from '../entities/product/staff'
 import { formatOrderDateTime, formatOrderMoney } from '../entities/order/presentation'
 import { productPlaceholderUrl } from '../entities/product/image'
+import { ProductLifecycleActions } from '../features/staff/ProductLifecycleActions'
 import { Breadcrumbs, EmptyState, ErrorState, Input, LoadingState, Select } from '../shared/ui'
 import './staff-products.css'
 
@@ -35,6 +36,8 @@ export function StaffProductsPage() {
   const status = readStatus(params.get('status')?.toUpperCase() ?? null)
   const query = (params.get('q') ?? '').trim().slice(0, 120)
   const products = useQuery(staffProductsQuery(page, status, query, pageSize))
+  const [actionError, setActionError] = useState<string>()
+  const [notice, setNotice] = useState<string>()
   const outOfRange = Boolean(
     products.data && products.data.total > 0 && products.data.items.length === 0 && page > 1,
   )
@@ -72,6 +75,16 @@ export function StaffProductsPage() {
           </Link>
         </div>
       </header>
+      {actionError && (
+        <p className="staff-products-message staff-products-message--error" role="alert">
+          {actionError}
+        </p>
+      )}
+      {notice && (
+        <p className="staff-products-message" role="status">
+          {notice}
+        </p>
+      )}
       <form
         className="staff-products-filters"
         role="search"
@@ -171,9 +184,23 @@ export function StaffProductsPage() {
                   <span>Состояние</span>
                   <strong>{statusLabels[product.status]}</strong>
                 </div>
-                <Link className="staff-product-row__link" to={`/staff/products/${product.id}`}>
-                  Редактировать
-                </Link>
+                <div className="staff-product-row__actions">
+                  <Link
+                    className="ui-button ui-button--secondary"
+                    to={`/staff/products/${product.id}`}
+                  >
+                    Редактировать
+                  </Link>
+                  <ProductLifecycleActions
+                    product={product}
+                    onError={(error) => {
+                      setNotice(undefined)
+                      setActionError(error)
+                    }}
+                    onRestored={() => setNotice('Товар восстановлен в черновики.')}
+                    onDeleted={() => setNotice('Товар удалён.')}
+                  />
+                </div>
               </article>
             ))}
           </section>

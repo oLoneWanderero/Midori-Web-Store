@@ -26,7 +26,7 @@ const text = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length >= 2 && value.length <= 100
 
 export function createCatalogManagementFixture(
-  productCount: (kind: 'category' | 'brand', id: number) => number,
+  productCount: (kind: 'category' | 'brand', id: number, includeArchived?: boolean) => number,
 ) {
   let categories: FixtureCategoryReference[] = categoryFixture.items.map((item) => ({
     ...item,
@@ -64,12 +64,12 @@ export function createCatalogManagementFixture(
   }
   const categoryValue = (category: FixtureCategoryReference) => ({
     ...category,
-    product_count: productCount('category', category.id),
+    product_count: productCount('category', category.id, true),
     active_children_count: categoryChildren(category.id).filter((item) => item.is_active).length,
   })
   const brandValue = (brand: FixtureBrandReference) => ({
     ...brand,
-    product_count: productCount('brand', brand.id),
+    product_count: productCount('brand', brand.id, true),
   })
   const body = (init?: RequestInit) => {
     if (typeof init?.body !== 'string') return undefined
@@ -162,10 +162,16 @@ export function createCatalogManagementFixture(
     }
 
     if (categoryDetail) {
-      if (method !== 'PUT') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       const id = Number(categoryDetail[1])
       const current = categories.find((item) => item.id === id)
       if (!current) return error('CATEGORY_NOT_FOUND', 'Категория не найдена.', 404)
+      if (method === 'DELETE') {
+        if (categoryChildren(id).length || productCount('category', id, true))
+          return error('CATEGORY_DELETE_DEPENDENCY_CONFLICT', 'Категория используется.', 409)
+        categories = categories.filter((item) => item.id !== id)
+        return new Response(null, { status: 204 })
+      }
+      if (method !== 'PUT') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       const input = parseCategoryInput(body(init))
       if (!input) return error('VALIDATION_ERROR', 'Проверьте поля категории.', 422)
       if (categories.some((item) => item.id !== id && item.slug === input.slug))
@@ -259,10 +265,16 @@ export function createCatalogManagementFixture(
     }
 
     if (brandDetail) {
-      if (method !== 'PUT') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       const id = Number(brandDetail[1])
       const current = brands.find((item) => item.id === id)
       if (!current) return error('BRAND_NOT_FOUND', 'Бренд не найден.', 404)
+      if (method === 'DELETE') {
+        if (productCount('brand', id, true))
+          return error('BRAND_DELETE_DEPENDENCY_CONFLICT', 'Бренд используется.', 409)
+        brands = brands.filter((item) => item.id !== id)
+        return new Response(null, { status: 204 })
+      }
+      if (method !== 'PUT') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       const input = parseBrandInput(body(init))
       if (!input) return error('VALIDATION_ERROR', 'Проверьте поля бренда.', 422)
       if (brands.some((item) => item.id !== id && item.slug === input.slug))

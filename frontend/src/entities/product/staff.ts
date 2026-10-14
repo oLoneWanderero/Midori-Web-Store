@@ -343,11 +343,18 @@ export async function deleteStaffProductImage(productId: number, imageId: number
   )
 }
 
-export async function changeStaffProductStatus(productId: number, command: 'publish' | 'archive') {
+export async function changeStaffProductStatus(
+  productId: number,
+  command: 'publish' | 'archive' | 'restore',
+) {
   const product = parseStaffProduct(
     await api.request(`/staff/products/${productId}/${command}`, { method: 'POST' }),
   )
-  const expected = command === 'publish' ? 'PUBLISHED' : 'ARCHIVED'
+  const expected = { publish: 'PUBLISHED', archive: 'ARCHIVED', restore: 'DRAFT' }[command]
   if (product.status !== expected) return invalid()
   return product
+}
+
+export async function deleteStaffProduct(productId: number): Promise<void> {
+  await api.request(`/staff/products/${productId}`, { method: 'DELETE' })
 }

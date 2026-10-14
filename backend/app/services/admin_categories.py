@@ -132,3 +132,14 @@ def change_category_state(
         session.flush()
         response = read_category(session, category.id)
     return response
+
+
+def delete_category(session: Session, token: str | None, category_id: int) -> None:
+    with staff_change(session):
+        tree = lock_tree(session, token)
+        category = category_from(tree, category_id)
+        if any(row.parent_id == category_id for row in tree.values()) or session.scalar(
+            select(Product.id).where(Product.category_id == category_id).limit(1)
+        ):
+            raise conflict("CATEGORY_DELETE_DEPENDENCY_CONFLICT")
+        session.delete(category)

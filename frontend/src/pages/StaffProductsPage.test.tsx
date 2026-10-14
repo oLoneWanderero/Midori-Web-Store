@@ -153,6 +153,14 @@ describe('staff assortment', () => {
     expect(screen.queryByRole('button', { name: 'Удалить изображение 1' })).not.toBeInTheDocument()
     expect(screen.getByText('В архиве')).toBeVisible()
     expect(screen.getByText(/Изображений пока нет/)).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Восстановить' }))
+    const restoreDialog = within(screen.getByRole('dialog'))
+    expect(restoreDialog.getByRole('button', { name: 'Отмена' })).toHaveFocus()
+    await userEvent.click(restoreDialog.getByRole('button', { name: 'Восстановить товар' }))
+    expect(await screen.findByText('Товар восстановлен в черновики.')).toBeVisible()
+    expect(screen.getByText('Черновик')).toBeVisible()
+    expect(screen.getByLabelText('Добавить изображения')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Опубликовать' })).toBeVisible()
   })
 
   it('explains why the last published image cannot be removed', async () => {
@@ -163,5 +171,51 @@ describe('staff assortment', () => {
       'У опубликованного товара нельзя удалить последнее изображение.',
     )
     expect(screen.getByRole('button', { name: 'Удалить изображение 1' })).toBeVisible()
+  })
+
+  it('deletes an unused product from the list only after confirmation', async () => {
+    const { router } = setup('/staff/products/new')
+    await screen.findByRole('heading', { level: 1, name: 'Новый товар' })
+    await fillNewProduct()
+    await userEvent.click(screen.getByRole('button', { name: 'Создать товар' }))
+    await screen.findByRole('heading', { level: 1, name: 'Маска для лица Hikari' })
+    await router.navigate('/staff/products?q=Маска')
+    const row = (
+      await screen.findByRole('heading', { level: 2, name: 'Маска для лица Hikari' })
+    ).closest('article')!
+    await userEvent.click(within(row).getByRole('button', { name: /Удалить товар/ }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('button', { name: 'Отмена' })).toHaveFocus()
+    await userEvent.click(dialog.getByRole('button', { name: 'Отмена' }))
+    expect(row).toBeVisible()
+    await userEvent.click(within(row).getByRole('button', { name: /Удалить товар/ }))
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Удалить товар',
+      }),
+    )
+    expect(await screen.findByText('Товар удалён.')).toBeVisible()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { level: 2, name: 'Маска для лица Hikari' }),
+      ).not.toBeInTheDocument(),
+    )
+  }, 15_000)
+
+  it('explains deletion constraints and keeps the product in the list', async () => {
+    setup()
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Гель для умывания Mori' })
+    await userEvent.click(
+      within(heading.closest('article')!).getByRole('button', { name: /Удалить товар/ }),
+    )
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Удалить товар',
+      }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Нельзя удалить товар, пока на складе есть остаток или резерв.',
+    )
+    expect(heading).toBeVisible()
   })
 })

@@ -83,7 +83,10 @@ function seededProducts(references: CatalogManagementFixture): FixtureStaffProdu
   })
 }
 
-export function createStaffProductFixture(references: CatalogManagementFixture) {
+export function createStaffProductFixture(
+  references: CatalogManagementFixture,
+  deletionIssue?: (skuId: number) => string | undefined,
+) {
   let products = seededProducts(references)
   let nextProductId = 31
   let nextImageId = 1000
@@ -184,7 +187,7 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
     const imageDelete = url.pathname.match(/\/staff\/products\/(\d+)\/images\/(\d+)$/)
     const images =
       imageOrder || imageDelete ? null : url.pathname.match(/\/staff\/products\/(\d+)\/images$/)
-    const command = url.pathname.match(/\/staff\/products\/(\d+)\/(publish|archive)$/)
+    const command = url.pathname.match(/\/staff\/products\/(\d+)\/(publish|archive|restore)$/)
     const detail =
       images || imageOrder || imageDelete || command
         ? null
@@ -273,6 +276,12 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
       )
     if (detail) {
       if (method === 'GET') return Response.json(product)
+      if (method === 'DELETE') {
+        const issue = deletionIssue?.(product.sku.id)
+        if (issue) return conflict(issue, 'Товар используется.')
+        products = products.filter((item) => item.id !== productId)
+        return new Response(null, { status: 204 })
+      }
       if (method === 'PUT') {
         const parsed = parseInput(
           typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
@@ -357,6 +366,22 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
     if (command) {
       if (method !== 'POST') return validation('Метод не поддерживается.')
       const action = command[2]
+      if (action === 'restore') {
+        if (product.status !== 'ARCHIVED')
+          return conflict('PRODUCT_STATE_CONFLICT', 'Состояние изменилось.')
+        let category = references.categories().find((item) => item.id === product.category_id)
+        const visited = new Set<number>()
+        while (category?.is_active && !visited.has(category.id)) {
+          visited.add(category.id)
+          if (category.parent_id === null) break
+          category = references.categories().find((item) => item.id === category!.parent_id)
+        }
+        if (
+          !category?.is_active ||
+          !references.brands().find((item) => item.id === product.brand_id)?.is_active
+        )
+          return conflict('PRODUCT_RESTORE_REFERENCE_CONFLICT', 'Справочник в архиве.')
+      }
       if (action === 'publish' && product.status !== 'DRAFT')
         return conflict('PRODUCT_STATE_CONFLICT', 'Состояние изменилось.')
       if (
@@ -372,7 +397,11 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
         return conflict('PRODUCT_STATE_CONFLICT', 'Состояние изменилось.')
       const next = {
         ...product,
-        status: (action === 'publish' ? 'PUBLISHED' : 'ARCHIVED') as Status,
+        status: (action === 'publish'
+          ? 'PUBLISHED'
+          : action === 'restore'
+            ? 'DRAFT'
+            : 'ARCHIVED') as Status,
         sku: { ...product.sku, is_active: action !== 'archive' },
         updated_at: new Date().toISOString(),
       }
@@ -428,10 +457,10 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
         productFixtures.find((fixture) => fixture.id === product.id)?.available ?? false,
       sku: { ...product.sku },
     }))
-  const productCount = (kind: 'category' | 'brand', id: number) =>
+  const productCount = (kind: 'category' | 'brand', id: number, includeArchived = false) =>
     products.filter(
       (product) =>
-        product.status !== 'ARCHIVED' &&
+        (includeArchived || product.status !== 'ARCHIVED') &&
         (kind === 'category' ? product.category_id === id : product.brand_id === id),
     ).length
   return { handle, publicProducts, inventoryProducts, productCount }

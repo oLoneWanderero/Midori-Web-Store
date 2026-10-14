@@ -36,7 +36,7 @@ export function createStaffInventoryFixture(getProducts: () => InventoryProduct[
   const ensureRecords = () => {
     for (const product of getProducts()) {
       if (inventory.has(product.sku.id)) continue
-      const seededAvailable = product.sku.is_active && product.initial_available
+      const seededAvailable = product.initial_available
       const onHand = seededAvailable ? 8 + (product.id % 13) : 0
       const reserved = seededAvailable && product.id % 4 === 0 ? Math.min(2, onHand) : 0
       const updatedAt = new Date(Date.UTC(2026, 8, 20 + (product.id % 9), 6, 0)).toISOString()
@@ -247,5 +247,11 @@ export function createStaffInventoryFixture(getProducts: () => InventoryProduct[
     return Response.json(item(skuId))
   }
 
-  return { handle, available }
+  const deletionIssue = (skuId: number) => {
+    const stock = item(skuId)
+    if (stock && (stock.on_hand || stock.reserved)) return 'PRODUCT_STOCK_CONFLICT'
+    if (movements.get(skuId)?.length) return 'PRODUCT_HISTORY_CONFLICT'
+    return undefined
+  }
+  return { handle, available, deletionIssue }
 }

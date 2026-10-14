@@ -108,7 +108,7 @@ describe('catalog and user management', () => {
       await screen.findByText('Сначала перенесите или архивируйте товары этого бренда.'),
     ).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Добавить бренд' }))
-    await userEvent.type(screen.getByLabelText('Название'), 'Hana')
+    await userEvent.type(await screen.findByLabelText('Название'), 'Hana')
     await userEvent.type(screen.getByLabelText('Адрес бренда'), 'hana')
     await userEvent.click(screen.getByRole('button', { name: 'Создать бренд' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Hana' })).toBeVisible()
@@ -121,4 +121,34 @@ describe('catalog and user management', () => {
     ).toBeVisible()
     expect(screen.queryByRole('heading', { level: 1, name: 'Категории' })).not.toBeInTheDocument()
   })
+
+  it.each(['category', 'brand'] as const)(
+    'deletes an unused %s after confirmation',
+    async (kind) => {
+      const category = kind === 'category'
+      setup(category ? '/admin/categories' : '/staff/brands')
+      await screen.findByRole('heading', { level: 1, name: category ? 'Категории' : 'Бренды' })
+      await userEvent.click(
+        screen.getByRole('button', { name: category ? 'Добавить категорию' : 'Добавить бренд' }),
+      )
+      await userEvent.type(await screen.findByLabelText('Название'), 'Hana')
+      await userEvent.type(
+        screen.getByLabelText(category ? 'Адрес категории' : 'Адрес бренда'),
+        'hana',
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: category ? 'Создать категорию' : 'Создать бренд' }),
+      )
+      const heading = await screen.findByRole('heading', { level: 2, name: 'Hana' })
+      await userEvent.click(
+        within(heading.closest('article')!).getByRole('button', { name: 'Удалить' }),
+      )
+      const dialog = within(screen.getByRole('dialog'))
+      expect(dialog.getByRole('button', { name: 'Отмена' })).toHaveFocus()
+      await userEvent.click(dialog.getByRole('button', { name: 'Удалить' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('heading', { level: 2, name: 'Hana' })).not.toBeInTheDocument(),
+      )
+    },
+  )
 })

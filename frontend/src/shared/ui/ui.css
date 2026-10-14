@@ -30,6 +30,16 @@
 .ui-button--ghost {
   background: transparent;
 }
+.ui-button--danger {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: var(--color-surface);
+}
+.ui-button--danger:hover:not(:disabled),
+.ui-button--danger:active:not(:disabled) {
+  color: var(--color-on-brand);
+  background: var(--color-accent-hover);
+}
 .ui-button--secondary:hover:not(:disabled),
 .ui-button--ghost:hover:not(:disabled) {
   background: var(--color-surface-muted);
