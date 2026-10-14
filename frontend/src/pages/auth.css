@@ -41,6 +41,17 @@
   width: 100%;
   margin-top: var(--space-2);
 }
+.auth-form__show-password {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+.auth-form__show-password input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--color-brand);
+}
 .auth-form__error {
   padding: var(--space-3) var(--space-4);
   border-left: 3px solid var(--color-accent);

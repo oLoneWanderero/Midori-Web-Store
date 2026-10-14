@@ -1,16 +1,36 @@
-import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 import { privateQueryKey } from '../../shared/api/query-scopes'
 
-export type AdminCategory = Schema<'AdminCategoryResponse'>
-export type AdminCategoryNode = AdminCategory & { children: AdminCategoryNode[] }
-export type StaffBrand = Omit<Schema<'BrandResponse'>, 'description'>
-export type StaffBrandPage = Omit<Schema<'StaffPage_BrandResponse_'>, 'items'> & {
-  items: StaffBrand[]
+export type AdminCategory = {
+  id: number
+  parent_id: number | null
+  slug: string
+  name: string
+  description: string | null
+  is_active: boolean
+  product_count: number
+  active_children_count: number
+  updated_at: string
 }
-export type CategoryInput = Schema<'CategoryInput'>
-export type BrandInput = Pick<Schema<'BrandInput'>, 'name' | 'slug'>
+
+export type AdminCategoryNode = AdminCategory & { children: AdminCategoryNode[] }
+export type StaffBrand = {
+  id: number
+  slug: string
+  name: string
+  is_active: boolean
+  product_count: number
+  updated_at: string
+}
+export type StaffBrandPage = { items: StaffBrand[]; total: number; page: number; page_size: number }
+export type CategoryInput = {
+  name: string
+  slug: string
+  description?: string | null
+  parent_id?: number | null
+}
+export type BrandInput = { name: string; slug: string }
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -159,41 +179,25 @@ export const staffBrandsQuery = (page: number, search = '', pageSize = 10) =>
 export async function saveAdminCategory(input: CategoryInput, id?: number) {
   return parseAdminCategory(
     await (id
-      ? api.request('/admin/categories/{category_id}', {
-          method: 'PUT',
-          params: { category_id: String(id) },
-          body: input,
-        })
+      ? api.request(`/admin/categories/${id}`, { method: 'PUT', body: input })
       : api.request('/admin/categories', { method: 'POST', body: input })),
   )
 }
 
 export async function changeAdminCategoryState(id: number, command: 'archive' | 'restore') {
   return parseAdminCategory(
-    await api.request(`/admin/categories/{category_id}/${command}`, {
-      params: { category_id: String(id) },
-      method: 'POST',
-    }),
+    await api.request(`/admin/categories/${id}/${command}`, { method: 'POST' }),
   )
 }
 
 export async function saveStaffBrand(input: BrandInput, id?: number) {
   return parseBrand(
     await (id
-      ? api.request('/staff/brands/{brand_id}', {
-          method: 'PUT',
-          params: { brand_id: String(id) },
-          body: input,
-        })
+      ? api.request(`/staff/brands/${id}`, { method: 'PUT', body: input })
       : api.request('/staff/brands', { method: 'POST', body: input })),
   )
 }
 
 export async function changeStaffBrandState(id: number, command: 'archive' | 'restore') {
-  return parseBrand(
-    await api.request(`/staff/brands/{brand_id}/${command}`, {
-      params: { brand_id: String(id) },
-      method: 'POST',
-    }),
-  )
+  return parseBrand(await api.request(`/staff/brands/${id}/${command}`, { method: 'POST' }))
 }

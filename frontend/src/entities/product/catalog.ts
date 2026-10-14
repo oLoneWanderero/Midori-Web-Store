@@ -1,11 +1,24 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
-import type { components } from '../../shared/api/generated/schema'
+export type FilterOption = { value: string; label: string }
+export type CatalogFilters = { brands: FilterOption[]; countries: FilterOption[] }
+export type ProductSummary = {
+  id: number
+  slug: string
+  name: string
+  brand: string
+  country: string
+  price: string
+  image_url: string
+  available: boolean
+}
+export type ProductPage = {
+  items: ProductSummary[]
+  total: number
+  page: number
+  page_size: number
+}
 
-export type FilterOption = components['schemas']['FilterOptionResponse']
-export type CatalogFilters = components['schemas']['ProductFiltersResponse']
-export type ProductSummary = components['schemas']['ProductSummaryResponse']
-export type ProductPage = components['schemas']['ProductPageResponse']
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 const integer = (value: unknown): value is number =>

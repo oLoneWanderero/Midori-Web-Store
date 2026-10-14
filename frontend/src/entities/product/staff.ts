@@ -1,19 +1,74 @@
-import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 import { privateQueryKey } from '../../shared/api/query-scopes'
 
 export const staffProductStatuses = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const
-export type StaffProductStatus = Schema<'ProductStatus'>
+export type StaffProductStatus = (typeof staffProductStatuses)[number]
 export const staffProductUnits = ['G', 'KG', 'ML', 'L', 'PCS'] as const
-export type StaffProductUnit = Schema<'NetUnit'>
+export type StaffProductUnit = (typeof staffProductUnits)[number]
 
-export type StaffProductSummary = Schema<'StaffProductSummary'>
-export type StaffProductImage = Schema<'StaffImageResponse'>
-export type StaffProduct = Schema<'StaffProductResponse'>
-export type StaffProductPage = Schema<'StaffPage_StaffProductSummary_'>
-export type StaffCatalogOptions = Schema<'StaffCatalogOptions'>
-export type StaffProductInput = Schema<'StaffProductInput'>
+export type StaffProductSummary = {
+  id: number
+  name: string
+  slug: string
+  status: StaffProductStatus
+  category_name: string
+  brand_name: string
+  sku: string
+  price: string
+  image_url: string | null
+  updated_at: string
+}
+
+export type StaffProductImage = {
+  id: number
+  url: string
+  alt: string
+  position: number
+  is_primary: boolean
+}
+export type StaffProduct = {
+  id: number
+  name: string
+  slug: string
+  description: string
+  category_id: number
+  brand_id: number
+  country_of_origin: string
+  manufacturer: string
+  ingredients: string
+  characteristics?: Record<string, string>
+  status: StaffProductStatus
+  updated_at: string
+  sku: {
+    id: number
+    sku: string
+    barcode: string | null
+    net_quantity: string
+    net_unit: StaffProductUnit
+    price: string
+    is_active: boolean
+  }
+  images: StaffProductImage[]
+}
+
+export type StaffProductPage = {
+  items: StaffProductSummary[]
+  total: number
+  page: number
+  page_size: number
+}
+export type StaffCatalogOptions = {
+  categories: { id: number; name: string; is_active: boolean }[]
+  brands: { id: number; name: string; is_active: boolean }[]
+}
+
+export type StaffProductInput = Omit<
+  StaffProduct,
+  'id' | 'status' | 'updated_at' | 'images' | 'sku'
+> & {
+  sku: Omit<StaffProduct['sku'], 'id' | 'is_active' | 'barcode'> & { barcode?: string | null }
+}
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -237,12 +292,7 @@ export const staffProductQuery = (id: string) =>
     queryFn: async ({ signal }) => {
       if (!/^[1-9]\d{0,18}$/.test(id))
         throw new ApiError('PRODUCT_NOT_FOUND', 'Товар не найден.', 404)
-      const product = parseStaffProduct(
-        await api.request('/staff/products/{product_id}', {
-          params: { product_id: String(id) },
-          signal,
-        }),
-      )
+      const product = parseStaffProduct(await api.request(`/staff/products/${id}`, { signal }))
       if (String(product.id) !== id) return invalid()
       return product
     },
@@ -259,11 +309,7 @@ export const staffCatalogOptionsQuery = queryOptions({
 export async function saveStaffProduct(input: StaffProductInput, id?: number) {
   return parseStaffProduct(
     await (id
-      ? api.request('/staff/products/{product_id}', {
-          method: 'PUT',
-          params: { product_id: String(id) },
-          body: input,
-        })
+      ? api.request(`/staff/products/${id}`, { method: 'PUT', body: input })
       : api.request('/staff/products', { method: 'POST', body: input })),
   )
 }
@@ -272,11 +318,7 @@ export async function uploadStaffProductImages(productId: number, files: File[])
   const body = new FormData()
   files.forEach((file) => body.append('files', file))
   return parseStaffProduct(
-    await api.request('/staff/products/{product_id}/images', {
-      params: { product_id: String(productId) },
-      method: 'POST',
-      body,
-    }),
+    await api.request(`/staff/products/${productId}/images`, { method: 'POST', body }),
   )
 }
 
@@ -286,8 +328,7 @@ export async function arrangeStaffProductImages(
   primaryImageId: number,
 ) {
   return parseStaffProduct(
-    await api.request('/staff/products/{product_id}/images/order', {
-      params: { product_id: String(productId) },
+    await api.request(`/staff/products/${productId}/images/order`, {
       method: 'PATCH',
       body: { image_ids: imageIds, primary_image_id: primaryImageId },
     }),
@@ -296,8 +337,7 @@ export async function arrangeStaffProductImages(
 
 export async function deleteStaffProductImage(productId: number, imageId: number) {
   return parseStaffProduct(
-    await api.request('/staff/products/{product_id}/images/{image_id}', {
-      params: { product_id: String(productId), image_id: String(imageId) },
+    await api.request(`/staff/products/${productId}/images/${imageId}`, {
       method: 'DELETE',
     }),
   )
@@ -305,10 +345,7 @@ export async function deleteStaffProductImage(productId: number, imageId: number
 
 export async function changeStaffProductStatus(productId: number, command: 'publish' | 'archive') {
   const product = parseStaffProduct(
-    await api.request(`/staff/products/{product_id}/${command}`, {
-      params: { product_id: String(productId) },
-      method: 'POST',
-    }),
+    await api.request(`/staff/products/${productId}/${command}`, { method: 'POST' }),
   )
   const expected = command === 'publish' ? 'PUBLISHED' : 'ARCHIVED'
   if (product.status !== expected) return invalid()

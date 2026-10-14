@@ -27,6 +27,7 @@ export function LoginPage() {
     navigation.reason === 'signed-out' ? { returnTo: navigation.returnTo } : navigation
   const mutation = useMutation({ mutationFn: login })
   const [submittedLogin, setSubmittedLogin] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const {
     register,
     handleSubmit,
@@ -128,11 +129,19 @@ export function LoginPage() {
           />
           <Input
             label="Пароль"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
             error={errors.password?.message}
             {...register('password')}
           />
+          <label className="auth-form__show-password">
+            <input
+              type="checkbox"
+              checked={showPassword}
+              onChange={(event) => setShowPassword(event.target.checked)}
+            />
+            Показать пароль
+          </label>
           {errors.root?.server?.message && (
             <p className="auth-form__error" role="alert">
               {errors.root.server.message}

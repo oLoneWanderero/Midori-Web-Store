@@ -1,14 +1,36 @@
-import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 import { privateQueryKey } from '../../shared/api/query-scopes'
 import { isPublicOrderId, orderStatuses, parsePublicOrder } from './model'
-import type { OrderStatus } from './model'
+import type { OrderStatus, PublicOrder } from './model'
 
-export type AccountOrderSummary = Schema<'AccountOrderSummaryResponse'>
-export type AccountOrderPage = Schema<'AccountOrderPageResponse'>
-// The customer detail view uses the order snapshot; the staff view shows the timeline.
-export type AccountOrder = Omit<Schema<'AccountOrderResponse'>, 'history'>
+export type AccountOrderSummary = {
+  id: number
+  public_id: string
+  status: OrderStatus
+  created_at: string
+  reserved_until: string | null
+  total_quantity: number
+  total: string
+  currency: 'RUB'
+}
+
+export type AccountOrderPage = {
+  items: AccountOrderSummary[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export type AccountOrder = PublicOrder & {
+  id: number
+  customer_name: string
+  phone: string
+  email: string | null
+  comment: string | null
+  payment_method: 'PAY_ON_PICKUP'
+  fulfillment_method: 'PICKUP'
+}
 
 export const cancellableAccountOrderStatuses = new Set<OrderStatus>(['NEW', 'ASSEMBLING', 'READY'])
 export const canCancelAccountOrder = (order: Pick<AccountOrder, 'status'>) =>
@@ -148,9 +170,7 @@ export const accountOrderQuery = (orderId: string) =>
     queryKey: accountOrderQueryKey(orderId),
     queryFn: async ({ signal }) => {
       if (!isAccountOrderId(orderId)) throw new ApiError('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
-      const order = parseAccountOrder(
-        await api.request('/me/orders/{order_id}', { params: { order_id: orderId }, signal }),
-      )
+      const order = parseAccountOrder(await api.request(`/me/orders/${orderId}`, { signal }))
       if (String(order.id) !== orderId) return invalid()
       return order
     },
@@ -161,10 +181,7 @@ export const accountOrderQuery = (orderId: string) =>
 export async function cancelAccountOrder(orderId: string): Promise<AccountOrder> {
   if (!isAccountOrderId(orderId)) throw new ApiError('ORDER_NOT_FOUND', 'Заказ не найден.', 404)
   const order = parseAccountOrder(
-    await api.request('/me/orders/{order_id}/cancel', {
-      params: { order_id: orderId },
-      method: 'POST',
-    }),
+    await api.request(`/me/orders/${orderId}/cancel`, { method: 'POST' }),
   )
   if (String(order.id) !== orderId || order.status !== 'CANCELLED') return invalid()
   return order

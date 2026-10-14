@@ -2,10 +2,9 @@ import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { backendApi } from './index'
 import { ApiError } from './errors'
-import type { operations } from './generated/schema'
 
 export type HealthCheck = 'live' | 'ready'
-type HealthResponse = operations['health_live']['responses'][200]['content']['application/json']
+type HealthResponse = { status: 'ok' }
 
 const endpoints = {
   live: '/health/live',

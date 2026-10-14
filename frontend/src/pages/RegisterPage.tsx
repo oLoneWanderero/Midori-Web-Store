@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -15,6 +16,7 @@ export function RegisterPage() {
   const location = useLocation()
   const navigation = readLoginNavigationState(location.state)
   const mutation = useMutation({ mutationFn: registerAccount })
+  const [showPassword, setShowPassword] = useState(false)
   const {
     register,
     handleSubmit,
@@ -97,7 +99,7 @@ export function RegisterPage() {
           />
           <Input
             label="Пароль"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
             hint="Не менее 8 символов."
             error={errors.password?.message}
@@ -105,11 +107,19 @@ export function RegisterPage() {
           />
           <Input
             label="Повторите пароль"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
             error={errors.passwordConfirm?.message}
             {...register('passwordConfirm')}
           />
+          <label className="auth-form__show-password">
+            <input
+              type="checkbox"
+              checked={showPassword}
+              onChange={(event) => setShowPassword(event.target.checked)}
+            />
+            Показать пароль
+          </label>
           {errors.root?.server?.message && (
             <p className="auth-form__error" role="alert">
               {errors.root.server.message}

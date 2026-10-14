@@ -1,12 +1,31 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
-import type { components } from '../../shared/api/generated/schema'
-
 export const productSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-export type NetUnit = components['schemas']['NetUnit']
-export type ProductImage = components['schemas']['ProductImageResponse']
-export type ProductSku = components['schemas']['ProductSkuResponse']
-export type ProductDetail = components['schemas']['ProductDetailResponse']
+export type NetUnit = 'G' | 'KG' | 'ML' | 'L' | 'PCS'
+export type ProductImage = { id: number; url: string; alt: string; is_primary: boolean }
+export type ProductSku = {
+  id: number
+  sku: string
+  net_quantity: string
+  net_unit: NetUnit
+  price: string
+  available: boolean
+  is_active: boolean
+}
+export type ProductDetail = {
+  id: number
+  slug: string
+  name: string
+  brand: string
+  country: string
+  manufacturer: string
+  description: string
+  ingredients: string
+  category: { slug: string; name: string }
+  images: ProductImage[]
+  sku: ProductSku
+  characteristics: { label: string; value: string }[]
+}
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -124,6 +143,9 @@ export function parseProductDetail(value: unknown): ProductDetail {
 export const productDetailQuery = (slug: string) =>
   queryOptions({
     queryKey: ['products', 'detail', slug],
-    queryFn: async ({ signal }) =>
-      parseProductDetail(await api.request('/products/{slug}', { params: { slug }, signal })),
+    queryFn: async ({ signal }) => {
+      if (!productSlugPattern.test(slug))
+        throw new ApiError('PRODUCT_NOT_FOUND', 'Товар не найден.', 404)
+      return parseProductDetail(await api.request(`/products/${slug}`, { signal }))
+    },
   })

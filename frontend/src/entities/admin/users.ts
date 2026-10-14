@@ -1,12 +1,19 @@
-import type { Schema } from '../../shared/api/contract'
 import { queryOptions } from '@tanstack/react-query'
 import type { UserRole } from '../user/model'
 import { api, ApiError } from '../../shared/api'
 import { privateQueryKey } from '../../shared/api/query-scopes'
 
 export const adminUserRoles = ['CUSTOMER', 'STAFF', 'ADMIN'] as const satisfies readonly UserRole[]
-export type AdminUser = Schema<'AdminUserResponse'>
-export type AdminUserPage = Schema<'StaffPage_AdminUserResponse_'>
+export type AdminUser = {
+  id: number
+  name: string
+  email: string
+  role: UserRole
+  is_blocked: boolean
+  created_at: string
+  updated_at: string
+}
+export type AdminUserPage = { items: AdminUser[]; total: number; page: number; page_size: number }
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -89,19 +96,10 @@ export const adminUsersQuery = (
 
 export async function changeAdminUserRole(id: number, role: UserRole) {
   return parseAdminUser(
-    await api.request('/admin/users/{user_id}/role', {
-      params: { user_id: String(id) },
-      method: 'PATCH',
-      body: { role },
-    }),
+    await api.request(`/admin/users/${id}/role`, { method: 'PATCH', body: { role } }),
   )
 }
 
 export async function changeAdminUserBlock(id: number, command: 'block' | 'unblock') {
-  return parseAdminUser(
-    await api.request(`/admin/users/{user_id}/${command}`, {
-      params: { user_id: String(id) },
-      method: 'POST',
-    }),
-  )
+  return parseAdminUser(await api.request(`/admin/users/${id}/${command}`, { method: 'POST' }))
 }

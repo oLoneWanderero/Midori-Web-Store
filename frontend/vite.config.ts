@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
+      watch: { usePolling: env.WATCH_USE_POLLING === 'true' },
       proxy: {
         '/api': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8000' },
         '/uploads': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8000' },

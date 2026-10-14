@@ -42,6 +42,30 @@ describe('auth pages', () => {
     vi.unstubAllGlobals()
   })
 
+  it.each(['/login', '/register'] as const)(
+    'toggles password visibility on %s without losing input',
+    async (path) => {
+      setup(path)
+      await screen.findByRole('heading', {
+        level: 1,
+        name: path === '/login' ? 'Вход' : 'Регистрация',
+      })
+      const main = within(screen.getByRole('main'))
+      const password = main.getByLabelText('Пароль', { exact: true })
+      await userEvent.type(password, 'Example-password-123')
+      expect(password).toHaveAttribute('type', 'password')
+      await userEvent.click(main.getByRole('checkbox', { name: 'Показать пароль' }))
+      expect(password).toHaveAttribute('type', 'text')
+      expect(password).toHaveValue('Example-password-123')
+      if (path === '/register')
+        expect(main.getByLabelText('Повторите пароль')).toHaveAttribute('type', 'text')
+      await userEvent.click(main.getByRole('checkbox', { name: 'Показать пароль' }))
+      expect(password).toHaveAttribute('type', 'password')
+      if (path === '/register')
+        expect(main.getByLabelText('Повторите пароль')).toHaveAttribute('type', 'password')
+    },
+  )
+
   it('opens login from the profile link and validates required fields', async () => {
     const router = setup('/login')
     await screen.findByRole('heading', { level: 1, name: 'Вход' })

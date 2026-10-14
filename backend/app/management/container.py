@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         ("migrate", "Apply database migrations"),
         ("check", "Run local backend checks"),
         ("create-admin", "Create the first administrator interactively"),
+        ("bootstrap-admin", "Initialize the first administrator from environment settings"),
     ):
         operations.add_parser(operation, help=description)
     cleanup = operations.add_parser("cleanup-sessions", help="Delete expired sessions")
@@ -61,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         "migrate": ["-m", "app.management.migrate", "upgrade", "head"],
         "check": [str(Path(__file__).resolve().parents[2] / "scripts" / "check.py")],
         "create-admin": ["-m", "app.management.create_admin"],
+        "bootstrap-admin": ["-m", "app.management.bootstrap_admin"],
         "cleanup-sessions": ["-m", "app.management.cleanup_sessions"],
         "seed-catalog": ["-m", "app.management.seed_catalog"],
         "expire-orders": ["-m", "app.management.expire_orders"],
