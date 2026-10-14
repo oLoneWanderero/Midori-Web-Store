@@ -129,7 +129,7 @@ def test_descendant_dependencies_include_inactive_intermediate_categories(
 
 
 @pytest.mark.parametrize("status", list(ProductStatus))
-def test_products_of_any_status_prevent_archiving_ancestor(
+def test_only_non_archived_products_prevent_archiving_ancestor(
     admin_catalog: CatalogContext, status: ProductStatus
 ) -> None:
     ctx = admin_catalog
@@ -144,12 +144,49 @@ def test_products_of_any_status_prevent_archiving_ancestor(
         session.execute(update(Product).values(status=status))
     before = state(ctx)
     response = ctx.client.post(f"{ROOT}/{parent['id']}/archive", headers=ctx.headers)
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "CATEGORY_DEPENDENCY_CONFLICT"
-    assert response.json()["error"]["details"] == {"active_children": 0, "active_products": 1}
-    assert state(ctx) == before
+    if status is ProductStatus.ARCHIVED:
+        assert response.status_code == 200 and response.json()["is_active"] is False
+    else:
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "CATEGORY_DEPENDENCY_CONFLICT"
+        assert response.json()["error"]["details"] == {"active_children": 0, "active_products": 1}
+        assert state(ctx) == before
     with ctx.database.sessions() as session:
         assert session.scalar(select(Product.id)) == product["id"]
+
+
+def test_archived_products_allow_archiving_their_category_tree(
+    admin_catalog: CatalogContext,
+) -> None:
+    ctx = admin_catalog
+    parent = create(ctx, "parent")
+    with ctx.database.sessions.begin() as session:
+        session.execute(
+            update(Category).where(Category.id == ctx.category.id).values(parent_id=parent["id"])
+        )
+    products = [ctx.create("one"), ctx.create("two")]
+    product_root = "/api/v1/staff/products"
+    assert (
+        ctx.client.post(
+            f"{product_root}/{products[0]['id']}/archive", headers=ctx.headers
+        ).status_code
+        == 200
+    )
+    response = ctx.client.post(f"{ROOT}/{ctx.category.id}/archive", headers=ctx.headers)
+    assert response.status_code == 409
+    assert response.json()["error"]["details"] == {"active_children": 0, "active_products": 1}
+    assert (
+        ctx.client.post(
+            f"{product_root}/{products[1]['id']}/archive", headers=ctx.headers
+        ).status_code
+        == 200
+    )
+    for category_id in (ctx.category.id, parent["id"]):
+        response = ctx.client.post(f"{ROOT}/{category_id}/archive", headers=ctx.headers)
+        assert response.status_code == 200 and response.json()["is_active"] is False
+    for product in products:
+        saved = ctx.client.get(f"{product_root}/{product['id']}").json()
+        assert saved["category_id"] == ctx.category.id and saved["status"] == "ARCHIVED"
 
 
 def test_invalid_category_inputs_and_missing_ids_do_not_write(

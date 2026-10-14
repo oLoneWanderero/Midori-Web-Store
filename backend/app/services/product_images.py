@@ -206,7 +206,6 @@ def delete_image(
     with staff_change(session):
         lock_staff(session, token)
         product, _ = lock_product(session, product_id)
-        ensure_editable(product)
         images = image_rows(session, product_id)
         image = next((row for row in images if row.id == image_id), None)
         if image is None:

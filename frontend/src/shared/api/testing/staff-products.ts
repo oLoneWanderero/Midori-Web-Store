@@ -343,6 +343,8 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
           { error: { code: 'IMAGE_NOT_FOUND', message: 'Изображение не найдено.' } },
           { status: 404 },
         )
+      if (product.status === 'PUBLISHED' && product.images.length === 1)
+        return conflict('PUBLISH_REQUIREMENTS', 'Нельзя удалить последнее изображение.')
       const remaining = product.images
         .filter((image) => image.id !== imageId)
         .map((image, position) => ({ ...image, position }))

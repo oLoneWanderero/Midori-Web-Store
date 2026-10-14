@@ -19,6 +19,7 @@ import {
   emptyStaffProductValues,
   staffProductError,
   staffProductFormSchema,
+  staffProductImageError,
   staffProductInput,
   staffProductValues,
 } from '../features/staff/product-form'
@@ -54,6 +55,7 @@ function ImagesEditor({
   )
   const [message, setMessage] = useState<string>()
   const [error, setError] = useState<string>()
+  const archived = product.status === 'ARCHIVED'
 
   const acceptProduct = (next: StaffProduct, success: string) => {
     setImages(next.images)
@@ -69,7 +71,8 @@ function ImagesEditor({
       acceptProduct(next, 'Изображения загружены.')
       setFiles([])
     },
-    onError: () => setError('Не удалось загрузить изображения.'),
+    onError: (error) =>
+      setError(staffProductImageError(error, 'Не удалось загрузить изображения.')),
   })
   const arrange = useMutation({
     mutationFn: () =>
@@ -79,12 +82,13 @@ function ImagesEditor({
         primary ?? 0,
       ),
     onSuccess: (next) => acceptProduct(next, 'Порядок изображений сохранён.'),
-    onError: () => setError('Не удалось сохранить порядок изображений.'),
+    onError: (error) =>
+      setError(staffProductImageError(error, 'Не удалось сохранить порядок изображений.')),
   })
   const remove = useMutation({
     mutationFn: (imageId: number) => deleteStaffProductImage(product.id, imageId),
     onSuccess: (next) => acceptProduct(next, 'Изображение удалено.'),
-    onError: () => setError('Не удалось удалить изображение.'),
+    onError: (error) => setError(staffProductImageError(error, 'Не удалось удалить изображение.')),
   })
   const busy = upload.isPending || arrange.isPending || remove.isPending
 
@@ -107,7 +111,11 @@ function ImagesEditor({
       <div className="staff-product-panel__heading">
         <div>
           <h2 id="staff-product-images-title">Изображения</h2>
-          <p>Первое основное изображение показывается в каталоге.</p>
+          <p>
+            {archived
+              ? 'У архивного товара можно только удалять изображения.'
+              : 'Первое основное изображение показывается в каталоге.'}
+          </p>
         </div>
         <span>{images.length}</span>
       </div>
@@ -138,6 +146,7 @@ function ImagesEditor({
                 <input
                   type="radio"
                   name="primary-image"
+                  disabled={busy || archived}
                   checked={primary === image.id}
                   onChange={() => setPrimary(image.id)}
                 />{' '}
@@ -148,7 +157,7 @@ function ImagesEditor({
                 <Button
                   variant="ghost"
                   aria-label={`Поднять изображение ${index + 1}`}
-                  disabled={busy || index === 0}
+                  disabled={busy || archived || index === 0}
                   onClick={() => move(index, -1)}
                 >
                   ↑
@@ -156,7 +165,7 @@ function ImagesEditor({
                 <Button
                   variant="ghost"
                   aria-label={`Опустить изображение ${index + 1}`}
-                  disabled={busy || index === images.length - 1}
+                  disabled={busy || archived || index === images.length - 1}
                   onClick={() => move(index, 1)}
                 >
                   ↓
@@ -178,7 +187,7 @@ function ImagesEditor({
           Изображений пока нет. До загрузки используется общий заполнитель.
         </p>
       )}
-      {images.length > 0 && (
+      {!archived && images.length > 0 && (
         <Button
           variant="secondary"
           loading={arrange.isPending}
@@ -188,25 +197,27 @@ function ImagesEditor({
           Сохранить порядок
         </Button>
       )}
-      <div className="staff-product-upload">
-        <label htmlFor="product-images">Добавить изображения</label>
-        <input
-          id="product-images"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          multiple
-          disabled={busy}
-          onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 8))}
-        />
-        <p>PNG, JPEG или WebP. Не более 8 файлов за раз.</p>
-        <Button
-          loading={upload.isPending}
-          disabled={busy || files.length === 0}
-          onClick={() => upload.mutate()}
-        >
-          Загрузить выбранные
-        </Button>
-      </div>
+      {!archived && (
+        <div className="staff-product-upload">
+          <label htmlFor="product-images">Добавить изображения</label>
+          <input
+            id="product-images"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            disabled={busy}
+            onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 8))}
+          />
+          <p>PNG, JPEG или WebP. Не более 8 файлов за раз.</p>
+          <Button
+            loading={upload.isPending}
+            disabled={busy || files.length === 0}
+            onClick={() => upload.mutate()}
+          >
+            Загрузить выбранные
+          </Button>
+        </div>
+      )}
     </section>
   )
 }

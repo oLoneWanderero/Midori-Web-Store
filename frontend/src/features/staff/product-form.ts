@@ -118,3 +118,12 @@ export function staffProductError(error: unknown) {
     return 'Не удалось связаться с сервером. Проверьте соединение.'
   return 'Не удалось сохранить изменения. Попробуйте ещё раз.'
 }
+
+export function staffProductImageError(error: unknown, fallback: string) {
+  if (error instanceof ApiError && error.code === 'PUBLISH_REQUIREMENTS')
+    return 'У опубликованного товара нельзя удалить последнее изображение. Сначала перенесите товар в архив.'
+  if (error instanceof ApiError && error.code === 'PRODUCT_STATE_CONFLICT')
+    return 'Товар в архиве. Можно удалить изображения, но нельзя добавлять новые или менять их порядок.'
+  if (error instanceof ApiError && error.code === 'NETWORK_ERROR') return staffProductError(error)
+  return fallback
+}

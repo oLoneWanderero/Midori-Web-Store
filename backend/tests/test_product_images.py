@@ -333,3 +333,30 @@ def test_form_limits_and_unknown_fields_do_not_write_files(staff_catalog: Catalo
     )
     assert ctx.client.post(path, json={}, headers=ctx.headers).status_code == 422
     assert not ctx.settings.upload_dir.exists()
+
+
+@pytest.mark.parametrize("image_count", [1, 2])
+def test_archived_product_images_can_be_deleted_including_the_last_one(
+    staff_catalog: CatalogContext, image_count: int
+) -> None:
+    ctx = staff_catalog
+    product = ctx.create()
+    path = f"{ROOT}/{product['id']}"
+    images = ctx.upload(product["id"], image_count)["images"]
+    assert ctx.client.post(path + "/publish", headers=ctx.headers).status_code == 200
+    assert ctx.client.post(path + "/archive", headers=ctx.headers).status_code == 200
+    before = ctx.state()
+    for index, image in enumerate(images):
+        response = ctx.client.delete(f"{path}/images/{image['id']}", headers=ctx.headers)
+        assert response.status_code == 200, response.text
+        saved = response.json()
+        assert saved["status"] == "ARCHIVED" and saved["sku"]["is_active"] is False
+        remaining = saved["images"]
+        assert len(remaining) == image_count - index - 1
+        if remaining:
+            assert sum(row["is_primary"] for row in remaining) == 1
+        assert ctx.client.get(image["url"]).status_code == 404
+    assert list(ctx.settings.upload_dir.iterdir()) == []
+    after = ctx.state()
+    for table in (1, 2, 4, 5):
+        assert after[table] == before[table]

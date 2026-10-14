@@ -145,5 +145,23 @@ describe('staff assortment', () => {
     expect(await screen.findByText('Товар перенесён в архив.')).toBeVisible()
     expect(screen.getByText('В архиве')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Опубликовать' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Добавить изображения')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Сохранить порядок' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('radio').every((radio) => radio.hasAttribute('disabled'))).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Удалить изображение 1' }))
+    expect(await screen.findByText('Изображение удалено.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Удалить изображение 1' })).not.toBeInTheDocument()
+    expect(screen.getByText('В архиве')).toBeVisible()
+    expect(screen.getByText(/Изображений пока нет/)).toBeVisible()
+  })
+
+  it('explains why the last published image cannot be removed', async () => {
+    setup('/staff/products/1')
+    await screen.findByRole('heading', { level: 1, name: /Пенка для умывания/ })
+    await userEvent.click(screen.getByRole('button', { name: 'Удалить изображение 1' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'У опубликованного товара нельзя удалить последнее изображение.',
+    )
+    expect(screen.getByRole('button', { name: 'Удалить изображение 1' })).toBeVisible()
   })
 })

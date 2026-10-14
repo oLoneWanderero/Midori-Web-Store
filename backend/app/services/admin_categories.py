@@ -3,7 +3,7 @@
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, aliased
 
-from app.models import Category, Product
+from app.models import Category, Product, ProductStatus
 from app.schemas.admin import AdminCategoryList, AdminCategoryResponse, CategoryInput
 from app.services.admin_common import lock_admin
 from app.services.staff_catalog_common import conflict, missing, staff_change
@@ -119,7 +119,9 @@ def change_category_state(
             ids = subtree_ids(tree, category_id)
             child_count = sum(tree[key].is_active for key in ids if key != category_id)
             product_count = session.scalar(
-                select(func.count()).select_from(Product).where(Product.category_id.in_(ids))
+                select(func.count())
+                .select_from(Product)
+                .where(Product.category_id.in_(ids), Product.status != ProductStatus.ARCHIVED)
             )
             if child_count or product_count:
                 error = conflict("CATEGORY_DEPENDENCY_CONFLICT")

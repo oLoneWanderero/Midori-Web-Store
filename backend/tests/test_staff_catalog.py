@@ -289,6 +289,36 @@ def test_admin_can_use_staff_catalog_endpoints(staff_catalog: CatalogContext) ->
     assert ctx.create()["status"] == "DRAFT"
 
 
+def test_brand_archive_ignores_archived_products_but_keeps_their_references(
+    staff_catalog: CatalogContext,
+) -> None:
+    ctx = staff_catalog
+    products = [ctx.create("one"), ctx.create("two")]
+    assert (
+        ctx.client.post(
+            f"{ROOT}/products/{products[0]['id']}/archive", headers=ctx.headers
+        ).status_code
+        == 200
+    )
+    path = f"{ROOT}/brands/{ctx.brand.id}/archive"
+    response = ctx.client.post(path, headers=ctx.headers)
+    assert response.status_code == 409
+    assert response.json()["error"]["details"] == {"product_count": 1}
+    assert (
+        ctx.client.post(
+            f"{ROOT}/products/{products[1]['id']}/archive", headers=ctx.headers
+        ).status_code
+        == 200
+    )
+    response = ctx.client.post(path, headers=ctx.headers)
+    assert response.status_code == 200 and response.json()["is_active"] is False
+    assert response.json()["product_count"] == 2
+    for product in products:
+        saved = ctx.client.get(f"{ROOT}/products/{product['id']}").json()
+        assert saved["brand_id"] == ctx.brand.id and saved["status"] == "ARCHIVED"
+        assert saved["sku"]["is_active"] is False
+
+
 @pytest.mark.parametrize("access", ["guest", "customer", "blocked", "revoked"])
 def test_every_staff_catalog_route_rejects_untrusted_access(
     staff_catalog: CatalogContext, access: str
