@@ -44,38 +44,36 @@ export function StaffOrdersPage() {
   return (
     <div className="container staff-orders-page">
       <Breadcrumbs items={[{ label: 'Главная', to: '/' }, { label: 'Заказы магазина' }]} />
+      <nav className="staff-orders-navigation" aria-label="Разделы магазина">
+        <Link className="ui-button ui-button--secondary" to="/staff/products">
+          Ассортимент
+        </Link>
+        <Link className="ui-button ui-button--secondary" to="/staff/brands">
+          Бренды
+        </Link>
+        <Link className="ui-button ui-button--secondary" to="/staff/inventory">
+          Склад
+        </Link>
+      </nav>
       <div className="staff-orders-page__topline">
         <header className="staff-orders-page__heading">
           <p className="eyebrow">РАБОЧИЙ РАЗДЕЛ</p>
           <h1>Заказы магазина</h1>
           <p>Очередь предварительных заказов для сборки и выдачи.</p>
         </header>
-        <div className="staff-orders-tools">
-          <div className="staff-orders-tools__links">
-            <Link className="ui-button ui-button--secondary" to="/staff/products">
-              Ассортимент
-            </Link>
-            <Link className="ui-button ui-button--secondary" to="/staff/brands">
-              Бренды
-            </Link>
-            <Link className="ui-button ui-button--secondary" to="/staff/inventory">
-              Склад
-            </Link>
-          </div>
-          <div className="staff-orders-filter">
-            <Select
-              label="Статус заказа"
-              value={statusFilter?.toLowerCase() ?? ''}
-              onChange={(event) => changeStatus(event.target.value)}
-            >
-              <option value="">Все статусы</option>
-              {orderStatuses.map((status) => (
-                <option key={status} value={status.toLowerCase()}>
-                  {orderStatusPresentation[status].label}
-                </option>
-              ))}
-            </Select>
-          </div>
+        <div className="staff-orders-filter">
+          <Select
+            label="Статус заказа"
+            value={statusFilter?.toLowerCase() ?? ''}
+            onChange={(event) => changeStatus(event.target.value)}
+          >
+            <option value="">Все статусы</option>
+            {orderStatuses.map((status) => (
+              <option key={status} value={status.toLowerCase()}>
+                {orderStatusPresentation[status].label}
+              </option>
+            ))}
+          </Select>
         </div>
       </div>
 
