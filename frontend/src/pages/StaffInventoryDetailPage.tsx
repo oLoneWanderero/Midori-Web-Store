@@ -180,7 +180,7 @@ function StockActionForms({
           error={writeOffForm.formState.errors.reason?.message}
           {...writeOffForm.register('reason')}
         />
-        <Button type="submit" variant="secondary" loading={writeOff.isPending} disabled={busy}>
+        <Button type="submit" loading={writeOff.isPending} disabled={busy}>
           Записать списание
         </Button>
       </form>
@@ -217,7 +217,7 @@ function StockActionForms({
           error={adjustForm.formState.errors.reason?.message}
           {...adjustForm.register('reason')}
         />
-        <Button type="submit" variant="secondary" loading={adjust.isPending} disabled={busy}>
+        <Button type="submit" loading={adjust.isPending} disabled={busy}>
           Скорректировать остаток
         </Button>
       </form>
