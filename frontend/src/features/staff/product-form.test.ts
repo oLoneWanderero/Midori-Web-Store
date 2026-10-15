@@ -22,6 +22,7 @@ it('sends a country code and preserves characteristics when editing a product', 
   expect(input.country_of_origin).toBe('JP')
   expect(input.characteristics).toEqual({ Тип: 'Крем' })
   expect(input.sku.price).toBe('120.50')
+  expect(input.sku).not.toHaveProperty('barcode')
 })
 
 it('rejects a country name and a zero package quantity before submission', () => {

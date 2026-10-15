@@ -39,7 +39,6 @@ async function fillNewProduct() {
     'Тканевая основа, увлажняющая сыворотка.',
   )
   await userEvent.type(screen.getByLabelText('Артикул'), 'MID-HIKARI-01')
-  await userEvent.type(screen.getByLabelText('Штрихкод'), '490000000001')
   await userEvent.type(screen.getByLabelText('Количество в упаковке'), '1')
   await userEvent.selectOptions(screen.getByLabelText('Единица'), 'PCS')
   await userEvent.type(screen.getByLabelText('Цена, ₽'), '390')
@@ -78,6 +77,7 @@ describe('staff assortment', () => {
   it('validates required fields before creating a product', async () => {
     setup('/staff/products/new')
     expect(await screen.findByRole('heading', { level: 1, name: 'Новый товар' })).toBeVisible()
+    expect(screen.queryByLabelText('Штрихкод')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Создать товар' }))
     expect(screen.getByText('Заполните поле «Название».')).toBeVisible()
     expect(screen.getByText('Выберите категорию.')).toBeVisible()
@@ -163,15 +163,36 @@ describe('staff assortment', () => {
     expect(screen.getByRole('button', { name: 'Опубликовать' })).toBeVisible()
   })
 
-  it('explains why the last published image cannot be removed', async () => {
-    setup('/staff/products/1')
+  it('removes the last published image and displays the catalog placeholder', async () => {
+    const { router } = setup('/staff/products/1')
     await screen.findByRole('heading', { level: 1, name: /Пенка для умывания/ })
     await userEvent.click(screen.getByRole('button', { name: 'Удалить изображение 1' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'У опубликованного товара нельзя удалить последнее изображение.',
+    expect(await screen.findByText('Изображение удалено.')).toBeVisible()
+    expect(screen.getByText('Опубликован')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Удалить изображение 1' })).not.toBeInTheDocument()
+    await router.navigate('/catalog?q=Пенка+для+умывания')
+    const heading = await screen.findByRole('heading', { level: 3, name: 'Пенка для умывания Aki' })
+    expect(within(heading.closest('article')!).getByAltText('')).toHaveAttribute(
+      'src',
+      '/images/product-placeholder.svg',
     )
-    expect(screen.getByRole('button', { name: 'Удалить изображение 1' })).toBeVisible()
   })
+
+  it('publishes a product without uploading an image', async () => {
+    const { router } = setup('/staff/products/new')
+    await screen.findByRole('heading', { level: 1, name: 'Новый товар' })
+    await fillNewProduct()
+    await userEvent.click(screen.getByRole('button', { name: 'Создать товар' }))
+    await screen.findByRole('heading', { level: 1, name: 'Маска для лица Hikari' })
+    await userEvent.click(screen.getByRole('button', { name: 'Опубликовать' }))
+    expect(await screen.findByText('Товар опубликован и доступен в каталоге.')).toBeVisible()
+    await router.navigate('/catalog?q=Маска+для+лица+Hikari')
+    const heading = await screen.findByRole('heading', { level: 3, name: 'Маска для лица Hikari' })
+    expect(within(heading.closest('article')!).getByAltText('')).toHaveAttribute(
+      'src',
+      '/images/product-placeholder.svg',
+    )
+  }, 15_000)
 
   it('deletes an unused product from the list only after confirmation', async () => {
     const { router } = setup('/staff/products/new')

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import ApiError
-from app.models import Product, ProductImage, ProductStatus
+from app.models import Product, ProductImage
 from app.schemas.staff_catalog import ImageOrderInput, StaffProductResponse
 from app.services.staff_catalog_common import (
     conflict,
@@ -210,8 +210,6 @@ def delete_image(
         image = next((row for row in images if row.id == image_id), None)
         if image is None:
             raise missing("IMAGE_NOT_FOUND")
-        if product.status is ProductStatus.PUBLISHED and len(images) == 1:
-            raise conflict("PUBLISH_REQUIREMENTS")
         path = stored_path(image.url, settings)
         if path is not None:
             cleanup.append(path)

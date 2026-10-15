@@ -29,11 +29,6 @@ export const staffProductFormSchema = z.object({
   manufacturer: z.string().trim().max(200, 'Название производителя слишком длинное.'),
   ingredients: z.string().trim().max(5000, 'Состав слишком длинный.'),
   sku: required('Артикул', 100),
-  barcode: z
-    .string()
-    .trim()
-    .max(64, 'Штрихкод слишком длинный.')
-    .regex(/^$|^[0-9A-Za-z-]+$/, 'Проверьте штрихкод.'),
   net_quantity: required('Количество в упаковке', 20)
     .regex(/^(?:0|[1-9]\d{0,7})(?:[.,]\d{1,3})?$/, 'Введите положительное число.')
     .refine((value) => Number(value.replace(',', '.')) > 0, 'Введите число больше нуля.'),
@@ -56,7 +51,6 @@ export const emptyStaffProductValues: StaffProductFormValues = {
   manufacturer: '',
   ingredients: '',
   sku: '',
-  barcode: '',
   net_quantity: '',
   net_unit: 'PCS',
   price: '',
@@ -73,7 +67,6 @@ export function staffProductValues(product: StaffProduct): StaffProductFormValue
     manufacturer: product.manufacturer,
     ingredients: product.ingredients,
     sku: product.sku.sku,
-    barcode: product.sku.barcode ?? '',
     net_quantity: product.sku.net_quantity,
     net_unit: product.sku.net_unit,
     price: product.sku.price,
@@ -97,7 +90,6 @@ export function staffProductInput(
     characteristics: { ...characteristics },
     sku: {
       sku: values.sku.trim(),
-      barcode: values.barcode.trim() || null,
       net_quantity: values.net_quantity.replace(',', '.'),
       net_unit: values.net_unit,
       price: money,
@@ -119,7 +111,7 @@ export function staffProductError(error: unknown) {
   if (error instanceof ApiError && error.code === 'SKU_CONFLICT')
     return 'Такой артикул уже используется.'
   if (error instanceof ApiError && error.code === 'PUBLISH_REQUIREMENTS')
-    return 'Для публикации заполните карточку и добавьте основное изображение.'
+    return 'Для публикации заполните описание и проверьте активность товара, бренда и категории.'
   if (error instanceof ApiError && error.code === 'INACTIVE_REFERENCE')
     return 'Выбранные категория или бренд больше не активны.'
   if (error instanceof ApiError && error.code === 'NETWORK_ERROR')
@@ -128,8 +120,6 @@ export function staffProductError(error: unknown) {
 }
 
 export function staffProductImageError(error: unknown, fallback: string) {
-  if (error instanceof ApiError && error.code === 'PUBLISH_REQUIREMENTS')
-    return 'У опубликованного товара нельзя удалить последнее изображение. Сначала перенесите товар в архив.'
   if (error instanceof ApiError && error.code === 'PRODUCT_STATE_CONFLICT')
     return 'Товар в архиве. Можно удалить изображения, но нельзя добавлять новые или менять их порядок.'
   if (error instanceof ApiError && error.code === 'NETWORK_ERROR') return staffProductError(error)

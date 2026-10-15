@@ -458,12 +458,6 @@ export function StaffProductEditorPage() {
               {...form.register('sku')}
             />
             <Input
-              label="Штрихкод"
-              hint="Необязательно"
-              error={form.formState.errors.barcode?.message}
-              {...form.register('barcode')}
-            />
-            <Input
               label="Количество в упаковке"
               inputMode="decimal"
               error={form.formState.errors.net_quantity?.message}
@@ -536,7 +530,7 @@ export function StaffProductEditorPage() {
               {current.status === 'ARCHIVED'
                 ? 'Восстановите товар в черновики, чтобы отредактировать и опубликовать карточку.'
                 : current.status === 'DRAFT'
-                  ? 'Опубликовать можно заполненную карточку с основным изображением.'
+                  ? 'Можно опубликовать заполненную карточку. Без изображения будет показана общая заглушка.'
                   : 'Опубликованный товар доступен покупателям в каталоге.'}
             </p>
           </div>

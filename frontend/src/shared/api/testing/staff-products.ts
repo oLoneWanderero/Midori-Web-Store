@@ -125,9 +125,11 @@ export function createStaffProductFixture(
     const ingredients = typeof body.ingredients === 'string' ? body.ingredients.trim() : ''
     const skuCode = typeof body.sku.sku === 'string' ? body.sku.sku.trim() : ''
     const barcode =
-      typeof body.sku.barcode === 'string' && body.sku.barcode.trim()
-        ? body.sku.barcode.trim()
-        : null
+      body.sku.barcode === undefined
+        ? (existing?.sku.barcode ?? null)
+        : typeof body.sku.barcode === 'string' && body.sku.barcode.trim()
+          ? body.sku.barcode.trim()
+          : null
     const quantity = typeof body.sku.net_quantity === 'string' ? body.sku.net_quantity : ''
     const unit = body.sku.net_unit
     const price = money(body.sku.price)
@@ -352,8 +354,6 @@ export function createStaffProductFixture(
           { error: { code: 'IMAGE_NOT_FOUND', message: 'Изображение не найдено.' } },
           { status: 404 },
         )
-      if (product.status === 'PUBLISHED' && product.images.length === 1)
-        return conflict('PUBLISH_REQUIREMENTS', 'Нельзя удалить последнее изображение.')
       const remaining = product.images
         .filter((image) => image.id !== imageId)
         .map((image, position) => ({ ...image, position }))
@@ -386,7 +386,8 @@ export function createStaffProductFixture(
         return conflict('PRODUCT_STATE_CONFLICT', 'Состояние изменилось.')
       if (
         action === 'publish' &&
-        (!product.images.some((image) => image.is_primary) ||
+        (!product.description.trim() ||
+          !product.sku.is_active ||
           !references
             .categories()
             .some((item) => item.id === product.category_id && item.is_active) ||

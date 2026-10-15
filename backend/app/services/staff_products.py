@@ -197,12 +197,7 @@ def ensure_editable(product: Product) -> None:
 
 def ensure_publishable(session: Session, product: Product, sku: Sku) -> None:
     lock_references(session, product.brand_id, product.category_id)
-    has_image = session.scalar(
-        select(ProductImage.id)
-        .where(ProductImage.product_id == product.id, ProductImage.is_primary.is_(True))
-        .limit(1)
-    )
-    if not sku.is_active or not product.description.strip() or has_image is None:
+    if not sku.is_active or not product.description.strip():
         raise conflict("PUBLISH_REQUIREMENTS")
 
 
@@ -240,7 +235,7 @@ def save_product(
                 setattr(product, name, getattr(data, name))
             if "characteristics" in data.model_fields_set:
                 product.characteristics = data.characteristics
-            for name, value in data.sku.model_dump().items():
+            for name, value in data.sku.model_dump(exclude_unset=True).items():
                 setattr(sku, name, value)
             product.updated_at = func.clock_timestamp()
         session.flush()

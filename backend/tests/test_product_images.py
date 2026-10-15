@@ -298,7 +298,7 @@ def test_failed_upload_cleans_new_files_and_preserves_old_files(
     assert ctx.state() == before and set(ctx.settings.upload_dir.iterdir()) == files
 
 
-def test_published_images_are_public_and_last_image_cannot_be_removed(
+def test_published_images_are_public_and_last_image_can_be_removed(
     staff_catalog: CatalogContext,
 ) -> None:
     ctx = staff_catalog
@@ -307,16 +307,20 @@ def test_published_images_are_public_and_last_image_cannot_be_removed(
     assert (
         ctx.client.post(f"{ROOT}/{product['id']}/publish", headers=ctx.headers).status_code == 200
     )
-    assert (
-        ctx.client.delete(
-            f"{ROOT}/{product['id']}/images/{image['id']}", headers=ctx.headers
-        ).status_code
-        == 409
-    )
     ctx.client.cookies.clear()
     assert ctx.client.get(image["url"]).status_code == 200
     assert ctx.client.get("/uploads/" + "a" * 32 + ".webp").status_code == 404
     assert ctx.client.get("/uploads/not-an-image.txt").status_code == 404
+    ctx.client.cookies.set("midori_session", ctx.actor.token)
+    assert ctx.client.get("/api/v1/auth/csrf").status_code == 204
+    deleted = ctx.client.delete(f"{ROOT}/{product['id']}/images/{image['id']}", headers=ctx.headers)
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()["images"] == [] and deleted.json()["status"] == "PUBLISHED"
+    assert list(ctx.settings.upload_dir.iterdir()) == []
+    ctx.client.cookies.clear()
+    assert ctx.client.get(image["url"]).status_code == 404
+    items = ctx.client.get("/api/v1/products").json()["items"]
+    assert len(items) == 1 and items[0]["image_url"] == "/images/product-placeholder.svg"
 
 
 def test_form_limits_and_unknown_fields_do_not_write_files(staff_catalog: CatalogContext) -> None:

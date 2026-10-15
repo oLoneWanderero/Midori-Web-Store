@@ -182,14 +182,13 @@ def test_edit_keeps_the_same_sku_stock_and_unsubmitted_characteristics(
         assert inventory is not None and inventory.on_hand == inventory.reserved == 0
 
 
-@pytest.mark.parametrize("requirement", ["image", "description", "sku", "brand", "category"])
+@pytest.mark.parametrize("requirement", ["description", "sku", "brand", "category"])
 def test_publication_requirements_are_checked_on_locked_current_data(
     staff_catalog: CatalogContext, requirement: str
 ) -> None:
     ctx = staff_catalog
     product = ctx.create()
-    if requirement != "image":
-        ctx.upload(product["id"])
+    ctx.upload(product["id"])
     with ctx.database.sessions.begin() as session:
         if requirement == "description":
             session.execute(update(Product).values(description=""))
@@ -205,6 +204,38 @@ def test_publication_requirements_are_checked_on_locked_current_data(
         response.status_code == 409 and response.json()["error"]["code"] == "PUBLISH_REQUIREMENTS"
     )
     assert ctx.state() == before
+
+
+def test_product_without_images_can_be_published_and_edited(staff_catalog: CatalogContext) -> None:
+    ctx = staff_catalog
+    product = ctx.create()
+    path = f"{ROOT}/products/{product['id']}"
+    published = ctx.client.post(path + "/publish", headers=ctx.headers)
+    assert published.status_code == 200, published.text
+    assert published.json()["status"] == "PUBLISHED" and published.json()["images"] == []
+    edited = ctx.client.put(path, json=ctx.input(), headers=ctx.headers)
+    assert edited.status_code == 200 and edited.json()["status"] == "PUBLISHED"
+    items = ctx.client.get("/api/v1/products").json()["items"]
+    assert len(items) == 1 and items[0]["image_url"] == "/images/product-placeholder.svg"
+    detail = ctx.client.get(f"/api/v1/products/{product['slug']}")
+    assert detail.status_code == 200 and detail.json()["images"] == []
+
+
+def test_omitted_barcode_is_preserved_and_explicit_null_clears_it(
+    staff_catalog: CatalogContext,
+) -> None:
+    ctx = staff_catalog
+    data = ctx.input()
+    data["sku"]["barcode"] = "490000000001"
+    created = ctx.client.post(ROOT + "/products", json=data, headers=ctx.headers).json()
+    path = f"{ROOT}/products/{created['id']}"
+    del data["sku"]["barcode"]
+    data["name"] = "Новое имя"
+    edited = ctx.client.put(path, json=data, headers=ctx.headers)
+    assert edited.status_code == 200 and edited.json()["sku"]["barcode"] == "490000000001"
+    data["sku"]["barcode"] = None
+    cleared = ctx.client.put(path, json=data, headers=ctx.headers)
+    assert cleared.status_code == 200 and cleared.json()["sku"]["barcode"] is None
 
 
 def test_edit_of_published_product_preserves_publication_requirements(
