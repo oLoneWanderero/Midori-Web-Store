@@ -1244,6 +1244,11 @@ export function createFixtureTransport(
               detailMatch[1]!,
               staffProductFixture.publicProducts(staffInventoryFixture.available),
               catalogManagementFixture.publicCategories().items,
+              (skuId) =>
+                Math.min(
+                  staffInventoryFixture.quantityLimit(skuId),
+                  fixtureQuantityLimit(Math.floor(skuId / 10)),
+                ),
             )
       return detail
         ? Response.json(detail)

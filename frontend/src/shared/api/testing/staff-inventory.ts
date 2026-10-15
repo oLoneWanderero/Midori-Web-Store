@@ -88,6 +88,7 @@ export function createStaffInventoryFixture(getProducts: () => InventoryProduct[
     }
   }
   const available = (skuId: number) => (item(skuId)?.available ?? 0) > 0
+  const quantityLimit = (skuId: number) => Math.min(99, Math.max(0, item(skuId)?.available ?? 0))
   const parseBody = (init?: RequestInit) => {
     if (typeof init?.body !== 'string') return undefined
     try {
@@ -253,5 +254,5 @@ export function createStaffInventoryFixture(getProducts: () => InventoryProduct[
     if (movements.get(skuId)?.length) return 'PRODUCT_HISTORY_CONFLICT'
     return undefined
   }
-  return { handle, available, deletionIssue }
+  return { handle, available, quantityLimit, deletionIssue }
 }

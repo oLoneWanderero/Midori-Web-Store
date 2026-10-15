@@ -62,7 +62,8 @@ def get_filters(session: DatabaseSession) -> ProductFiltersResponse:
         "Returns a published product with active category ancestors, brand and SKU. "
         "Unknown, hidden and incomplete cards return the same 404 response. "
         "Price and package quantity are exact decimal strings. Availability accounts for "
-        "reserved stock; exact inventory quantities and barcode are never returned. "
+        "reserved stock; max_quantity is the available purchase limit, capped at 99. "
+        "Physical stock, reserved quantities and barcode are never returned. "
         "Images are ordered by primary flag, position and id; no images means an empty list. "
         "No authentication or CSRF token is required."
     ),

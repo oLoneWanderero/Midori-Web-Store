@@ -456,6 +456,7 @@ def test_product_detail_has_exact_sale_unit_metadata_and_ordered_images(
             "net_unit": "PCS",
             "is_active": True,
             "available": True,
+            "max_quantity": 3,
         },
         "characteristics": [
             {"label": "Объем", "value": "150 мл"},
@@ -483,7 +484,33 @@ def test_detail_allows_empty_optional_text_and_preserves_numeric_limits_and_arti
     assert body["sku"]["net_quantity"] == "99999999.999"
     assert body["sku"]["sku"] == "aki_001 / 30"
     assert body["sku"]["is_active"] and not body["sku"]["available"]
+    assert body["sku"]["max_quantity"] == 0
     assert not client.get(PATH).json()["items"][0]["available"]
+
+
+@pytest.mark.parametrize(
+    "on_hand,reserved,expected", [(0, 0, 0), (3, 0, 3), (5, 2, 3), (5, 5, 0), (150, 1, 99)]
+)
+def test_detail_purchase_limit_excludes_reserved_stock_and_caps_each_cart_line(
+    client: TestClient,
+    catalog: None,
+    migrated_database: Database,
+    on_hand: int,
+    reserved: int,
+    expected: int,
+) -> None:
+    with migrated_database.sessions.begin() as session:
+        add_product(session, 1, on_hand=on_hand, reserved=reserved)
+    response = client.get(f"{PATH}/product-1")
+    assert response.status_code == 200, response.text
+    sku = response.json()["sku"]
+    assert sku["max_quantity"] == expected
+    assert sku["available"] is (expected > 0)
+    assert "on_hand" not in sku and "reserved" not in sku
+    with migrated_database.sessions() as session:
+        inventory = session.get(Inventory, 1)
+        assert inventory is not None
+        assert (inventory.on_hand, inventory.reserved) == (on_hand, reserved)
 
 
 @pytest.mark.parametrize("endpoint", ["filters", "product-1"])

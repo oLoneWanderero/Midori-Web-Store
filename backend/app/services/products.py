@@ -196,10 +196,17 @@ def list_product_filters(session: Session) -> ProductFiltersResponse:
     )
 
 
-def product_detail_query(slug: str) -> Select[Product, Brand, Category, Sku, bool, ProductImage]:
+def product_detail_query(
+    slug: str,
+) -> Select[Product, Brand, Category, Sku, bool, int, ProductImage]:
     return (
         public_product_query()
-        .add_columns(ProductImage)
+        .add_columns(
+            func.least(99, func.greatest(0, Inventory.on_hand - Inventory.reserved)).label(
+                "max_quantity"
+            ),
+            ProductImage,
+        )
         .outerjoin(ProductImage, ProductImage.product_id == Product.id)
         .where(Product.slug == slug)
         .order_by(ProductImage.is_primary.desc(), ProductImage.position, ProductImage.id)
@@ -210,7 +217,7 @@ def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
     rows = session.execute(product_detail_query(slug)).all()
     if not rows:
         raise ApiError(404, "NOT_FOUND", "Товар не найден.")
-    product, brand, category, sku, available, _ = rows[0]
+    product, brand, category, sku, available, max_quantity, _ = rows[0]
     return ProductDetailResponse(
         id=product.id,
         slug=product.slug,
@@ -223,7 +230,7 @@ def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
         category=ProductCategoryResponse(slug=category.slug, name=category.name),
         images=[
             ProductImageResponse.model_validate(image)
-            for _, _, _, _, _, image in rows
+            for _, _, _, _, _, _, image in rows
             if image is not None
         ],
         sku=ProductSkuResponse(
@@ -233,6 +240,7 @@ def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
             net_unit=sku.net_unit,
             price=format(sku.price, ".2f"),
             available=available,
+            max_quantity=max_quantity,
             is_active=sku.is_active,
         ),
         characteristics=[

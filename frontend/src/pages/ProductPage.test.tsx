@@ -117,6 +117,36 @@ describe('product page', () => {
     ).toHaveAttribute('src', '/images/product-placeholder.svg')
   })
 
+  it('limits both quantity buttons and manual input to the available stock', async () => {
+    const source = productFixtures[1]!
+    const originalFetch = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (new URL(input.toString()).pathname.endsWith(`/products/${source.slug}`)) {
+        const detail = fixtureProductDetail(source.slug)!
+        return Promise.resolve(
+          Response.json({ ...detail, sku: { ...detail.sku, max_quantity: 3 } }),
+        )
+      }
+      return originalFetch(input, init)
+    })
+    setup(source.slug)
+    await screen.findByRole('heading', { level: 1, name: source.name })
+    const quantity = screen.getByLabelText('Количество')
+    const increase = screen.getByRole('button', { name: 'Увеличить количество' })
+    await waitFor(() => expect(increase).toBeEnabled())
+    expect(quantity).toHaveAttribute('max', '3')
+    await userEvent.click(increase)
+    await userEvent.click(increase)
+    expect(quantity).toHaveValue(3)
+    expect(increase).toBeDisabled()
+    fireEvent.change(quantity, { target: { value: '999' } })
+    expect(quantity).toHaveValue(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Уменьшить количество' }))
+    expect(quantity).toHaveValue(2)
+    fireEvent.change(quantity, { target: { value: '0' } })
+    expect(quantity).toHaveValue(1)
+  })
+
   it('disables quantity for an inactive product', async () => {
     const source = productFixtures[4]!
     setup(source.slug)

@@ -127,6 +127,7 @@ def test_openapi_describes_public_filters_and_details_without_inventory_secrets(
         "price",
         "available",
         "is_active",
+        "max_quantity",
     }
     assert set(components["ProductImageResponse"]["properties"]) == {
         "id",

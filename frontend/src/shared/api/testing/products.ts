@@ -235,6 +235,7 @@ export function fixtureProductDetail(
   slug: string,
   source: readonly FixtureProduct[] = productFixtures,
   categorySource: FixtureCategorySource = categoryFixture.items,
+  quantityLimit?: (skuId: number) => number,
 ) {
   const product = source.find((item) => item.slug === slug)
   if (!product) return undefined
@@ -265,6 +266,7 @@ export function fixtureProductDetail(
       net_unit: productPackage[1],
       price: product.price,
       available: product.available,
+      max_quantity: product.available ? (quantityLimit?.(product.id * 10 + 1) ?? 99) : 0,
       is_active: product.active,
     },
     characteristics: [...product.template.characteristics],

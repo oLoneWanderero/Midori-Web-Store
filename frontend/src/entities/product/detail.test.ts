@@ -74,4 +74,15 @@ describe('product detail response validation', () => {
       expect(() => parseProductDetail({ ...fixture, sku: { ...fixture.sku, ...change } })).toThrow()
     }
   })
+
+  it('rejects invalid purchase limits and inconsistent availability', () => {
+    const fixture = fixtureProductDetail(productFixtures[1]!.slug)!
+    for (const max_quantity of [-1, 100, 1.5, '3', undefined, 0]) {
+      expect(() =>
+        parseProductDetail({ ...fixture, sku: { ...fixture.sku, max_quantity } }),
+      ).toThrow()
+    }
+    const detail = parseProductDetail({ ...fixture, sku: { ...fixture.sku, max_quantity: 3 } })
+    expect(detail.sku.max_quantity).toBe(3)
+  })
 })

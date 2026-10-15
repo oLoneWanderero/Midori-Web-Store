@@ -10,6 +10,7 @@ export type ProductSku = {
   net_unit: NetUnit
   price: string
   available: boolean
+  max_quantity: number
   is_active: boolean
 }
 export type ProductDetail = {
@@ -103,6 +104,11 @@ export function parseProductDetail(value: unknown): ProductDetail {
     !units.has(item.net_unit as NetUnit) ||
     !money(item.price) ||
     typeof item.available !== 'boolean' ||
+    typeof item.max_quantity !== 'number' ||
+    !Number.isSafeInteger(item.max_quantity) ||
+    item.max_quantity < 0 ||
+    item.max_quantity > 99 ||
+    item.available !== item.max_quantity > 0 ||
     typeof item.is_active !== 'boolean'
   )
     return invalid()
@@ -113,6 +119,7 @@ export function parseProductDetail(value: unknown): ProductDetail {
     net_unit: item.net_unit as NetUnit,
     price: item.price,
     available: item.available,
+    max_quantity: item.max_quantity,
     is_active: item.is_active,
   }
 

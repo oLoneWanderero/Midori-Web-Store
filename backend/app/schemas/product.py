@@ -116,6 +116,7 @@ class ProductSkuResponse(BaseModel):
     net_unit: NetUnit
     price: Annotated[str, Field(pattern=r"^[0-9]{1,10}\.[0-9]{2}$")]
     available: bool
+    max_quantity: Annotated[int, Field(strict=True, ge=0, le=99)]
     is_active: bool
 
 
