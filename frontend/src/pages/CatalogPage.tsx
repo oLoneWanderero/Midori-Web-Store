@@ -21,7 +21,6 @@ export function CatalogPage() {
   const selected = path?.at(-1)
   const missing = categories.isSuccess && !!categorySlug && !selected
   const heading = missing ? 'Категория не найдена' : (selected?.name ?? 'Каталог')
-  const cards = selected?.children ?? roots
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -98,29 +97,6 @@ export function CatalogPage() {
               />
             ) : roots.length === 0 ? (
               <EmptyState title="В каталоге нет разделов" description="Список категорий пуст." />
-            ) : cards.length > 0 ? (
-              <details className="catalog-sections" open={search.size === 0}>
-                <summary>
-                  <h2 className="catalog-content__title">
-                    {selected ? 'Подкатегории' : 'Все разделы'}
-                  </h2>
-                </summary>
-                <ul className="category-cards">
-                  {cards.map((node) => (
-                    <li key={node.id}>
-                      <Link className="category-card" to={categoryUrl(node.slug) + categorySuffix}>
-                        <span className="category-card__top">
-                          <span>{node.name}</span>
-                          <span aria-hidden="true">↗</span>
-                        </span>
-                        {node.description && (
-                          <span className="category-card__description">{node.description}</span>
-                        )}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </details>
             ) : null}
             {!missing && roots.length > 0 && <CatalogResults categorySlug={categorySlug} />}
           </div>
