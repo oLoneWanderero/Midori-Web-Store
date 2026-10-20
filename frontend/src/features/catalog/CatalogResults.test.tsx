@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -57,7 +57,8 @@ describe('catalog search and filters', () => {
     await screen.findByLabelText('Бренд')
     expect(screen.getByLabelText('Бренд')).toHaveValue('aki')
     expect(screen.getByLabelText('Страна')).toHaveValue('JP')
-    expect(screen.getByLabelText('Цена от, ₽')).toHaveValue('100.00')
+    expect(screen.getByRole('slider', { name: 'Цена от, ₽' })).toHaveValue('100')
+    expect(screen.getByRole('slider', { name: 'Цена до, ₽' })).toHaveValue('2000')
     expect(screen.getByLabelText('Только в наличии')).toBeChecked()
     expect(screen.getByLabelText('Сортировка')).toHaveValue('price_desc')
     const requests = vi
@@ -116,25 +117,23 @@ describe('catalog search and filters', () => {
     expect(router.state.location.search).toBe('?brand=aki&page=2')
   })
 
-  it('applies prices only after validation and restores filters on back', async () => {
+  it('applies the selected price range on submit and restores it on browser back', async () => {
     const router = setup('/catalog?page=2')
     await screen.findByLabelText('Цена от, ₽')
-    await userEvent.type(screen.getByLabelText('Цена от, ₽'), '900')
-    await userEvent.type(screen.getByLabelText('Цена до, ₽'), '100')
-    await userEvent.click(screen.getByRole('button', { name: 'Применить' }))
-    expect(screen.getByLabelText('Цена до, ₽')).toBeInvalid()
+    fireEvent.change(screen.getByLabelText('Цена от, ₽'), { target: { value: '900' } })
+    fireEvent.change(screen.getByLabelText('Цена до, ₽'), { target: { value: '1500.5' } })
     expect(router.state.location.search).toBe('?page=2')
-    await userEvent.clear(screen.getByLabelText('Цена до, ₽'))
-    await userEvent.type(screen.getByLabelText('Цена до, ₽'), '1500,5')
     await userEvent.selectOptions(screen.getByLabelText('Бренд'), 'mori')
     await userEvent.click(screen.getByRole('button', { name: 'Применить' }))
     await results()
+    expect(router.state.location.search).toContain('price_min=900.00')
     expect(router.state.location.search).toContain('price_max=1500.50')
     expect(router.state.location.search).not.toContain('page=')
     await act(async () => {
       await router.navigate(-1)
     })
-    expect(screen.getByLabelText('Цена от, ₽')).toHaveValue('')
+    expect(screen.getByLabelText('Цена от, ₽')).toHaveValue('180')
+    expect(screen.getByLabelText('Цена до, ₽')).toHaveValue('2355')
     expect(screen.getByLabelText('Бренд')).toHaveValue('')
   })
 
@@ -145,9 +144,9 @@ describe('catalog search and filters', () => {
     await results()
     expect(router.state.location.search).toBe('?country=JP&sort=price_desc')
     await userEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
-    await userEvent.type(screen.getByLabelText('Цена от, ₽'), '999')
+    fireEvent.change(screen.getByLabelText('Цена от, ₽'), { target: { value: '999' } })
     await userEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
-    expect(screen.getByLabelText('Цена от, ₽')).toHaveValue('')
+    expect(screen.getByLabelText('Цена от, ₽')).toHaveValue('180')
     expect(router.state.location.search).toBe('?sort=price_desc')
   })
 

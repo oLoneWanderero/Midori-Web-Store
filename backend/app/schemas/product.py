@@ -73,9 +73,15 @@ class FilterOptionResponse(BaseModel):
     label: Annotated[str, Field(min_length=1, max_length=100)]
 
 
+class ProductPriceRangeResponse(BaseModel):
+    min: Annotated[str, Field(pattern=r"^[0-9]{1,10}\.[0-9]{2}$")]
+    max: Annotated[str, Field(pattern=r"^[0-9]{1,10}\.[0-9]{2}$")]
+
+
 class ProductFiltersResponse(BaseModel):
     brands: list[FilterOptionResponse]
     countries: list[FilterOptionResponse]
+    price_range: ProductPriceRangeResponse | None
 
 
 class ProductCategoryResponse(BaseModel):

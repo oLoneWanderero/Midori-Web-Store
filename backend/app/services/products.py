@@ -17,6 +17,7 @@ from app.schemas.product import (
     ProductFiltersResponse,
     ProductImageResponse,
     ProductPageResponse,
+    ProductPriceRangeResponse,
     ProductQuery,
     ProductSkuResponse,
     ProductSort,
@@ -171,12 +172,18 @@ def list_public_products(session: Session, filters: ProductQuery) -> ProductPage
     )
 
 
-def product_filters_query() -> Select[str, str, str]:
-    # DISTINCT reduces the entire visible catalog to its brand/country combinations.
+def product_filters_query() -> Select[str, str, str, Decimal, Decimal]:
+    # Dictionaries and price limits use the same snapshot of the entire visible catalog.
     return (
         public_product_query()
-        .with_only_columns(Brand.slug, Brand.name, Product.country_of_origin)
-        .distinct()
+        .with_only_columns(
+            Brand.slug,
+            Brand.name,
+            Product.country_of_origin,
+            func.min(Sku.price).label("min_price"),
+            func.max(Sku.price).label("max_price"),
+        )
+        .group_by(Brand.slug, Brand.name, Product.country_of_origin)
     )
 
 
@@ -193,6 +200,14 @@ def list_product_filters(session: Session) -> ProductFiltersResponse:
             FilterOptionResponse(value=code, label=COUNTRY_NAMES.get(code, code))
             for code in sorted(countries, key=lambda code: (COUNTRY_NAMES.get(code, code), code))
         ],
+        price_range=(
+            ProductPriceRangeResponse(
+                min=format(min(row.min_price for row in rows), ".2f"),
+                max=format(max(row.max_price for row in rows), ".2f"),
+            )
+            if rows
+            else None
+        ),
     )
 
 

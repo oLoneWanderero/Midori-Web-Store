@@ -108,6 +108,11 @@
   gap: var(--space-4);
   margin-top: var(--space-8);
 }
+.staff-products-pagination > .ui-button {
+  width: min(100%, 10rem);
+  justify-self: start;
+  white-space: nowrap;
+}
 .staff-products-pagination > :last-child {
   justify-self: end;
 }

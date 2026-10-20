@@ -179,12 +179,17 @@ def test_visibility_requires_published_card_active_branch_brand_sku_and_stock_re
     assert client.get(f"{PATH}/filters").json() == {
         "brands": [{"value": "aki", "label": "Aki"}],
         "countries": [{"value": "JP", "label": "Япония"}],
+        "price_range": {"min": "480.15", "max": "480.15"},
     }
     with migrated_database.sessions.begin() as session:
         session.execute(update(Category).where(Category.id == 1).values(is_active=False))
     assert item_ids(client) == []
     assert client.get(f"{PATH}/product-1").status_code == 404
-    assert client.get(f"{PATH}/filters").json() == {"brands": [], "countries": []}
+    assert client.get(f"{PATH}/filters").json() == {
+        "brands": [],
+        "countries": [],
+        "price_range": None,
+    }
     with migrated_database.sessions.begin() as session:
         session.execute(update(Category).where(Category.id == 1).values(is_active=True))
     assert item_ids(client) == [1]
@@ -370,7 +375,7 @@ def test_product_ids_are_exact_in_javascript_or_fail_without_partial_data(
 def test_empty_filter_dictionaries_are_served_before_the_slug_route(client: TestClient) -> None:
     response = client.get(f"{PATH}/filters")
     assert response.status_code == 200
-    assert response.json() == {"brands": [], "countries": []}
+    assert response.json() == {"brands": [], "countries": [], "price_range": None}
 
 
 def test_filter_dictionaries_cover_all_visible_pages_and_include_out_of_stock_products(
@@ -379,12 +384,12 @@ def test_filter_dictionaries_cover_all_visible_pages_and_include_out_of_stock_pr
     with migrated_database.sessions.begin() as session:
         session.add(Brand(id=4, slug="unused", name="Unused"))
         for product_id in range(1, 14):
-            add_product(session, product_id)
+            add_product(session, product_id, price="50.25" if product_id == 1 else "480.15")
         add_product(session, 14, brand_id=2, country="CN", on_hand=0, reserved=0)
         add_product(session, 15, brand_id=2, country="KR")
-        add_product(session, 16, brand_id=2, country="TH")
-        add_product(session, 17, brand_id=3, country="US")
-        add_product(session, 18, category_id=5, country="DE")
+        add_product(session, 16, brand_id=2, country="TH", price="3000.75")
+        add_product(session, 17, brand_id=3, country="US", price="9999999999.99")
+        add_product(session, 18, category_id=5, country="DE", price="0.00")
     expected = {
         "brands": [{"value": "aki", "label": "Aki"}, {"value": "midori", "label": "Мидори"}],
         "countries": [
@@ -393,6 +398,7 @@ def test_filter_dictionaries_cover_all_visible_pages_and_include_out_of_stock_pr
             {"value": "KR", "label": "Южная Корея"},
             {"value": "JP", "label": "Япония"},
         ],
+        "price_range": {"min": "50.25", "max": "3000.75"},
     }
     response = client.get(f"{PATH}/filters")
     assert response.status_code == 200
@@ -550,7 +556,11 @@ def test_new_product_reads_use_one_snapshot_without_requiring_auth_or_changing_s
     assert len(statements) == 1
     if endpoint == "filters":
         assert response.json()["brands"] == [{"value": "aki", "label": "Aki"}]
-        assert client.get(f"{PATH}/{endpoint}").json() == {"brands": [], "countries": []}
+        assert client.get(f"{PATH}/{endpoint}").json() == {
+            "brands": [],
+            "countries": [],
+            "price_range": None,
+        }
     else:
         assert response.json()["id"] == 1 and response.json()["images"] == []
         assert client.get(f"{PATH}/{endpoint}").status_code == 404

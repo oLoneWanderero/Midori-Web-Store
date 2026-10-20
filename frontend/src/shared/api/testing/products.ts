@@ -1,6 +1,6 @@
 import { categoryFixture } from './categories'
 
-export const filterFixture = {
+const filterReferences = {
   brands: [
     { value: 'aki', label: 'Aki' },
     { value: 'mori', label: 'Mori' },
@@ -150,8 +150,8 @@ type FixtureCategorySource = readonly {
 // Deterministic read-only fixtures. No stock, reservation, or checkout logic.
 export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, index) => {
   const template = templates[index % templates.length]!
-  const brand = filterFixture.brands[index % 3]!
-  const country = filterFixture.countries[Math.floor(index / 3) % 3]!
+  const brand = filterReferences.brands[index % 3]!
+  const country = filterReferences.countries[Math.floor(index / 3) % 3]!
   return {
     id: index + 1,
     slug: `${template.slug}-${brand.value}-${index + 1}`,
@@ -168,6 +168,17 @@ export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, 
     template,
   }
 })
+
+export function fixturePriceRange(source: readonly FixtureProduct[]) {
+  if (!source.length) return null
+  const prices = source.map((product) => Number(product.price))
+  return { min: Math.min(...prices).toFixed(2), max: Math.max(...prices).toFixed(2) }
+}
+
+export const filterFixture = {
+  ...filterReferences,
+  price_range: fixturePriceRange(productFixtures),
+}
 
 export function fixtureProductPage(
   params: URLSearchParams,

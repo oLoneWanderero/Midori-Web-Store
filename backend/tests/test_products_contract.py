@@ -104,7 +104,11 @@ def test_openapi_describes_public_filters_and_details_without_inventory_secrets(
     assert parameter["in"] == "path" and parameter["required"]
     assert parameter["schema"]["maxLength"] == 200
     components = schema["components"]["schemas"]
-    assert set(components["ProductFiltersResponse"]["properties"]) == {"brands", "countries"}
+    assert set(components["ProductFiltersResponse"]["properties"]) == {
+        "brands",
+        "countries",
+        "price_range",
+    }
     assert set(components["ProductDetailResponse"]["properties"]) == {
         "id",
         "slug",

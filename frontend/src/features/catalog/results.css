@@ -23,12 +23,6 @@
   gap: var(--space-5);
   padding-block: var(--space-5);
 }
-.catalog-price-range {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-}
 .catalog-stock {
   display: flex;
   align-items: center;

@@ -43,9 +43,11 @@ def get_products(
     operation_id="products_filters",
     summary="List public catalog filter options",
     description=(
-        "Returns unique brands and countries used by the entire visible catalog, including "
+        "Returns unique brands, countries and exact price limits for the entire visible catalog, "
+        "including "
         "out-of-stock products. Query filters and pagination do not narrow these dictionaries. "
-        "Options are ordered by label, then value. Empty catalogs return empty lists. "
+        "Options are ordered by label, then value. "
+        "Empty catalogs return empty lists and a null price range. "
         "No authentication or CSRF token is required."
     ),
 )

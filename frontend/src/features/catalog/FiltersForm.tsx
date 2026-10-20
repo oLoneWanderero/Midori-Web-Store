@@ -1,7 +1,10 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { CatalogFilters, FilterOption } from '../../entities/product/catalog'
-import { Button, Input, Select } from '../../shared/ui'
-import { priceValue, resetFilters } from './params'
+import { Button, Select } from '../../shared/ui'
+import { resetFilters } from './params'
+import { PriceRange } from './PriceRange'
+import { priceRangeBounds } from './price-range'
+import type { PriceRangeValue } from './price-range'
 import type { CatalogParams } from './params'
 
 function Options({ options, selected }: { options: FilterOption[]; selected: string }) {
@@ -29,9 +32,14 @@ export function FiltersForm({
   options: CatalogFilters
   onApply: (params: CatalogParams) => void
 }) {
-  const [errors, setErrors] = useState<{ min?: string; max?: string }>({})
-  const minRef = useRef<HTMLInputElement>(null)
-  const maxRef = useRef<HTMLInputElement>(null)
+  const [prices, setPrices] = useState<PriceRangeValue>({
+    min: params.price_min,
+    max: params.price_max,
+  })
+  const bounds = priceRangeBounds(options.price_range, {
+    min: params.price_min,
+    max: params.price_max,
+  })
   return (
     <form
       className="catalog-filters__form"
@@ -39,30 +47,12 @@ export function FiltersForm({
       onSubmit={(event) => {
         event.preventDefault()
         const form = new FormData(event.currentTarget)
-        const min = priceValue(String(form.get('price_min') ?? ''))
-        const max = priceValue(String(form.get('price_max') ?? ''))
-        const nextErrors = {
-          ...(min === undefined
-            ? { min: 'Введите неотрицательную цену, не более двух знаков после запятой.' }
-            : {}),
-          ...(max === undefined
-            ? { max: 'Введите неотрицательную цену, не более двух знаков после запятой.' }
-            : {}),
-          ...(min && max && Number(min) > Number(max)
-            ? { max: 'Цена до должна быть не меньше цены от.' }
-            : {}),
-        }
-        setErrors(nextErrors)
-        if (nextErrors.min || nextErrors.max) {
-          ;(nextErrors.min ? minRef : maxRef).current?.focus()
-          return
-        }
         onApply({
           ...params,
           brand: String(form.get('brand') ?? ''),
           country: String(form.get('country') ?? ''),
-          price_min: min ?? '',
-          price_max: max ?? '',
+          price_min: prices.min,
+          price_max: prices.max,
           in_stock: form.get('in_stock') === 'on',
           page: 1,
         })
@@ -74,24 +64,7 @@ export function FiltersForm({
       <Select label="Страна" name="country" defaultValue={params.country}>
         <Options options={options.countries} selected={params.country} />
       </Select>
-      <div className="catalog-price-range">
-        <Input
-          ref={minRef}
-          label="Цена от, ₽"
-          name="price_min"
-          inputMode="decimal"
-          defaultValue={params.price_min}
-          error={errors.min}
-        />
-        <Input
-          ref={maxRef}
-          label="Цена до, ₽"
-          name="price_max"
-          inputMode="decimal"
-          defaultValue={params.price_max}
-          error={errors.max}
-        />
-      </div>
+      <PriceRange bounds={bounds} value={prices} onChange={setPrices} />
       <label className="catalog-stock">
         <input name="in_stock" type="checkbox" defaultChecked={params.in_stock} />
         Только в наличии
@@ -102,7 +75,7 @@ export function FiltersForm({
           variant="ghost"
           onClick={(event) => {
             event.currentTarget.form?.reset()
-            setErrors({})
+            setPrices({ min: '', max: '' })
             onApply(resetFilters(params))
           }}
         >

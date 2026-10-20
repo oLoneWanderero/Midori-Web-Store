@@ -3,6 +3,7 @@ import {
   filterFixture,
   fixtureProductDetail,
   fixtureProductPage,
+  fixturePriceRange,
   productFixtures,
 } from './products'
 import { createStaffProductFixture } from './staff-products'
@@ -1231,6 +1232,11 @@ export function createFixtureTransport(
     if (filters)
       return Response.json({
         ...filterFixture,
+        price_range: fixturePriceRange(
+          scenario === 'empty'
+            ? []
+            : staffProductFixture.publicProducts(staffInventoryFixture.available),
+        ),
         brands: catalogManagementFixture
           .brands()
           .filter((item) => item.is_active)
