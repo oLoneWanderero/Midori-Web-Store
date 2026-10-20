@@ -43,63 +43,62 @@ export function CatalogPage() {
 
   return (
     <div className="container catalog-page">
-      <div className="catalog-heading">
-        <div>
-          <h1 ref={headingRef} tabIndex={-1}>
-            {heading}
-          </h1>
-          {selected?.description && <p className="intro">{selected.description}</p>}
-        </div>
-        {categories.isSuccess && roots.length > 0 && (
-          <Button
-            className="catalog-sections-trigger"
-            variant="secondary"
-            onClick={() => setDrawerOpen(true)}
-            aria-expanded={drawerOpen}
-            aria-controls="catalog-categories"
-          >
-            Категории
-          </Button>
-        )}
-      </div>
       <Breadcrumbs items={crumbs} />
-      {categories.isPending ? (
-        <LoadingState label="Загружаем категории…" />
-      ) : categories.isError ? (
-        <ErrorState
-          title="Не удалось загрузить каталог"
-          description="Проверьте соединение и попробуйте ещё раз."
-          onRetry={() => {
-            void categories.refetch()
-          }}
-          retrying={categories.isFetching}
-        />
-      ) : (
-        <div className="catalog-layout">
-          {roots.length > 0 && (
-            <aside className="catalog-sidebar">
-              <h2>Разделы</h2>
-              <CategoryNavigation nodes={roots} selectedSlug={categorySlug} />
-            </aside>
-          )}
-          <div className="catalog-content">
-            {missing ? (
-              <EmptyState
-                title="Такого раздела нет"
-                description="Выберите другой раздел или вернитесь в каталог."
-                action={
-                  <Link className="ui-button ui-button--secondary" to="/catalog">
-                    Все разделы
-                  </Link>
-                }
-              />
-            ) : roots.length === 0 ? (
-              <EmptyState title="В каталоге нет разделов" description="Список категорий пуст." />
-            ) : null}
-            {!missing && roots.length > 0 && <CatalogResults categorySlug={categorySlug} />}
+      <div className="catalog-layout">
+        {categories.isSuccess && roots.length > 0 && (
+          <aside className="catalog-sidebar">
+            <h2>Разделы</h2>
+            <CategoryNavigation nodes={roots} selectedSlug={categorySlug} />
+          </aside>
+        )}
+        <div className="catalog-content">
+          <div className="catalog-heading">
+            <div>
+              <h1 ref={headingRef} tabIndex={-1}>
+                {heading}
+              </h1>
+              {selected?.description && <p className="intro">{selected.description}</p>}
+            </div>
+            {categories.isSuccess && roots.length > 0 && (
+              <Button
+                className="catalog-sections-trigger"
+                variant="secondary"
+                onClick={() => setDrawerOpen(true)}
+                aria-expanded={drawerOpen}
+                aria-controls="catalog-categories"
+              >
+                Категории
+              </Button>
+            )}
           </div>
+          {categories.isPending ? (
+            <LoadingState label="Загружаем категории…" />
+          ) : categories.isError ? (
+            <ErrorState
+              title="Не удалось загрузить каталог"
+              description="Проверьте соединение и попробуйте ещё раз."
+              onRetry={() => {
+                void categories.refetch()
+              }}
+              retrying={categories.isFetching}
+            />
+          ) : missing ? (
+            <EmptyState
+              title="Такого раздела нет"
+              description="Выберите другой раздел или вернитесь в каталог."
+              action={
+                <Link className="ui-button ui-button--secondary" to="/catalog">
+                  Все разделы
+                </Link>
+              }
+            />
+          ) : roots.length === 0 ? (
+            <EmptyState title="В каталоге нет разделов" description="Список категорий пуст." />
+          ) : (
+            <CatalogResults categorySlug={categorySlug} />
+          )}
         </div>
-      )}
+      </div>
       <Drawer
         id="catalog-categories"
         title="Категории"
