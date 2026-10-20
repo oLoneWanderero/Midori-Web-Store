@@ -110,20 +110,30 @@ export function createStaffProductFixture(
   const validation = (message: string) =>
     Response.json({ error: { code: 'VALIDATION_ERROR', message } }, { status: 422 })
 
+  const generateArticle = () => {
+    let article: string
+    do {
+      const random = crypto.getRandomValues(new Uint32Array(1))[0]!
+      article = `MID-${String(random % 1_000_000).padStart(6, '0')}`
+    } while (products.some((product) => product.sku.sku === article))
+    return article
+  }
+
   const parseInput = (
     body: unknown,
     existing?: FixtureStaffProduct,
   ): FixtureStaffProduct | undefined => {
     if (!record(body) || !record(body.sku)) return undefined
+    if ('slug' in body || 'sku' in body.sku) return undefined
     const name = typeof body.name === 'string' ? body.name.trim() : ''
-    const slug = typeof body.slug === 'string' ? body.slug.trim() : ''
+    const slug = existing?.slug ?? String(nextProductId)
     const description = typeof body.description === 'string' ? body.description.trim() : ''
     const categoryId = Number(body.category_id)
     const brandId = Number(body.brand_id)
     const country = typeof body.country_of_origin === 'string' ? body.country_of_origin.trim() : ''
     const manufacturer = typeof body.manufacturer === 'string' ? body.manufacturer.trim() : ''
     const ingredients = typeof body.ingredients === 'string' ? body.ingredients.trim() : ''
-    const skuCode = typeof body.sku.sku === 'string' ? body.sku.sku.trim() : ''
+    const skuCode = existing?.sku.sku ?? generateArticle()
     const barcode =
       body.sku.barcode === undefined
         ? (existing?.sku.barcode ?? null)
@@ -421,6 +431,7 @@ export function createStaffProductFixture(
         return {
           id: product.id,
           slug: product.slug,
+          article: product.sku.sku,
           name: product.name,
           brand: brand.name,
           brand_slug: brand.slug,

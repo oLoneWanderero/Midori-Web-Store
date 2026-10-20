@@ -6,7 +6,7 @@ from sqlalchemy import Select, String, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
-from app.models import Brand, Category, Inventory, Product, ProductImage, ProductStatus, Sku
+from app.models import Brand, Category, Product, ProductImage, ProductStatus, Sku
 from app.schemas.staff_catalog import (
     StaffCatalogOptions,
     StaffPage,
@@ -16,6 +16,7 @@ from app.schemas.staff_catalog import (
     StaffProductSummary,
 )
 from app.services.categories import public_category_ids
+from app.services.product_drafts import create_product_draft
 from app.services.staff_catalog_common import (
     conflict,
     lock_product,
@@ -28,7 +29,6 @@ from app.services.staff_catalog_common import (
 
 PRODUCT_FIELDS = (
     "name",
-    "slug",
     "description",
     "category_id",
     "brand_id",
@@ -211,16 +211,8 @@ def save_product(
         lock_staff(session, token)
         if product_id is None:
             lock_references(session, data.brand_id, data.category_id, require_active=False)
-            product = Product(
-                **{name: getattr(data, name) for name in PRODUCT_FIELDS},
-                characteristics=data.characteristics,
-                status=ProductStatus.DRAFT,
-            )
-            sku = Sku(**data.sku.model_dump(), is_active=True)
-            product.sku = sku
-            session.add(product)
-            session.flush()
-            session.add(Inventory(sku_id=sku.id, on_hand=0, reserved=0))
+            product = create_product_draft(session, data)
+            sku = product.sku
         else:
             product, sku = lock_product(session, product_id)
             ensure_editable(product)

@@ -19,7 +19,8 @@ def test_receipt_write_off_and_adjustments_record_signed_immutable_history(
     staff_catalog: CatalogContext,
 ) -> None:
     ctx = staff_catalog
-    sku_id = ctx.create()["sku"]["id"]
+    product = ctx.create()
+    sku_id = product["sku"]["id"]
     path = f"{ROOT}/{sku_id}"
     for operation, body, on_hand in (
         ("receive", {"quantity": 12, "comment": " Поставка "}, 12),
@@ -48,7 +49,9 @@ def test_receipt_write_off_and_adjustments_record_signed_immutable_history(
     assert journal["items"][-1]["reason"] == "Поставка"
     assert ctx.client.get(path + "/movements?page=9&page_size=1").json()["total"] == 4
     assert ctx.client.get(path + "/movements?page=9&page_size=1").json()["items"] == []
-    assert ctx.client.get(ROOT + "?q=MID-one").json()["items"][0]["sku_id"] == sku_id
+    assert (
+        ctx.client.get(ROOT + f"?q={product['sku']['sku']}").json()["items"][0]["sku_id"] == sku_id
+    )
 
 
 @pytest.mark.parametrize(

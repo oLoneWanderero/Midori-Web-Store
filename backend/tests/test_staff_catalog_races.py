@@ -28,6 +28,7 @@ from app.schemas.staff_inventory import StaffInventoryResponse
 from app.schemas.staff_order import StaffOrderCommand, StaffOrderResponse
 from app.services import (
     cart,
+    product_drafts,
     product_images,
     staff_brands,
     staff_inventory,
@@ -70,6 +71,27 @@ def other_actor(ctx: CatalogContext) -> str:
     return create_account(
         ctx.database, ctx.actor.user.password_hash, email="other@example.com", role=UserRole.STAFF
     ).token
+
+
+def test_parallel_creation_retries_a_shared_generated_article(
+    staff_catalog: CatalogContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx = staff_catalog
+    token = other_actor(ctx)
+    codes = iter(["MID-111111", "MID-111111", "MID-222222"])
+    monkeypatch.setattr(product_drafts, "generate_article", lambda: next(codes))
+
+    def create(actor: str) -> StaffProductResponse:
+        with ctx.database.sessions() as session:
+            return staff_products.save_product(
+                session, actor, StaffProductInput.model_validate(ctx.input())
+            )
+
+    results = compete(ctx, lambda: create(ctx.actor.token), lambda: create(token), "brands")
+    products = [result for result in results if isinstance(result, StaffProductResponse)]
+    assert len(products) == 2 and products[0].id != products[1].id
+    assert {product.sku.sku for product in products} == {"MID-111111", "MID-222222"}
+    assert [len(records) for records in ctx.state()[:3]] == [2, 2, 2]
 
 
 def test_brand_archive_and_new_product_cannot_both_commit(staff_catalog: CatalogContext) -> None:

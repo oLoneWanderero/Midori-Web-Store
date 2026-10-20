@@ -8,6 +8,7 @@ import { productPlaceholderUrl } from '../entities/product/image'
 import { ProductLifecycleActions } from '../features/staff/ProductLifecycleActions'
 import { Breadcrumbs, EmptyState, ErrorState, Input, LoadingState, Select } from '../shared/ui'
 import './staff-products.css'
+import '../features/staff/product-status.css'
 
 const statusLabels: Record<StaffProductStatus, string> = {
   DRAFT: 'Черновик',

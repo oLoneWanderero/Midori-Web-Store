@@ -4,14 +4,12 @@ import { emptyStaffProductValues, staffProductFormSchema, staffProductInput } fr
 const valid = {
   ...emptyStaffProductValues,
   name: 'Крем',
-  slug: 'cream',
   description: 'Описание',
   category_id: '1',
   brand_id: '2',
   country_of_origin: 'jp',
   manufacturer: 'Mori',
   ingredients: 'Состав',
-  sku: 'MID-01',
   net_quantity: '50',
   price: '120,50',
 }
@@ -23,6 +21,8 @@ it('sends a country code and preserves characteristics when editing a product', 
   expect(input.characteristics).toEqual({ Тип: 'Крем' })
   expect(input.sku.price).toBe('120.50')
   expect(input.sku).not.toHaveProperty('barcode')
+  expect(input.sku).not.toHaveProperty('sku')
+  expect(input).not.toHaveProperty('slug')
 })
 
 it('rejects a country name and a zero package quantity before submission', () => {

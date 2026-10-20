@@ -65,9 +65,11 @@ export type StaffCatalogOptions = {
 
 export type StaffProductInput = Omit<
   StaffProduct,
-  'id' | 'status' | 'updated_at' | 'images' | 'sku'
+  'id' | 'slug' | 'status' | 'updated_at' | 'images' | 'sku'
 > & {
-  sku: Omit<StaffProduct['sku'], 'id' | 'is_active' | 'barcode'> & { barcode?: string | null }
+  sku: Omit<StaffProduct['sku'], 'id' | 'sku' | 'is_active' | 'barcode'> & {
+    barcode?: string | null
+  }
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>

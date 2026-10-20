@@ -57,8 +57,9 @@ def get_filters(session: DatabaseSession) -> ProductFiltersResponse:
     "/{slug}",
     response_model=ProductDetailResponse,
     operation_id="products_detail",
-    summary="Get a public product and its sale unit",
+    summary="Get a public product by ID or a legacy slug",
     description=(
+        "Accepts a positive product ID; existing text slugs remain supported. "
         "Returns a published product with active category ancestors, brand and SKU. "
         "Unknown, hidden and incomplete cards return the same 404 response. "
         "Price and package quantity are exact decimal strings. Availability accounts for "

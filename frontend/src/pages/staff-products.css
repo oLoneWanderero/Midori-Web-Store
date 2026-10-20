@@ -74,8 +74,7 @@
   text-underline-offset: 0.2em;
 }
 .staff-product-row__identity > p:last-child,
-.staff-product-row dt,
-.staff-product-status span {
+.staff-product-row dt {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
@@ -87,21 +86,6 @@
 .staff-product-row dd {
   margin: var(--space-1) 0 0;
   font-weight: var(--font-weight-semibold);
-}
-.staff-product-status {
-  padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--color-border);
-  background: var(--color-surface-muted);
-}
-.staff-product-status--published {
-  border-left-color: var(--color-brand);
-}
-.staff-product-status--archived {
-  border-left-color: var(--color-accent);
-}
-.staff-product-status strong {
-  display: block;
-  margin-top: var(--space-1);
 }
 .staff-product-row__actions {
   display: flex;

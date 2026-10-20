@@ -970,7 +970,6 @@ describe('catalog fixture transport', () => {
         headers,
         body: JSON.stringify({
           name: 'Маска Hikari',
-          slug: 'face-mask-hikari',
           description: 'Тканевая маска.',
           category_id: 2,
           brand_id: 1,
@@ -978,7 +977,6 @@ describe('catalog fixture transport', () => {
           manufacturer: 'Hikari Labs',
           ingredients: 'Ткань и сыворотка.',
           sku: {
-            sku: 'MID-HIKARI-01',
             barcode: null,
             net_quantity: '1',
             net_unit: 'PCS',

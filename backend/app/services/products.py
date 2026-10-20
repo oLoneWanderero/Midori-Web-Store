@@ -3,7 +3,7 @@
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, func, or_, select, true
+from sqlalchemy import ColumnElement, Select, false, func, or_, select, true
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import CTE
 
@@ -199,6 +199,11 @@ def list_product_filters(session: Session) -> ProductFiltersResponse:
 def product_detail_query(
     slug: str,
 ) -> Select[Product, Brand, Category, Sku, bool, int, ProductImage]:
+    if slug.isdecimal():
+        product_id = int(slug) if len(slug) <= 16 and not slug.startswith("0") else 0
+        identity = Product.id == product_id if 0 < product_id <= 2**53 - 1 else false()
+    else:
+        identity = Product.slug == slug
     return (
         public_product_query()
         .add_columns(
@@ -208,7 +213,7 @@ def product_detail_query(
             ProductImage,
         )
         .outerjoin(ProductImage, ProductImage.product_id == Product.id)
-        .where(Product.slug == slug)
+        .where(identity)
         .order_by(ProductImage.is_primary.desc(), ProductImage.position, ProductImage.id)
     )
 

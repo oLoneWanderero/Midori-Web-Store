@@ -35,7 +35,7 @@ def test_restoring_a_product_returns_an_editable_unpublished_draft(
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "DRAFT" and response.json()["sku"]["is_active"]
     assert response.json()["images"] == []
-    assert ctx.client.get("/api/v1/products/product-one").status_code == 404
+    assert ctx.client.get(f"/api/v1/products/{product['id']}").status_code == 404
     assert ctx.client.put(path, json=ctx.input(), headers=ctx.headers).status_code == 200
     assert ctx.client.post(path + "/restore", headers=ctx.headers).status_code == 409
 

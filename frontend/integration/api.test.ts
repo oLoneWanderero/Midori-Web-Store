@@ -202,7 +202,6 @@ it('uses real category, brand and product commands without losing characteristic
   const brand = await saveStaffBrand({ name: 'Review brand', slug })
   const product = await saveStaffProduct({
     name: 'Проверка товара',
-    slug,
     category_id: category.id,
     brand_id: brand.id,
     country_of_origin: 'JP',
@@ -210,10 +209,12 @@ it('uses real category, brand and product commands without losing characteristic
     manufacturer: '',
     ingredients: '',
     characteristics: { Тип: 'Уход' },
-    sku: { sku: slug, price: '120.50', net_quantity: '50', net_unit: 'ML' },
+    sku: { price: '120.50', net_quantity: '50', net_unit: 'ML' },
   })
   const saved = await queryClient.fetchQuery(staffProductQuery(String(product.id)))
   expect(saved.characteristics).toEqual({ Тип: 'Уход' })
+  expect(saved.slug).toBe(String(saved.id))
+  expect(saved.sku.sku).toMatch(/^MID-\d{6}$/)
   await expect(changeAdminCategoryState(category.id, 'archive')).rejects.toMatchObject({
     status: 409,
     code: 'CATEGORY_DEPENDENCY_CONFLICT',

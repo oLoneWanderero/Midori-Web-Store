@@ -26,6 +26,23 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
+.staff-product-identifiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5) var(--space-8);
+  margin-bottom: var(--space-6);
+}
+.staff-product-identifiers dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.staff-product-identifiers dd {
+  margin: var(--space-2) 0 0;
+  font-weight: var(--font-weight-semibold);
+}
+.staff-product-form__name {
+  grid-column: 1 / -1;
+}
 .staff-product-panel {
   padding: clamp(var(--space-5), 3vw, var(--space-8));
   border: var(--border-width) solid var(--color-border);
@@ -58,7 +75,7 @@
 .staff-product-form__sku {
   display: grid;
   align-items: start;
-  grid-template-columns: 1.2fr 1fr 0.7fr 1fr;
+  grid-template-columns: 1fr 0.7fr 1fr;
   gap: var(--space-4);
 }
 .staff-product-form .ui-field {

@@ -38,6 +38,7 @@ import {
   Textarea,
 } from '../shared/ui'
 import './staff-product-editor.css'
+import '../features/staff/product-status.css'
 
 const unitLabels = { G: 'г', KG: 'кг', ML: 'мл', L: 'л', PCS: 'шт.' } as const
 const statusLabels = { DRAFT: 'Черновик', PUBLISHED: 'Опубликован', ARCHIVED: 'В архиве' } as const
@@ -344,7 +345,7 @@ export function StaffProductEditorPage() {
           <p>
             {current
               ? `Одна карточка · одна учётная SKU · ${statusLabels[current.status]}`
-              : 'Создайте карточку товара и единственную учётную SKU.'}
+              : 'Создайте карточку товара. Артикул и адрес назначаются автоматически.'}
           </p>
         </div>
         {current && (
@@ -356,6 +357,24 @@ export function StaffProductEditorPage() {
           </div>
         )}
       </header>
+      {current && (
+        <dl className="staff-product-identifiers">
+          <div>
+            <dt>Артикул</dt>
+            <dd>{current.sku.sku}</dd>
+          </div>
+          <div>
+            <dt>Адрес товара</dt>
+            <dd>
+              {current.status === 'PUBLISHED' ? (
+                <Link to={`/products/${current.id}`}>/products/{current.id}</Link>
+              ) : (
+                `/products/${current.id}`
+              )}
+            </dd>
+          </div>
+        </dl>
+      )}
       {notice && (
         <p className="staff-product-success" role="status">
           {notice}
@@ -379,19 +398,14 @@ export function StaffProductEditorPage() {
         <section className="staff-product-panel" aria-labelledby="product-main-title">
           <h2 id="product-main-title">Карточка товара</h2>
           <div className="staff-product-form__grid">
-            <Input
-              label="Название"
-              autoComplete="off"
-              error={form.formState.errors.name?.message}
-              {...form.register('name')}
-            />
-            <Input
-              label="Адрес товара"
-              hint="Например: vitamin-c-aki"
-              autoComplete="off"
-              error={form.formState.errors.slug?.message}
-              {...form.register('slug')}
-            />
+            <div className="staff-product-form__name">
+              <Input
+                label="Название"
+                autoComplete="off"
+                error={form.formState.errors.name?.message}
+                {...form.register('name')}
+              />
+            </div>
             <Select
               label="Категория"
               error={form.formState.errors.category_id?.message}
@@ -452,11 +466,6 @@ export function StaffProductEditorPage() {
             </div>
           </div>
           <div className="staff-product-form__sku">
-            <Input
-              label="Артикул"
-              error={form.formState.errors.sku?.message}
-              {...form.register('sku')}
-            />
             <Input
               label="Количество в упаковке"
               inputMode="decimal"

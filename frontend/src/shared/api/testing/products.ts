@@ -119,6 +119,7 @@ const templates = [
 export type FixtureProduct = {
   id: number
   slug: string
+  article?: string
   name: string
   brand: string
   brand_slug: string
@@ -237,7 +238,9 @@ export function fixtureProductDetail(
   categorySource: FixtureCategorySource = categoryFixture.items,
   quantityLimit?: (skuId: number) => number,
 ) {
-  const product = source.find((item) => item.slug === slug)
+  const product = source.find((item) =>
+    /^\d+$/.test(slug) ? String(item.id) === slug : item.slug === slug,
+  )
   if (!product) return undefined
   const category = categorySource.find((item) => item.slug === product.category)!
   const productPackage = product.template.package
@@ -261,7 +264,7 @@ export function fixtureProductDetail(
     ],
     sku: {
       id: product.id * 10 + 1,
-      sku: `MID-${String(product.id).padStart(3, '0')}`,
+      sku: product.article ?? `MID-${String(product.id).padStart(3, '0')}`,
       net_quantity: productPackage[0],
       net_unit: productPackage[1],
       price: product.price,

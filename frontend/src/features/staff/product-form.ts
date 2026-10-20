@@ -12,10 +12,6 @@ const required = (label: string, max: number) =>
 
 export const staffProductFormSchema = z.object({
   name: required('Название', 200),
-  slug: required('Адрес товара', 200).regex(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-    'Используйте строчные латинские буквы, цифры и дефисы.',
-  ),
   description: z.string().trim().max(5000, 'Описание слишком длинное.'),
   category_id: z
     .string()
@@ -28,7 +24,6 @@ export const staffProductFormSchema = z.object({
     .regex(/^[A-Z]{2}$/, 'Введите код страны из двух букв, например JP.'),
   manufacturer: z.string().trim().max(200, 'Название производителя слишком длинное.'),
   ingredients: z.string().trim().max(5000, 'Состав слишком длинный.'),
-  sku: required('Артикул', 100),
   net_quantity: required('Количество в упаковке', 20)
     .regex(/^(?:0|[1-9]\d{0,7})(?:[.,]\d{1,3})?$/, 'Введите положительное число.')
     .refine((value) => Number(value.replace(',', '.')) > 0, 'Введите число больше нуля.'),
@@ -43,14 +38,12 @@ export type StaffProductFormValues = z.infer<typeof staffProductFormSchema>
 
 export const emptyStaffProductValues: StaffProductFormValues = {
   name: '',
-  slug: '',
   description: '',
   category_id: '',
   brand_id: '',
   country_of_origin: '',
   manufacturer: '',
   ingredients: '',
-  sku: '',
   net_quantity: '',
   net_unit: 'PCS',
   price: '',
@@ -59,14 +52,12 @@ export const emptyStaffProductValues: StaffProductFormValues = {
 export function staffProductValues(product: StaffProduct): StaffProductFormValues {
   return {
     name: product.name,
-    slug: product.slug,
     description: product.description,
     category_id: String(product.category_id),
     brand_id: String(product.brand_id),
     country_of_origin: product.country_of_origin,
     manufacturer: product.manufacturer,
     ingredients: product.ingredients,
-    sku: product.sku.sku,
     net_quantity: product.sku.net_quantity,
     net_unit: product.sku.net_unit,
     price: product.sku.price,
@@ -80,7 +71,6 @@ export function staffProductInput(
   const money = Number(values.price.replace(',', '.')).toFixed(2)
   return {
     name: values.name.trim(),
-    slug: values.slug.trim(),
     description: values.description.trim(),
     category_id: Number(values.category_id),
     brand_id: Number(values.brand_id),
@@ -89,7 +79,6 @@ export function staffProductInput(
     ingredients: values.ingredients.trim(),
     characteristics: { ...characteristics },
     sku: {
-      sku: values.sku.trim(),
       net_quantity: values.net_quantity.replace(',', '.'),
       net_unit: values.net_unit,
       price: money,
@@ -106,10 +95,8 @@ export function staffProductError(error: unknown) {
     return 'Сначала восстановите бренд и категорию товара, включая родительские категории.'
   if (error instanceof ApiError && error.code === 'PRODUCT_STATE_CONFLICT')
     return 'Состояние товара изменилось. Обновите карточку и повторите действие.'
-  if (error instanceof ApiError && error.code === 'SLUG_CONFLICT')
-    return 'Такой адрес товара уже используется.'
   if (error instanceof ApiError && error.code === 'SKU_CONFLICT')
-    return 'Такой артикул уже используется.'
+    return 'Такой штрихкод уже используется.'
   if (error instanceof ApiError && error.code === 'PUBLISH_REQUIREMENTS')
     return 'Для публикации заполните описание и проверьте активность товара, бренда и категории.'
   if (error instanceof ApiError && error.code === 'INACTIVE_REFERENCE')
