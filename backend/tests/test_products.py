@@ -235,7 +235,7 @@ def test_filters_combine_with_inclusive_exact_decimal_bounds_and_reserved_stock(
     items = client.get(PATH).json()["items"]
     by_id = {item["id"]: item for item in items}
     assert by_id[1]["country"] == "Южная Корея"
-    assert by_id[9]["country"] == "TH"
+    assert by_id[9]["country"] == "Таиланд"
     assert by_id[9]["price"] == "9999999999.99"
     assert not by_id[2]["available"] and not by_id[8]["available"]
 
@@ -388,8 +388,8 @@ def test_filter_dictionaries_cover_all_visible_pages_and_include_out_of_stock_pr
     expected = {
         "brands": [{"value": "aki", "label": "Aki"}, {"value": "midori", "label": "Мидори"}],
         "countries": [
-            {"value": "TH", "label": "TH"},
             {"value": "CN", "label": "Китай"},
+            {"value": "TH", "label": "Таиланд"},
             {"value": "KR", "label": "Южная Корея"},
             {"value": "JP", "label": "Япония"},
         ],
@@ -470,7 +470,7 @@ def test_detail_allows_empty_optional_text_and_preserves_numeric_limits_and_arti
     client: TestClient, catalog: None, migrated_database: Database
 ) -> None:
     with migrated_database.sessions.begin() as session:
-        product = add_product(session, 1, price="9999999999.99", country="TH", reserved=5)
+        product = add_product(session, 1, price="9999999999.99", country="ZZ", reserved=5)
         product.sku.net_quantity = Decimal("99999999.999")
         product.sku.sku = "aki_001 / 30"
         product.description = ""
@@ -479,7 +479,7 @@ def test_detail_allows_empty_optional_text_and_preserves_numeric_limits_and_arti
     body = response.json()
     assert (body["manufacturer"], body["description"], body["ingredients"]) == ("", "", "")
     assert body["images"] == [] and body["characteristics"] == []
-    assert body["country"] == "TH"
+    assert body["country"] == "ZZ"
     assert body["sku"]["price"] == "9999999999.99"
     assert body["sku"]["net_quantity"] == "99999999.999"
     assert body["sku"]["sku"] == "aki_001 / 30"

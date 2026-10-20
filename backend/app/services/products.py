@@ -24,7 +24,7 @@ from app.schemas.product import (
 )
 from app.services.categories import public_category_ids
 
-COUNTRY_NAMES = {"JP": "Япония", "KR": "Южная Корея", "CN": "Китай"}
+COUNTRY_NAMES = {"JP": "Япония", "KR": "Южная Корея", "CN": "Китай", "TH": "Таиланд"}
 PRODUCT_PLACEHOLDER = "/images/product-placeholder.svg"
 
 

@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
+import { countryName } from '../../shared/lib/countries'
 export const productSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export type NetUnit = 'G' | 'KG' | 'ML' | 'L' | 'PCS'
 export type ProductImage = { id: number; url: string; alt: string; is_primary: boolean }
@@ -136,7 +137,7 @@ export function parseProductDetail(value: unknown): ProductDetail {
     slug: value.slug,
     name: value.name,
     brand: value.brand,
-    country: value.country,
+    country: countryName(value.country),
     manufacturer: value.manufacturer,
     description: value.description,
     ingredients: value.ingredients,

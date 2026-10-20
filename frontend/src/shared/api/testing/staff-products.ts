@@ -1,4 +1,5 @@
-import { filterFixture, productFixtures } from './products'
+import { productFixtures } from './products'
+import { countryName } from '../../lib/countries'
 import type { FixtureProduct } from './products'
 import type { CatalogManagementFixture } from './catalog-management'
 
@@ -435,9 +436,7 @@ export function createStaffProductFixture(
           name: product.name,
           brand: brand.name,
           brand_slug: brand.slug,
-          country:
-            filterFixture.countries.find((item) => item.value === product.country_code)?.label ??
-            product.country_code,
+          country: countryName(product.country_code),
           country_code: product.country_code,
           category: category.slug,
           price: product.sku.price,

@@ -27,7 +27,10 @@ async function fillNewProduct() {
   await userEvent.type(screen.getByLabelText('Название'), 'Маска для лица Hikari')
   await userEvent.selectOptions(screen.getByLabelText('Категория'), '2')
   await userEvent.selectOptions(screen.getByLabelText('Бренд'), '1')
-  await userEvent.type(screen.getByLabelText('Страна происхождения'), 'JP')
+  await userEvent.selectOptions(
+    screen.getByLabelText('Страна происхождения'),
+    screen.getByRole('option', { name: 'Таиланд' }),
+  )
   await userEvent.type(screen.getByLabelText('Производитель'), 'Hikari Labs')
   await userEvent.type(
     screen.getByLabelText('Описание'),
@@ -105,6 +108,7 @@ describe('staff assortment', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/staff/products/31'))
     const article = (await screen.findByText(/^MID-\d{6}$/)).textContent!
     expect(screen.getByText('/products/31')).toBeVisible()
+    expect(screen.getByLabelText('Страна происхождения')).toHaveValue('TH')
     expect(await screen.findByText('hikari')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Опубликовать' }))
     expect(await screen.findByText('Товар опубликован и доступен в каталоге.')).toBeVisible()
@@ -120,12 +124,14 @@ describe('staff assortment', () => {
     expect(router.state.location.pathname).toBe('/products/31')
     await screen.findByRole('heading', { level: 1, name: 'Маска для лица Hikari' })
     expect(screen.getByText(article)).toBeVisible()
+    expect(screen.getByText('Таиланд')).toBeVisible()
   }, 15_000)
 
   it('preserves the article and address when renaming an existing product', async () => {
     const { fetchMock } = setup('/staff/products/1')
     await screen.findByRole('heading', { level: 1, name: /Пенка для умывания/ })
     expect(screen.getByText('MID-001')).toBeVisible()
+    expect(screen.getByLabelText('Страна происхождения')).toHaveValue('JP')
     expect(screen.getByRole('link', { name: '/products/1' })).toBeVisible()
     expect(screen.queryByLabelText('Артикул')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Адрес товара')).not.toBeInTheDocument()

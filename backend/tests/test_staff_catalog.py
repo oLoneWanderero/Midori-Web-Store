@@ -17,6 +17,27 @@ pytestmark = pytest.mark.postgres
 ROOT = "/api/v1/staff"
 
 
+def test_thai_product_displays_its_country_name_in_public_responses(
+    staff_catalog: CatalogContext,
+) -> None:
+    ctx = staff_catalog
+    data = ctx.input()
+    data["country_of_origin"] = "TH"
+    response = ctx.client.post(ROOT + "/products", json=data, headers=ctx.headers)
+    assert response.status_code == 201
+    product = response.json()
+    assert product["country_of_origin"] == "TH"
+    assert (
+        ctx.client.post(f"{ROOT}/products/{product['id']}/publish", headers=ctx.headers).status_code
+        == 200
+    )
+    assert ctx.client.get(f"/api/v1/products/{product['id']}").json()["country"] == "Таиланд"
+    assert ctx.client.get("/api/v1/products").json()["items"][0]["country"] == "Таиланд"
+    assert ctx.client.get("/api/v1/products/filters").json()["countries"] == [
+        {"value": "TH", "label": "Таиланд"}
+    ]
+
+
 def test_new_cards_receive_independent_articles_and_numeric_addresses(
     staff_catalog: CatalogContext,
 ) -> None:

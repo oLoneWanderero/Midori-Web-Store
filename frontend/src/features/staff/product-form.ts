@@ -19,9 +19,11 @@ export const staffProductFormSchema = z.object({
     .min(1, 'Выберите категорию.')
     .regex(/^\d+$/, 'Выберите категорию.'),
   brand_id: z.string().trim().min(1, 'Выберите бренд.').regex(/^\d+$/, 'Выберите бренд.'),
-  country_of_origin: required('Страна происхождения', 2)
+  country_of_origin: z
+    .string()
+    .trim()
     .toUpperCase()
-    .regex(/^[A-Z]{2}$/, 'Введите код страны из двух букв, например JP.'),
+    .regex(/^[A-Z]{2}$/, 'Выберите страну происхождения.'),
   manufacturer: z.string().trim().max(200, 'Название производителя слишком длинное.'),
   ingredients: z.string().trim().max(5000, 'Состав слишком длинный.'),
   net_quantity: required('Количество в упаковке', 20)

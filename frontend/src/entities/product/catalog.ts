@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
+import { countryName } from '../../shared/lib/countries'
 export type FilterOption = { value: string; label: string }
 export type CatalogFilters = { brands: FilterOption[]; countries: FilterOption[] }
 export type ProductSummary = {
@@ -58,7 +59,10 @@ export function parseFilters(value: unknown): CatalogFilters {
   }
   return {
     brands: options(value.brands, /^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-    countries: options(value.countries, /^[A-Z]{2}$/),
+    countries: options(value.countries, /^[A-Z]{2}$/).map((item) => ({
+      ...item,
+      label: countryName(item.label),
+    })),
   }
 }
 
@@ -97,7 +101,7 @@ export function parseProductPage(value: unknown, requestedPage: number, size: nu
       slug: item.slug,
       name: item.name,
       brand: item.brand,
-      country: item.country,
+      country: countryName(item.country),
       price: item.price,
       image_url: productImageUrl(item.image_url),
       available: item.available,

@@ -27,6 +27,7 @@ import type { StaffProductFormValues } from '../features/staff/product-form'
 import { productPlaceholderUrl } from '../entities/product/image'
 import { ProductLifecycleActions } from '../features/staff/ProductLifecycleActions'
 import { ApiError } from '../shared/api'
+import { countryName, countryOptions } from '../shared/lib/countries'
 import {
   Breadcrumbs,
   Button,
@@ -432,12 +433,24 @@ export function StaffProductEditorPage() {
                 </option>
               ))}
             </Select>
-            <Input
+            <Select
               label="Страна происхождения"
-              placeholder="Код страны, например JP"
               error={form.formState.errors.country_of_origin?.message}
               {...form.register('country_of_origin')}
-            />
+            >
+              <option value="">Выберите страну</option>
+              {current &&
+                !countryOptions.some((item) => item.value === current.country_of_origin) && (
+                  <option value={current.country_of_origin}>
+                    {countryName(current.country_of_origin)}
+                  </option>
+                )}
+              {countryOptions.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
             <Input
               label="Производитель"
               error={form.formState.errors.manufacturer?.message}

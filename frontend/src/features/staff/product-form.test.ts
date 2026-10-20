@@ -31,3 +31,12 @@ it('rejects a country name and a zero package quantity before submission', () =>
   )
   expect(staffProductFormSchema.safeParse({ ...valid, net_quantity: '0' }).success).toBe(false)
 })
+
+it('accepts the Thai selector value and explains a missing selection', () => {
+  const thai = staffProductFormSchema.parse({ ...valid, country_of_origin: 'TH' })
+  expect(staffProductInput(thai).country_of_origin).toBe('TH')
+  const missing = staffProductFormSchema.safeParse({ ...valid, country_of_origin: '' })
+  expect(missing.success).toBe(false)
+  if (!missing.success)
+    expect(missing.error.issues[0]?.message).toBe('Выберите страну происхождения.')
+})
