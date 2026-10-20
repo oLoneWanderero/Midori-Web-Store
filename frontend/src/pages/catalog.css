@@ -6,13 +6,16 @@
   justify-content: space-between;
   align-items: end;
   gap: var(--space-6);
-  margin-block: var(--space-12);
+  margin-bottom: var(--space-2);
 }
 .catalog-heading > div {
   min-width: 0;
 }
-.catalog-heading h1 {
-  margin-block: var(--space-4);
+.catalog-heading .intro {
+  margin-top: var(--space-3);
+}
+.catalog-page > .breadcrumbs {
+  margin-bottom: var(--space-8);
 }
 .catalog-layout {
   display: grid;
@@ -98,6 +101,5 @@
   .catalog-heading {
     align-items: start;
     flex-direction: column;
-    margin-block: var(--space-8);
   }
 }

@@ -43,14 +43,11 @@ export function CatalogPage() {
 
   return (
     <div className="container catalog-page">
-      <Breadcrumbs items={crumbs} />
       <div className="catalog-heading">
         <div>
-          <p className="eyebrow">MIDORI · АЗИАТСКИЕ ТОВАРЫ</p>
           <h1 ref={headingRef} tabIndex={-1}>
             {heading}
           </h1>
-          {!categorySlug && <p className="intro">Для себя, для дома, для маленьких открытий.</p>}
           {selected?.description && <p className="intro">{selected.description}</p>}
         </div>
         {categories.isSuccess && roots.length > 0 && (
@@ -65,6 +62,7 @@ export function CatalogPage() {
           </Button>
         )}
       </div>
+      <Breadcrumbs items={crumbs} />
       {categories.isPending ? (
         <LoadingState label="Загружаем категории…" />
       ) : categories.isError ? (
