@@ -198,7 +198,13 @@ describe('auth pages', () => {
     await userEvent.type(main.getByLabelText('Пароль'), 'password1')
     await userEvent.type(main.getByLabelText('Повторите пароль'), 'password1')
     await userEvent.click(main.getByRole('button', { name: 'Создать аккаунт' }))
-    expect(await main.findByRole('heading', { name: 'Проверьте почту' })).toBeVisible()
+    expect(await main.findByRole('heading', { name: 'Подтверждение регистрации' })).toBeVisible()
+    expect(main.getByText(/Если эта почта ещё не зарегистрирована/)).toBeVisible()
+    expect(main.getByRole('link', { name: 'Войти' })).toHaveAttribute('href', '/login')
+    expect(main.getByRole('link', { name: 'восстановить пароль' })).toHaveAttribute(
+      'href',
+      '/forgot-password',
+    )
     expect(main.getByRole('link', { name: 'Письмо не пришло' })).toHaveAttribute(
       'href',
       '/verify-email',

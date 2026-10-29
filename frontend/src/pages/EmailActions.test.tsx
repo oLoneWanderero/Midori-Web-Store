@@ -63,6 +63,41 @@ describe('email confirmation and password recovery', () => {
     })
   })
 
+  it.each(['new@example.com', 'existing@example.com'])(
+    'explains the generic registration response for %s and offers recovery with the same email',
+    async (email) => {
+      const { router } = setup('/register')
+      await screen.findByRole('heading', { level: 1, name: 'Регистрация' })
+      await userEvent.type(screen.getByLabelText('Имя'), 'Анна')
+      await userEvent.type(screen.getByLabelText('Электронная почта'), email)
+      await userEvent.type(screen.getByLabelText('Пароль', { exact: true }), 'password1')
+      await userEvent.type(screen.getByLabelText('Повторите пароль'), 'password1')
+      await userEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
+
+      expect(
+        await screen.findByRole('heading', { name: 'Подтверждение регистрации' }),
+      ).toBeVisible()
+      expect(screen.getByText(/Если эта почта ещё не зарегистрирована/)).toBeVisible()
+      expect(screen.getByRole('link', { name: 'Войти' })).toHaveAttribute('href', '/login')
+      const recovery = screen.getByRole('link', { name: 'восстановить пароль' })
+      expect(recovery).toHaveAttribute('href', '/forgot-password')
+      expect(calls('/auth/register')).toHaveLength(1)
+      expect(calls('/password-reset/request')).toHaveLength(0)
+
+      await userEvent.click(recovery)
+      await screen.findByRole('heading', { name: 'Восстановление пароля' })
+      expect(screen.getByLabelText('Электронная почта')).toHaveValue(email)
+      expect(router.state.location.search).toBe('')
+      await userEvent.click(screen.getByRole('button', { name: 'Отправить ссылку' }))
+      expect(
+        await screen.findByText(/Если для этой почты существует доступный аккаунт/),
+      ).toBeVisible()
+      expect(JSON.parse(String(calls('/password-reset/request')[0]?.[1]?.body))).toEqual({
+        email,
+      })
+    },
+  )
+
   it('removes the token from the URL and waits for explicit mailbox confirmation', async () => {
     const { router } = setup('/verify-email#token=' + token)
     const confirm = await screen.findByRole('button', { name: 'Подтвердить почту' })
@@ -93,7 +128,14 @@ describe('email confirmation and password recovery', () => {
     expect(screen.queryByText('private-smtp-detail')).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Электронная почта'), 'anna@example.com')
     await userEvent.click(screen.getByRole('button', { name: 'Отправить письмо повторно' }))
-    expect(await screen.findByText(/Если для этой почты ожидается подтверждение/)).toBeVisible()
+    expect(await screen.findByText(/Если регистрация ещё не завершена/)).toBeVisible()
+    expect(
+      screen.getByText(/Если аккаунт уже создан, письмо подтверждения не отправляется/),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'восстановить пароль' })).toHaveAttribute(
+      'href',
+      '/forgot-password',
+    )
   })
 
   it('rejects malformed links before allowing a password submission', async () => {
