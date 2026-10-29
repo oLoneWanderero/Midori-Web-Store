@@ -24,7 +24,7 @@ from app.models import (
 from app.services.catalog_seed import seed_catalog
 
 pytestmark = pytest.mark.postgres
-HEAD = "0009_stock_movements"
+HEAD = "0010_email_actions"
 TABLES = {"orders", "order_items", "order_status_history"}
 
 

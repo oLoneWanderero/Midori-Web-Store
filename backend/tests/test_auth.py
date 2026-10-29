@@ -1,9 +1,11 @@
 """Cookie authentication acceptance tests on migrated PostgreSQL, including revocation races."""
 
 import logging
+import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
 from http.cookies import SimpleCookie
 from threading import Barrier, Event
 
@@ -23,8 +25,10 @@ from app.core.passwords import hash_password, password_needs_rehash, verify_pass
 from app.core.session_tokens import generate_session_token, hash_session_token
 from app.db.session import Database
 from app.main import create_app
-from app.models import User, UserRole, UserSession
+from app.models import EmailAction, LoginRateLimit, User, UserRole, UserSession
 from app.services import auth as service
+from app.services import email_actions
+from app.services.email_delivery import MailSender, get_mail_sender
 
 pytestmark = pytest.mark.postgres
 BASE = "/api/v1/auth"
@@ -47,11 +51,13 @@ def account(migrated_database: Database, password_hash: str) -> User:
 
 
 @pytest.fixture
-def client(migrated_database: Database) -> Iterator[TestClient]:
+def client(migrated_database: Database, mail_sender: MailSender) -> Iterator[TestClient]:
     settings = Settings(
         database_url=migrated_database.engine.url.render_as_string(hide_password=False)
     )
-    with TestClient(create_app(settings), raise_server_exceptions=False) as client:
+    app = create_app(settings)
+    app.dependency_overrides[get_mail_sender] = lambda: mail_sender
+    with TestClient(app, raise_server_exceptions=False) as client:
         yield client
 
 
@@ -82,7 +88,7 @@ def assert_error(response: Response, status: int, code: str) -> None:
 
 
 def test_registration_creates_only_a_customer_and_does_not_sign_in(
-    client: TestClient, migrated_database: Database
+    client: TestClient, migrated_database: Database, mail_outbox: list[EmailMessage]
 ) -> None:
     response = client.post(
         BASE + "/register",
@@ -96,6 +102,16 @@ def test_registration_creates_only_a_customer_and_does_not_sign_in(
     assert response.status_code == 204 and response.content == b""
     assert "Set-Cookie" not in response.headers
     with migrated_database.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(User)) == 0
+    token = re.search(r"#token=([A-Za-z0-9_-]{43})", str(mail_outbox[-1].get_content()))
+    assert token is not None
+    assert (
+        client.post(
+            BASE + "/email-verification/confirm", headers=headers(client), json={"token": token[1]}
+        ).status_code
+        == 204
+    )
+    with migrated_database.sessions() as session:
         user = session.scalar(select(User))
         assert user is not None
         assert user.name == "Анна" and user.email == EMAIL
@@ -106,11 +122,22 @@ def test_registration_creates_only_a_customer_and_does_not_sign_in(
 
 
 def test_duplicate_registration_has_same_response_and_never_overwrites_account(
-    client: TestClient, migrated_database: Database
+    client: TestClient, migrated_database: Database, mail_outbox: list[EmailMessage]
 ) -> None:
     payload = {"name": "Анна", "email": EMAIL, "password": PASSWORD}
     first = client.post(BASE + "/register", headers=headers(client), json=payload)
+    token = re.search(r"#token=([A-Za-z0-9_-]{43})", str(mail_outbox[-1].get_content()))
+    assert token is not None
+    assert (
+        client.post(
+            BASE + "/email-verification/confirm", headers=headers(client), json={"token": token[1]}
+        ).status_code
+        == 204
+    )
     with migrated_database.sessions.begin() as session:
+        session.execute(
+            update(LoginRateLimit).values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
+        )
         user = session.scalar(select(User))
         assert user is not None
         old_hash, user_id = user.password_hash, user.id
@@ -467,20 +494,23 @@ def test_auth_logs_never_contain_credentials_or_personal_fields(
     assert all(token not in logs for token in tokens)
 
 
-def test_simultaneous_registrations_create_exactly_one_account(migrated_database: Database) -> None:
+def test_simultaneous_registrations_leave_one_pending_request(migrated_database: Database) -> None:
     barrier = Barrier(2)
 
     def create() -> None:
         with migrated_database.sessions() as session:
             barrier.wait(timeout=5)
-            service.register(session, name="Анна", email=EMAIL, password=PASSWORD)
+            email_actions.request_registration(
+                session, Settings(), name="Анна", email=EMAIL, password=PASSWORD
+            )
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         results = [executor.submit(create) for _ in range(2)]
         for result in results:
             result.result(timeout=10)
     with migrated_database.sessions() as session:
-        assert session.scalar(select(func.count()).select_from(User)) == 1
+        assert session.scalar(select(func.count()).select_from(User)) == 0
+        assert session.scalar(select(func.count()).select_from(EmailAction)) == 1
 
 
 def test_login_waiting_for_logout_all_creates_a_new_session_after_revocation(

@@ -972,6 +972,12 @@ export function createFixtureTransport(
       rotateCsrfCookie()
       return new Response(null, { status: 204 })
     }
+    if (/\/auth\/(email-verification|password-reset)\/(request|confirm)$/.test(url.pathname)) {
+      if (method !== 'POST') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
+      if (new Headers(init?.headers).get('X-CSRF-Token') !== currentCsrfToken())
+        return error('CSRF_INVALID', 'Защитная сессия недействительна.', 403)
+      return error('MAIL_UNAVAILABLE', 'Для писем используется настоящий API и SMTP.', 503)
+    }
     if (authLogin || authRegister) {
       if (method !== 'POST') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       if (new Headers(init?.headers).get('X-CSRF-Token') !== currentCsrfToken())

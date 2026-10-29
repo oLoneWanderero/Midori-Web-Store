@@ -17,6 +17,17 @@ const email = z
 const password = z.string().min(1, 'Введите пароль.').max(128, 'Пароль слишком длинный.')
 
 export const loginSchema = z.object({ email, password })
+export const emailRequestSchema = z.object({ email })
+export const resetPasswordSchema = z
+  .object({
+    password: password.min(8, 'Пароль должен содержать не менее 8 символов.'),
+    passwordConfirm: z.string().min(1, 'Повторите пароль.'),
+  })
+  .refine(({ password: value, passwordConfirm }) => value === passwordConfirm, {
+    message: 'Пароли не совпадают.',
+    path: ['passwordConfirm'],
+  })
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>
 
 export const registerSchema = z
   .object({
@@ -146,6 +157,13 @@ export function presentAuthError(error: unknown): AuthErrorPresentation {
     return { fields: { email: 'Аккаунт с такой почтой уже существует.' } }
   if (error.code === 'ACCOUNT_BLOCKED')
     return { message: 'Доступ к аккаунту ограничен. Обратитесь в магазин.', fields }
+  if (error.code === 'INVALID_EMAIL_TOKEN')
+    return {
+      message: 'Ссылка недействительна или срок её действия истёк. Запросите новое письмо.',
+      fields,
+    }
+  if (error.code === 'MAIL_UNAVAILABLE')
+    return { message: 'Отправка писем пока недоступна. Попробуйте позже.', fields }
   if (error.code === 'RATE_LIMITED' || error.status === 429)
     return { message: 'Слишком много попыток. Подождите и попробуйте ещё раз.', fields }
   if (error.code === 'NETWORK_ERROR')

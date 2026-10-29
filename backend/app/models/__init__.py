@@ -10,6 +10,8 @@ from app.models.catalog import Product as Product
 from app.models.catalog import ProductImage as ProductImage
 from app.models.catalog import ProductStatus as ProductStatus
 from app.models.catalog import Sku as Sku
+from app.models.email_action import EmailAction as EmailAction
+from app.models.email_action import EmailActionPurpose as EmailActionPurpose
 from app.models.inventory import Inventory as Inventory
 from app.models.login_rate_limit import LoginRateLimit as LoginRateLimit
 from app.models.order import Order as Order

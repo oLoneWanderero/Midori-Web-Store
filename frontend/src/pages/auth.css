@@ -37,6 +37,9 @@
   display: grid;
   gap: var(--space-5);
 }
+.auth-email-confirmation {
+  margin-bottom: var(--space-6);
+}
 .auth-form__submit {
   width: 100%;
   margin-top: var(--space-2);

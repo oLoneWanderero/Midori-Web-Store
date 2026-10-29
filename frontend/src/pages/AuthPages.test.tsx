@@ -189,7 +189,7 @@ describe('auth pages', () => {
     expect(main.queryByText('Адрес уже используется.')).not.toBeInTheDocument()
   })
 
-  it('creates an account and links to login', async () => {
+  it('requests mailbox verification and links to resend', async () => {
     setup('/register')
     await screen.findByRole('heading', { level: 1, name: 'Регистрация' })
     const main = within(screen.getByRole('main'))
@@ -198,8 +198,11 @@ describe('auth pages', () => {
     await userEvent.type(main.getByLabelText('Пароль'), 'password1')
     await userEvent.type(main.getByLabelText('Повторите пароль'), 'password1')
     await userEvent.click(main.getByRole('button', { name: 'Создать аккаунт' }))
-    expect(await main.findByRole('heading', { name: 'Аккаунт создан' })).toBeVisible()
-    expect(main.getByRole('link', { name: 'Войти' })).toHaveAttribute('href', '/login')
+    expect(await main.findByRole('heading', { name: 'Проверьте почту' })).toBeVisible()
+    expect(main.getByRole('link', { name: 'Письмо не пришло' })).toHaveAttribute(
+      'href',
+      '/verify-email',
+    )
     await waitFor(() =>
       expect(
         vi

@@ -152,6 +152,9 @@ export function LoginPage() {
           </Button>
         </form>
         <p className="auth-card__switch">
+          <Link to="/forgot-password">Забыли пароль?</Link>
+        </p>
+        <p className="auth-card__switch">
           Нет аккаунта?{' '}
           <Link to="/register" state={registrationNavigation}>
             Зарегистрироваться

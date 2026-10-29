@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Callable, Iterator
+from email.message import EmailMessage
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,6 +16,7 @@ from sqlalchemy.engine import make_url
 
 from app.core.config import Settings, get_settings
 from app.db.session import Database
+from app.services.email_delivery import MailSender
 
 pytest_plugins = ("catalog_test_helpers", "admin_helpers")
 
@@ -39,6 +41,18 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         "LOGIN_ACCOUNT_LIMIT",
         "LOGIN_IP_LIMIT",
         "LOGIN_WINDOW_SECONDS",
+        "PUBLIC_SITE_URL",
+        "SMTP_ENABLED",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_USER",
+        "SMTP_PASSWORD",
+        "SMTP_TIMEOUT_SECONDS",
+        "EMAIL_VERIFICATION_HOURS",
+        "PASSWORD_RESET_MINUTES",
+        "EMAIL_COOLDOWN_SECONDS",
+        "EMAIL_IP_LIMIT",
+        "EMAIL_WINDOW_SECONDS",
         "GUEST_SESSION_COOKIE_NAME",
         "GUEST_SESSION_EXPIRE_HOURS",
         "ORDER_INITIAL_RESERVATION_HOURS",
@@ -61,6 +75,20 @@ def isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def mail_outbox() -> list[EmailMessage]:
+    return []
+
+
+@pytest.fixture
+def mail_sender(mail_outbox: list[EmailMessage]) -> MailSender:
+    class RecordingSender:
+        def send(self, message: EmailMessage) -> None:
+            mail_outbox.append(message)
+
+    return RecordingSender()
 
 
 @pytest.fixture

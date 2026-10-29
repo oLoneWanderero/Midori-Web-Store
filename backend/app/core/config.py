@@ -6,6 +6,7 @@ from ipaddress import IPv4Address, IPv6Address
 from pathlib import Path
 from typing import Literal
 
+from email_validator import EmailNotValidError, validate_email
 from pydantic import AnyHttpUrl, Field, IPvAnyAddress, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
@@ -34,6 +35,20 @@ class Settings(BaseSettings):
     login_account_limit: int = Field(default=5, ge=1, le=1000)
     login_ip_limit: int = Field(default=30, ge=1, le=10000)
     login_window_seconds: int = Field(default=900, ge=1, le=86400)
+    public_site_url: str = "http://127.0.0.1:5173"
+    smtp_enabled: bool = False
+    smtp_host: str = Field(
+        default="smtp.yandex.ru", min_length=1, max_length=253, pattern=r"^[a-zA-Z0-9.-]+$"
+    )
+    smtp_port: int = Field(default=465, ge=1, le=65535)
+    smtp_user: str = ""
+    smtp_password: SecretStr = Field(default=SecretStr(""), repr=False)
+    smtp_timeout_seconds: int = Field(default=10, ge=1, le=30)
+    email_verification_hours: int = Field(default=24, ge=1, le=72)
+    password_reset_minutes: int = Field(default=30, ge=5, le=120)
+    email_cooldown_seconds: int = Field(default=60, ge=1, le=3600)
+    email_ip_limit: int = Field(default=30, ge=1, le=1000)
+    email_window_seconds: int = Field(default=900, ge=60, le=86400)
     guest_session_cookie_name: str = "midori_guest_session"
     guest_session_expire_hours: int = Field(default=720, ge=1, le=8760)
     order_initial_reservation_hours: int = Field(default=24, ge=1, le=8760)
@@ -144,6 +159,49 @@ class Settings(BaseSettings):
     @property
     def docs_enabled(self) -> bool:
         return self.environment != "production"
+
+    @field_validator("public_site_url")
+    @classmethod
+    def validate_public_site_url(cls, value: str) -> str:
+        url = AnyHttpUrl(value)
+        if (
+            not url.host
+            or url.username is not None
+            or url.password is not None
+            or url.path not in (None, "/")
+            or url.query is not None
+            or url.fragment is not None
+        ):
+            raise ValueError(
+                "PUBLIC_SITE_URL must be an HTTP(S) origin without credentials or path"
+            )
+        return str(url).removesuffix("/")
+
+    @field_validator("smtp_user")
+    @classmethod
+    def validate_smtp_user(cls, value: str) -> str:
+        if not value.strip():
+            return ""
+        try:
+            result = validate_email(value.strip(), check_deliverability=False, allow_smtputf8=False)
+        except EmailNotValidError:
+            raise ValueError("SMTP_USER must be a complete email address") from None
+        assert result.ascii_email is not None
+        return result.ascii_email.lower()
+
+    @model_validator(mode="after")
+    def validate_mail_settings(self) -> Settings:
+        if self.smtp_enabled and (
+            not self.smtp_user or not self.smtp_password.get_secret_value().strip()
+        ):
+            raise ValueError("Enabled SMTP requires SMTP_USER and SMTP_PASSWORD")
+        if (
+            self.smtp_enabled
+            and self.environment == "production"
+            and not self.public_site_url.startswith("https://")
+        ):
+            raise ValueError("PUBLIC_SITE_URL must use HTTPS in production")
+        return self
 
 
 @lru_cache(maxsize=1)

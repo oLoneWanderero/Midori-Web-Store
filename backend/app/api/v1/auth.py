@@ -1,6 +1,6 @@
 """Cookie authentication endpoints; services commit before credentials are issued."""
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import AuthenticatedUser, DatabaseSession, SessionToken
@@ -13,8 +13,19 @@ from app.core.csrf import (
     single_cookie,
 )
 from app.core.errors import error_response_docs
-from app.schemas.auth import CurrentUserResponse, LoginRequest, LoginResponse, RegisterRequest
+from app.schemas.auth import (
+    CurrentUserResponse,
+    EmailRequest,
+    EmailTokenRequest,
+    LoginRequest,
+    LoginResponse,
+    PasswordResetRequest,
+    RegisterRequest,
+)
 from app.services import auth as service
+from app.services import email_actions
+from app.services.email_delivery import EmailSender, deliver_email
+from app.services.email_limits import consume_email_attempt
 from app.services.login_limits import consume_login_attempt
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -51,17 +62,114 @@ async def csrf(request: Request) -> Response:
     status_code=204,
     response_class=Response,
     operation_id="auth_register",
-    summary="Register a customer without signing in",
+    summary="Request mailbox verification before creating a customer",
     description=(
-        "CSRF protection is required. New and already registered addresses receive the same "
-        "empty response. Existing credentials and roles are never changed."
+        "CSRF protection is required. Stores a pending registration and sends a single-use "
+        "verification link after commit. No account or session is created until confirmation. "
+        "New and existing addresses receive the same empty response. "
+        "Existing accounts are unchanged. "
+        "Mail requests share IP quotas and an address cooldown. Delivery runs after the response; "
+        "use resend if the letter does not arrive."
     ),
-    responses={403: error_response_docs("CSRF protection failed")},
+    responses={
+        403: error_response_docs("CSRF protection failed"),
+        429: LOGIN_LIMIT_ERROR,
+        503: error_response_docs("SMTP is not configured"),
+    },
 )
-def register(data: RegisterRequest, session: DatabaseSession) -> Response:
-    service.register(
-        session, name=data.name, email=data.email, password=data.password.get_secret_value()
+def register(
+    data: RegisterRequest,
+    request: Request,
+    session: DatabaseSession,
+    sender: EmailSender,
+    background_tasks: BackgroundTasks,
+) -> Response:
+    settings = email_request_settings(request, session, data.email)
+    message = email_actions.request_registration(
+        session,
+        settings,
+        name=data.name,
+        email=data.email,
+        password=data.password.get_secret_value(),
     )
+    if message is not None:
+        background_tasks.add_task(deliver_email, sender, message)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+def email_request_settings(
+    request: Request, session: DatabaseSession, email: str | None = None
+) -> Settings:
+    settings: Settings = request.app.state.settings
+    consume_email_attempt(
+        session,
+        settings,
+        email=email,
+        client_ip=request.client.host if request.client else "unknown",
+    )
+    return settings
+
+
+@router.post(
+    "/email-verification/request",
+    status_code=204,
+    response_class=Response,
+    operation_id="auth_email_verification_request",
+    summary="Resend a pending registration link",
+    responses={429: LOGIN_LIMIT_ERROR, 503: error_response_docs("SMTP is not configured")},
+)
+def request_verification(
+    data: EmailRequest,
+    request: Request,
+    session: DatabaseSession,
+    sender: EmailSender,
+    background_tasks: BackgroundTasks,
+) -> Response:
+    settings = email_request_settings(request, session, data.email)
+    message = email_actions.resend_registration(session, settings, email=data.email)
+    if message is not None:
+        background_tasks.add_task(deliver_email, sender, message)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@router.post(
+    "/email-verification/confirm",
+    status_code=204,
+    response_class=Response,
+    operation_id="auth_email_verification_confirm",
+    summary="Confirm the mailbox and create a customer without signing in",
+    responses={
+        400: error_response_docs("The link is invalid, expired or already consumed"),
+        429: LOGIN_LIMIT_ERROR,
+    },
+)
+def confirm_verification(
+    data: EmailTokenRequest, request: Request, session: DatabaseSession
+) -> Response:
+    email_request_settings(request, session)
+    email_actions.verify_registration(session, data.token.get_secret_value())
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@router.post(
+    "/password-reset/request",
+    status_code=204,
+    response_class=Response,
+    operation_id="auth_password_reset_request",
+    summary="Send a recovery link without revealing whether an account exists",
+    responses={429: LOGIN_LIMIT_ERROR, 503: error_response_docs("SMTP is not configured")},
+)
+def request_password_reset(
+    data: EmailRequest,
+    request: Request,
+    session: DatabaseSession,
+    sender: EmailSender,
+    background_tasks: BackgroundTasks,
+) -> Response:
+    settings = email_request_settings(request, session, data.email)
+    message = email_actions.request_password_reset(session, settings, email=data.email)
+    if message is not None:
+        background_tasks.add_task(deliver_email, sender, message)
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
@@ -144,6 +252,27 @@ def logged_out_response(settings: Settings) -> Response:
     )
     rotate_security_context(response, settings, None)
     return response
+
+
+@router.post(
+    "/password-reset/confirm",
+    status_code=204,
+    response_class=Response,
+    operation_id="auth_password_reset_confirm",
+    summary="Set a new password, consume recovery links and revoke every account session",
+    responses={
+        400: error_response_docs("The link is invalid, expired or already consumed"),
+        429: LOGIN_LIMIT_ERROR,
+    },
+)
+def confirm_password_reset(
+    data: PasswordResetRequest, request: Request, session: DatabaseSession
+) -> Response:
+    settings = email_request_settings(request, session)
+    email_actions.reset_password(
+        session, token=data.token.get_secret_value(), password=data.password.get_secret_value()
+    )
+    return logged_out_response(settings)
 
 
 @router.post(

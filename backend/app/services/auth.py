@@ -4,7 +4,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
@@ -34,17 +33,6 @@ def token_digest(token: str | None) -> str | None:
         return hash_session_token(token)
     except ValueError:
         return None
-
-
-def register(session: Session, *, name: str, email: str, password: str) -> None:
-    password_hash = hash_password(password)
-    # The unique constraint resolves simultaneous registrations. A duplicate never changes data.
-    session.execute(
-        insert(User)
-        .values(name=name, email=email, password_hash=password_hash)
-        .on_conflict_do_nothing(index_elements=[User.email])
-    )
-    session.commit()
 
 
 def authenticate_for_login(session: Session, *, email: str, password: str) -> User:

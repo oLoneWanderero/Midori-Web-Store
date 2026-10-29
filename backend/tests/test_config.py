@@ -76,7 +76,8 @@ def test_future_dotenv_settings_are_ignored(
     settings = Settings()
     assert settings.port == 8001
     assert "secret-value" not in repr(settings)
-    assert "password" not in settings.model_dump_json()
+    assert "password" not in settings.model_dump().values()
+    assert "postgres_password" not in Settings.model_fields
 
 
 @pytest.mark.parametrize(
