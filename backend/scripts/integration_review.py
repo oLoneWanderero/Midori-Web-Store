@@ -193,7 +193,9 @@ def main() -> int:
             "VITE_INTEGRATION_SESSION_COOKIE_NAME": settings.session_cookie_name,
         }
         log = stack.enter_context((directory / "services.log").open("wb"))
-        flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+        flags = 0
+        if sys.platform == "win32":
+            flags = subprocess.CREATE_NO_WINDOW
         api = subprocess.Popen(
             [
                 sys.executable,

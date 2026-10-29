@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from migration_helpers import historical_tables, insert_historical_user
 from sqlalchemy import Numeric, inspect, select, text
 
 from app.core.passwords import hash_password
 from app.db.session import Database
-from app.models import Brand, Category, LoginRateLimit, User, UserSession
+from app.models import Brand, Category, LoginRateLimit, UserSession
 from app.schemas.catalog import ProductCreate, SkuCreate
 from app.services.catalog import create_product
 
@@ -29,13 +30,13 @@ def test_catalog_upgrade_and_downgrade_preserve_accounts_sessions_and_quotas(
         command.upgrade(config, PREVIOUS)
     now = datetime.now(UTC)
     with database.sessions.begin() as session:
-        user = User(name="Анна", email="anna@example.com", password_hash=hash_password("test-pass"))
-        session.add(user)
-        session.flush()
+        user_id = insert_historical_user(
+            session, name="Анна", email="anna@example.com", password_hash=hash_password("test-pass")
+        )
         session.add_all(
             [
                 UserSession(
-                    user_id=user.id, token_hash="a" * 64, expires_at=now + timedelta(days=1)
+                    user_id=user_id, token_hash="a" * 64, expires_at=now + timedelta(days=1)
                 ),
                 LoginRateLimit(
                     key_hash="b" * 64, attempts=2, expires_at=now + timedelta(minutes=15)
@@ -43,7 +44,7 @@ def test_catalog_upgrade_and_downgrade_preserve_accounts_sessions_and_quotas(
             ]
         )
     with database.engine.connect() as connection:
-        auth_tables = [User.__table__, UserSession.__table__, LoginRateLimit.__table__]
+        auth_tables = historical_tables(connection)
         before = [connection.execute(select(table)).all() for table in auth_tables]
         config.attributes["connection"] = connection
         connection.rollback()

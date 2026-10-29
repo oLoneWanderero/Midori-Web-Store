@@ -8,6 +8,7 @@ import {
   currentUserQueryKey,
   getCurrentUser,
   updateCurrentUser,
+  deleteCurrentUser,
 } from '../entities/user/model'
 import type { CurrentUser } from '../entities/user/model'
 import { logout, logoutAll } from '../features/auth/model'
@@ -20,6 +21,7 @@ import {
   markSignedOutTransition,
 } from '../features/auth/session-cache'
 import { presentProfileError, profileSchema } from '../features/profile/model'
+import { DeleteAccountDialog } from '../features/profile/DeleteAccountDialog'
 import type { ProfileField, ProfileValues } from '../features/profile/model'
 import { ApiError } from '../shared/api'
 import { Breadcrumbs, Button, EmptyState, ErrorState, Input, LoadingState } from '../shared/ui'
@@ -164,17 +166,23 @@ export function ProfilePage() {
   const currentUser = useQuery(currentUserQuery)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const [deleting, setDeleting] = useState(false)
 
-  const finish = async () => {
+  const finish = async (accountDeleted = false) => {
     await cancelSessionQueries(queryClient)
     markSignedOutTransition(queryClient)
-    navigate('/login', { replace: true, state: { returnTo: '/profile', reason: 'signed-out' } })
+    const state = {
+      returnTo: '/profile',
+      reason: 'signed-out',
+      ...(accountDeleted ? { accountDeleted: true } : {}),
+    }
+    navigate('/login', { replace: true, state })
     clearAuthenticatedSession(queryClient)
     const cartLoaded = await loadGuestCart(queryClient)
     if (!cartLoaded)
       navigate('/login', {
         replace: true,
-        state: { returnTo: '/profile', reason: 'signed-out', guestCartUnavailable: true },
+        state: { ...state, guestCartUnavailable: true },
       })
   }
   const reconcile = async () => {
@@ -190,16 +198,23 @@ export function ProfilePage() {
   const logoutMutation = useMutation({
     mutationFn: logout,
     onMutate: () => beginSessionTransition(queryClient),
-    onSuccess: finish,
+    onSuccess: () => finish(),
     onError: reconcile,
   })
   const logoutAllMutation = useMutation({
     mutationFn: logoutAll,
     onMutate: () => beginSessionTransition(queryClient),
-    onSuccess: finish,
+    onSuccess: () => finish(),
     onError: reconcile,
   })
-  const busy = logoutMutation.isPending || logoutAllMutation.isPending
+  const deleteMutation = useMutation({
+    mutationFn: deleteCurrentUser,
+    gcTime: 0,
+    onMutate: () => beginSessionTransition(queryClient),
+    onSuccess: () => finish(true),
+    onError: reconcile,
+  })
+  const busy = logoutMutation.isPending || logoutAllMutation.isPending || deleteMutation.isPending
   const error = logoutMutation.error ?? logoutAllMutation.error
 
   if (currentUser.isPending)
@@ -277,7 +292,7 @@ export function ProfilePage() {
           <Button
             variant="secondary"
             loading={logoutMutation.isPending}
-            disabled={logoutAllMutation.isPending}
+            disabled={logoutAllMutation.isPending || deleteMutation.isPending}
             onClick={() => logoutMutation.mutate()}
           >
             Выйти
@@ -285,7 +300,7 @@ export function ProfilePage() {
           <Button
             variant="secondary"
             loading={logoutAllMutation.isPending}
-            disabled={logoutMutation.isPending}
+            disabled={logoutMutation.isPending || deleteMutation.isPending}
             onClick={() => logoutAllMutation.mutate()}
           >
             Выйти на всех устройствах
@@ -297,6 +312,28 @@ export function ProfilePage() {
           </p>
         )}
       </section>
+      <section className="profile-card profile-deletion" aria-labelledby="profile-deletion-title">
+        <h2 id="profile-deletion-title">Удаление аккаунта</h2>
+        <p>
+          Аккаунт нельзя будет восстановить. Новый аккаунт с той же почтой не получит доступ к
+          прежним заказам.
+        </p>
+        <Button variant="danger" disabled={busy} onClick={() => setDeleting(true)}>
+          Удалить аккаунт
+        </Button>
+      </section>
+      {deleting && (
+        <DeleteAccountDialog
+          busy={deleteMutation.isPending}
+          error={deleteMutation.error}
+          onCancel={() => {
+            if (deleteMutation.isPending) return
+            deleteMutation.reset()
+            setDeleting(false)
+          }}
+          onConfirm={(password) => deleteMutation.mutateAsync(password)}
+        />
+      )}
     </div>
   )
 }

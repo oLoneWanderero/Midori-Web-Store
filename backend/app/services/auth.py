@@ -51,6 +51,7 @@ def authenticate_for_login(session: Session, *, email: str, password: str) -> Us
     )
     if (
         user is None
+        or user.deleted_at is not None
         or user.email != email
         or (user.password_hash != saved_hash and not verify_password(password, user.password_hash))
     ):
@@ -112,7 +113,7 @@ def current_user(session: Session, token: str | None, *, lock: bool = False) -> 
     if lock:
         query = query.with_for_update()
     user = session.scalar(query.execution_options(populate_existing=True))
-    if user is None:
+    if user is None or user.deleted_at is not None:
         raise auth_required()
     if lock:
         # Re-read after waiting for another session operation; an earlier lookup can be stale.

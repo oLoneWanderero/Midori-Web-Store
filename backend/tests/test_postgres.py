@@ -35,7 +35,7 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         command.upgrade(config, "head")
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0010_email_actions"
+            == "0011_account_deletion"
         )
         assert set(inspect(connection).get_table_names()) == {
             "alembic_version",
@@ -70,7 +70,7 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         command.upgrade(config, "head")
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0010_email_actions"
+            == "0011_account_deletion"
         )
 
 
@@ -175,11 +175,11 @@ def test_migration_command_uses_environment_and_exits_cleanly(
     url = database_settings.database_url.get_secret_value()
     environment["DATABASE_URL"] = url
     for arguments, expected_revision in (
-        (["upgrade", "head"], "0010_email_actions"),
-        (["check"], "0010_email_actions"),
-        (["current"], "0010_email_actions"),
-        (["downgrade", "-1"], "0009_stock_movements"),
-        (["upgrade", "head"], "0010_email_actions"),
+        (["upgrade", "head"], "0011_account_deletion"),
+        (["check"], "0011_account_deletion"),
+        (["current"], "0011_account_deletion"),
+        (["downgrade", "-1"], "0010_email_actions"),
+        (["upgrade", "head"], "0011_account_deletion"),
     ):
         result = subprocess.run(
             [sys.executable, "-m", "app.management.migrate", *arguments],

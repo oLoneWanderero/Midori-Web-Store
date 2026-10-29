@@ -2,12 +2,15 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.dependencies import AuthenticatedUser, DatabaseSession, SessionToken, require_user
+from app.api.v1.auth import LOGIN_LIMIT_ERROR, logged_out_response
 from app.core.errors import error_response_docs
 from app.schemas.auth import CurrentUserResponse
-from app.schemas.profile import ProfileUpdateRequest
+from app.schemas.profile import ProfileDeleteRequest, ProfileUpdateRequest
+from app.services.account_deletion import delete_account
+from app.services.login_limits import consume_login_attempt
 from app.services.profile import update_profile
 
 router = APIRouter(prefix="/me", tags=["Profile"], dependencies=[Depends(require_user)])
@@ -56,3 +59,41 @@ def patch_profile(
         email=data.email,
     )
     return CurrentUserResponse.model_validate(user)
+
+
+@router.delete(
+    "",
+    status_code=204,
+    response_class=Response,
+    operation_id="profile_delete",
+    summary="Permanently remove the current account after verifying its password",
+    description=(
+        "Requires a valid session, CSRF protection and the current password. Anonymizes the "
+        "account and deletes its cart, sessions and email links atomically. Orders and audit "
+        "snapshots remain with the store. The email can be registered again, without access "
+        "to the old account's history. The last active administrator cannot be deleted. "
+        "Password verification shares the account and peer-IP login quotas."
+    ),
+    responses={
+        **ACCESS_ERRORS,
+        400: error_response_docs("The current password is incorrect"),
+        409: error_response_docs("The last administrator or a concurrently changed account"),
+        429: LOGIN_LIMIT_ERROR,
+    },
+)
+def remove_profile(
+    data: ProfileDeleteRequest,
+    request: Request,
+    user: AuthenticatedUser,
+    token: SessionToken,
+    session: DatabaseSession,
+) -> Response:
+    settings = request.app.state.settings
+    consume_login_attempt(
+        session,
+        settings,
+        email=user.email,
+        client_ip=request.client.host if request.client else "unknown",
+    )
+    delete_account(session, token, password=data.password.get_secret_value())
+    return logged_out_response(settings)

@@ -101,7 +101,9 @@ export function LoginPage() {
         )}
         {navigation.reason === 'signed-out' && (
           <p className="auth-card__notice" role="status">
-            Вы вышли из аккаунта.
+            {navigation.accountDeleted
+              ? 'Аккаунт удалён. Все сеансы входа завершены.'
+              : 'Вы вышли из аккаунта.'}
           </p>
         )}
         {navigation.guestCartUnavailable && (

@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from migration_helpers import historical_tables, insert_historical_user
 from sqlalchemy import func, inspect, select, text
 
 from app.core.passwords import hash_password
 from app.db.session import Database
-from app.models import Base, Cart, CartItem, LoginRateLimit, Sku, User, UserSession
+from app.models import Cart, CartItem, LoginRateLimit, Sku, UserSession
 from app.services.catalog_seed import seed_catalog
 
 pytestmark = pytest.mark.postgres
@@ -28,13 +29,13 @@ def test_cart_upgrade_downgrade_and_reupgrade_preserve_existing_data(database: D
         seed_catalog(session)
     now = datetime.now(UTC)
     with database.sessions.begin() as session:
-        user = User(name="Анна", email="anna@example.com", password_hash=hash_password("test-pass"))
-        session.add(user)
-        session.flush()
+        user_id = insert_historical_user(
+            session, name="Анна", email="anna@example.com", password_hash=hash_password("test-pass")
+        )
         session.add_all(
             [
                 UserSession(
-                    user_id=user.id, token_hash="a" * 64, expires_at=now + timedelta(days=1)
+                    user_id=user_id, token_hash="a" * 64, expires_at=now + timedelta(days=1)
                 ),
                 LoginRateLimit(
                     key_hash="b" * 64, attempts=2, expires_at=now + timedelta(minutes=15)
@@ -43,9 +44,7 @@ def test_cart_upgrade_downgrade_and_reupgrade_preserve_existing_data(database: D
         )
     with database.engine.connect() as connection:
         original_tables = [
-            table
-            for table in Base.metadata.sorted_tables
-            if table.name in inspect(connection).get_table_names() and table.name not in CART_TABLES
+            table for table in historical_tables(connection) if table.name not in CART_TABLES
         ]
         before = [
             connection.execute(select(table).order_by(*table.primary_key)).all()
@@ -65,7 +64,7 @@ def test_cart_upgrade_downgrade_and_reupgrade_preserve_existing_data(database: D
     with database.sessions.begin() as session:
         sku_id = session.scalar(select(Sku.id).order_by(Sku.id).limit(1))
         assert sku_id is not None
-        session.add(Cart(user_id=user.id, items=[CartItem(sku_id=sku_id, quantity=2)]))
+        session.add(Cart(user_id=user_id, items=[CartItem(sku_id=sku_id, quantity=2)]))
     with database.engine.connect() as connection:
         config.attributes["connection"] = connection
         command.downgrade(config, PREVIOUS)

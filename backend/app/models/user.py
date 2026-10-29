@@ -39,6 +39,9 @@ class User(Base):
             r"\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$'",
             name="password_hash",
         ),
+        CheckConstraint(
+            "deleted_at IS NULL OR (is_blocked AND role = 'CUSTOMER')", name="deleted_account"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -53,6 +56,7 @@ class User(Base):
         server_default=UserRole.CUSTOMER.value,
     )
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

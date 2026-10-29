@@ -18,6 +18,26 @@ export const profileSchema = z.object({
 export type ProfileValues = z.infer<typeof profileSchema>
 export type ProfileField = keyof ProfileValues
 
+export const deleteAccountSchema = z.object({
+  password: z.string().min(8, 'Введите текущий пароль.').max(128, 'Пароль слишком длинный.'),
+})
+
+export function presentAccountDeletionError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'INVALID_PASSWORD') return 'Текущий пароль указан неверно.'
+    if (error.code === 'LAST_ADMIN')
+      return 'Нельзя удалить последнего администратора. Сначала назначьте другого администратора.'
+    if (error.code === 'ACCOUNT_CHANGED')
+      return 'Данные аккаунта изменились. Обновите страницу и попробуйте ещё раз.'
+    if (error.code === 'RATE_LIMITED') return 'Слишком много попыток. Попробуйте позже.'
+    if (error.code === 'CSRF_REQUIRED' || error.code === 'CSRF_INVALID')
+      return 'Обновите страницу и повторите удаление.'
+    if (error.code === 'NETWORK_ERROR')
+      return 'Не удалось подтвердить удаление. Проверьте соединение и обновите страницу перед повторной попыткой.'
+  }
+  return 'Не удалось удалить аккаунт. Попробуйте ещё раз.'
+}
+
 type ProfileErrorPresentation = { message?: string; fields: Partial<Record<ProfileField, string>> }
 
 function record(value: unknown): value is Record<string, unknown> {

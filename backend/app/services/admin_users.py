@@ -13,7 +13,7 @@ from app.services.staff_catalog_common import conflict, missing, page_rows, staf
 def list_users(session: Session, filters: AdminUserQuery) -> StaffPage[AdminUserResponse]:
     query = select(
         User.id, User.name, User.email, User.role, User.is_blocked, User.created_at, User.updated_at
-    )
+    ).where(User.deleted_at.is_(None))
     if filters.q:
         query = query.where(
             or_(
@@ -47,7 +47,7 @@ def lock_target(session: Session, token: str | None, user_id: int) -> User:
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if user is None:
+    if user is None or user.deleted_at is not None:
         raise missing("USER_NOT_FOUND")
     return user
 
@@ -58,7 +58,12 @@ def protect_last_admin(session: Session, user: User) -> None:
         return
     other_id = session.scalar(
         select(User.id)
-        .where(User.role == UserRole.ADMIN, User.is_blocked.is_(False), User.id != user.id)
+        .where(
+            User.role == UserRole.ADMIN,
+            User.is_blocked.is_(False),
+            User.deleted_at.is_(None),
+            User.id != user.id,
+        )
         .limit(1)
     )
     if other_id is None:

@@ -21,7 +21,7 @@ def set_user_blocked(session: Session, user_id: int, *, is_blocked: bool) -> Use
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    if user is None:
+    if user is None or user.deleted_at is not None:
         raise ApiError(404, "NOT_FOUND", "Запрашиваемый ресурс не найден.")
 
     try:
