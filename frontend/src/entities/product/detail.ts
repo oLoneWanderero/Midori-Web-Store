@@ -1,12 +1,33 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
-import type { components } from '../../shared/api/generated/schema'
-
+import { countryName } from '../../shared/lib/countries'
 export const productSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-export type NetUnit = components['schemas']['NetUnit']
-export type ProductImage = components['schemas']['ProductImageResponse']
-export type ProductSku = components['schemas']['ProductSkuResponse']
-export type ProductDetail = components['schemas']['ProductDetailResponse']
+export type NetUnit = 'G' | 'KG' | 'ML' | 'L' | 'PCS'
+export type ProductImage = { id: number; url: string; alt: string; is_primary: boolean }
+export type ProductSku = {
+  id: number
+  sku: string
+  net_quantity: string
+  net_unit: NetUnit
+  price: string
+  available: boolean
+  max_quantity: number
+  is_active: boolean
+}
+export type ProductDetail = {
+  id: number
+  slug: string
+  name: string
+  brand: string
+  country: string
+  manufacturer: string
+  description: string
+  ingredients: string
+  category: { slug: string; name: string }
+  images: ProductImage[]
+  sku: ProductSku
+  characteristics: { label: string; value: string }[]
+}
 
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -84,6 +105,11 @@ export function parseProductDetail(value: unknown): ProductDetail {
     !units.has(item.net_unit as NetUnit) ||
     !money(item.price) ||
     typeof item.available !== 'boolean' ||
+    typeof item.max_quantity !== 'number' ||
+    !Number.isSafeInteger(item.max_quantity) ||
+    item.max_quantity < 0 ||
+    item.max_quantity > 99 ||
+    item.available !== item.max_quantity > 0 ||
     typeof item.is_active !== 'boolean'
   )
     return invalid()
@@ -94,6 +120,7 @@ export function parseProductDetail(value: unknown): ProductDetail {
     net_unit: item.net_unit as NetUnit,
     price: item.price,
     available: item.available,
+    max_quantity: item.max_quantity,
     is_active: item.is_active,
   }
 
@@ -110,7 +137,7 @@ export function parseProductDetail(value: unknown): ProductDetail {
     slug: value.slug,
     name: value.name,
     brand: value.brand,
-    country: value.country,
+    country: countryName(value.country),
     manufacturer: value.manufacturer,
     description: value.description,
     ingredients: value.ingredients,
@@ -124,6 +151,9 @@ export function parseProductDetail(value: unknown): ProductDetail {
 export const productDetailQuery = (slug: string) =>
   queryOptions({
     queryKey: ['products', 'detail', slug],
-    queryFn: async ({ signal }) =>
-      parseProductDetail(await api.request(`/products/${slug}`, { signal })),
+    queryFn: async ({ signal }) => {
+      if (!productSlugPattern.test(slug))
+        throw new ApiError('PRODUCT_NOT_FOUND', 'Товар не найден.', 404)
+      return parseProductDetail(await api.request(`/products/${slug}`, { signal }))
+    },
   })

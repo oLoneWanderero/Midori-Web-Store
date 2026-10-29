@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -65,6 +65,62 @@ describe('cart flow', () => {
   afterEach(() => {
     document.cookie = 'csrf_token=; Max-Age=0; Path=/'
     vi.unstubAllGlobals()
+  })
+
+  it('subtracts items already in the cart from the product purchase limit', async () => {
+    const product = productFixtures[1]!
+    setup(`/products/${product.slug}`)
+    await screen.findByRole('heading', { level: 1, name: product.name })
+    const quantity = screen.getByLabelText('Количество')
+    const add = screen.getByRole('button', { name: 'Добавить в корзину' })
+    await waitFor(() => expect(add).toBeEnabled())
+    expect(quantity).toHaveAttribute('max', '5')
+    fireEvent.change(quantity, { target: { value: '3' } })
+    await userEvent.click(add)
+    await within(screen.getByRole('banner')).findByRole('link', { name: 'Корзина, 3 товара' })
+    expect(quantity).toHaveValue(2)
+    expect(quantity).toHaveAttribute('max', '2')
+    expect(screen.getByRole('button', { name: 'Увеличить количество' })).toBeDisabled()
+    await waitFor(() => expect(add).toBeEnabled())
+    await userEvent.click(add)
+    expect(await screen.findByText('Всё доступное количество уже в корзине.')).toBeVisible()
+    expect(quantity).toBeDisabled()
+    expect(add).toBeDisabled()
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 5 товаров' }),
+    ).toBeVisible()
+  })
+
+  it('refreshes the product limit when stock changes before adding to the cart', async () => {
+    const product = productFixtures[1]!
+    let stockChanged = false
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const path = new URL(input.toString()).pathname
+      if (path.endsWith('/cart/items') && init?.method === 'POST') {
+        stockChanged = true
+        return Response.json(
+          { error: { code: 'QUANTITY_CONFLICT', message: 'Количество изменилось.' } },
+          { status: 409 },
+        )
+      }
+      const response = await transport(input, init)
+      if (stockChanged && path.endsWith(`/products/${product.slug}`)) {
+        const detail = (await response.json()) as { sku: Record<string, unknown> }
+        return Response.json({ ...detail, sku: { ...detail.sku, max_quantity: 1 } })
+      }
+      return response
+    })
+    setup(`/products/${product.slug}`)
+    await screen.findByRole('heading', { level: 1, name: product.name })
+    const add = screen.getByRole('button', { name: 'Добавить в корзину' })
+    await waitFor(() => expect(add).toBeEnabled())
+    const quantity = screen.getByLabelText('Количество')
+    fireEvent.change(quantity, { target: { value: '3' } })
+    await userEvent.click(add)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Количество или наличие изменилось.')
+    await waitFor(() => expect(quantity).toHaveAttribute('max', '1'))
+    expect(quantity).toHaveValue(1)
+    expect(screen.getByRole('button', { name: 'Увеличить количество' })).toBeDisabled()
   })
 
   it('adds a chosen quantity, updates the header count, opens the cart, and removes the item', async () => {

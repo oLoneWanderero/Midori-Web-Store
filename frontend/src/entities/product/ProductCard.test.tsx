@@ -33,7 +33,7 @@ describe('ProductCard', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: `Открыть товар «${product.name}»` })).toHaveAttribute(
       'href',
-      `/products/${product.slug}`,
+      `/products/${product.id}`,
     )
   })
 

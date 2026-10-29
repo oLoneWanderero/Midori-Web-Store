@@ -20,6 +20,10 @@ export type CategoryFormValues = z.infer<typeof categoryFormSchema>
 export type BrandFormValues = z.infer<typeof brandFormSchema>
 
 export function managementError(error: unknown) {
+  if (error instanceof ApiError && error.code === 'CATEGORY_DELETE_DEPENDENCY_CONFLICT')
+    return 'Сначала удалите или перенесите все товары и подразделы этой категории, включая архивные.'
+  if (error instanceof ApiError && error.code === 'BRAND_DELETE_DEPENDENCY_CONFLICT')
+    return 'Сначала удалите или перенесите все товары этого бренда, включая архивные.'
   if (error instanceof ApiError && error.code === 'SLUG_CONFLICT')
     return 'Такой адрес уже используется.'
   if (error instanceof ApiError && error.code === 'CATEGORY_DEPENDENCY_CONFLICT')

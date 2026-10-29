@@ -56,15 +56,24 @@ describe('catalog navigation', () => {
       signal: expect.any(AbortSignal),
     })
     const crumbs = within(screen.getByRole('navigation', { name: 'Хлебные крошки' }))
+    const nav = within(screen.getByRole('navigation', { name: 'Категории каталога' }))
+    expect(nav.getByRole('link', { name: 'Очищение' })).toBeVisible()
+    expect(nav.getByRole('button', { name: 'Подкатегории: Уход и красота' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
     expect(crumbs.getByText('Очищение')).toHaveAttribute('aria-current', 'page')
     await userEvent.click(crumbs.getByRole('link', { name: 'Уход за лицом' }))
     expect(router.state.location.pathname).toBe('/catalog/face')
     expect(screen.getByRole('main')).toHaveFocus()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Уход за лицом')
+    await userEvent.click(nav.getByRole('button', { name: 'Подкатегории: Уход и красота' }))
+    expect(nav.queryByRole('link', { name: 'Очищение' })).not.toBeInTheDocument()
     await act(async () => {
       await router.navigate(-1)
     })
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Очищение')
+    expect(nav.getByRole('link', { name: 'Очищение' })).toHaveAttribute('aria-current', 'page')
     expect(
       vi.mocked(fetch).mock.calls.filter(([input]) => input.toString().endsWith('/categories')),
     ).toHaveLength(1)
@@ -78,7 +87,50 @@ describe('catalog navigation', () => {
       'aria-current',
       'page',
     )
-    expect(screen.getByRole('heading', { name: 'Подкатегории' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Подкатегории' })).not.toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Уход за лицом' })).toBeVisible()
+  })
+
+  it('expands categories without navigating and keeps parent links with the current filters', async () => {
+    const router = renderCatalog('/catalog?brand=aki&sort=price_desc&page=2')
+    const nav = within(await screen.findByRole('navigation', { name: 'Категории каталога' }))
+    const toggle = nav.getByRole('button', { name: 'Подкатегории: Уход и красота' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(nav.queryByRole('link', { name: 'Уход за лицом' })).not.toBeInTheDocument()
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(nav.getByRole('link', { name: 'Уход за лицом' })).toBeVisible()
+    expect(router.state.location.search).toBe('?brand=aki&sort=price_desc&page=2')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    const parent = nav.getByRole('link', { name: 'Уход и красота' })
+    expect(parent).toHaveAttribute('href', '/catalog/care?brand=aki&sort=price_desc')
+    await userEvent.click(parent)
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      '/catalog/care?brand=aki&sort=price_desc',
+    )
+    expect(nav.getByRole('link', { name: 'Уход за лицом' })).toBeVisible()
+    expect(
+      nav.queryByRole('button', { name: 'Подкатегории: Уход за телом' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('supports keyboard expansion in the category drawer and closes it only on navigation', async () => {
+    renderCatalog()
+    await screen.findByRole('navigation', { name: 'Категории каталога' })
+    await userEvent.click(screen.getByRole('button', { name: 'Категории' }))
+    const drawer = screen.getByRole('dialog', { name: 'Категории' })
+    const nav = within(drawer)
+    const toggle = nav.getByRole('button', { name: 'Подкатегории: Уход и красота' })
+    toggle.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(drawer).toBeVisible()
+    await userEvent.keyboard(' ')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(nav.getByRole('link', { name: 'Уход и красота' }))
+    expect(screen.queryByRole('dialog', { name: 'Категории' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Уход и красота' })).toBeVisible()
   })
 
   it('shows a missing category only after receiving a valid category list', async () => {

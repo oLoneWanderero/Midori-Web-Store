@@ -43,9 +43,11 @@ def get_products(
     operation_id="products_filters",
     summary="List public catalog filter options",
     description=(
-        "Returns unique brands and countries used by the entire visible catalog, including "
+        "Returns unique brands, countries and exact price limits for the entire visible catalog, "
+        "including "
         "out-of-stock products. Query filters and pagination do not narrow these dictionaries. "
-        "Options are ordered by label, then value. Empty catalogs return empty lists. "
+        "Options are ordered by label, then value. "
+        "Empty catalogs return empty lists and a null price range. "
         "No authentication or CSRF token is required."
     ),
 )
@@ -57,12 +59,14 @@ def get_filters(session: DatabaseSession) -> ProductFiltersResponse:
     "/{slug}",
     response_model=ProductDetailResponse,
     operation_id="products_detail",
-    summary="Get a public product and its sale unit",
+    summary="Get a public product by ID or a legacy slug",
     description=(
+        "Accepts a positive product ID; existing text slugs remain supported. "
         "Returns a published product with active category ancestors, brand and SKU. "
         "Unknown, hidden and incomplete cards return the same 404 response. "
         "Price and package quantity are exact decimal strings. Availability accounts for "
-        "reserved stock; exact inventory quantities and barcode are never returned. "
+        "reserved stock; max_quantity is the available purchase limit, capped at 99. "
+        "Physical stock, reserved quantities and barcode are never returned. "
         "Images are ordered by primary flag, position and id; no images means an empty list. "
         "No authentication or CSRF token is required."
     ),

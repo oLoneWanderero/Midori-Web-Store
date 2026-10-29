@@ -6,7 +6,7 @@ from sqlalchemy import Select, String, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
-from app.models import Brand, Category, Inventory, Product, ProductImage, ProductStatus, Sku
+from app.models import Brand, Category, Product, ProductImage, ProductStatus, Sku
 from app.schemas.staff_catalog import (
     StaffCatalogOptions,
     StaffPage,
@@ -16,6 +16,7 @@ from app.schemas.staff_catalog import (
     StaffProductSummary,
 )
 from app.services.categories import public_category_ids
+from app.services.product_drafts import create_product_draft
 from app.services.staff_catalog_common import (
     conflict,
     lock_product,
@@ -28,7 +29,6 @@ from app.services.staff_catalog_common import (
 
 PRODUCT_FIELDS = (
     "name",
-    "slug",
     "description",
     "category_id",
     "brand_id",
@@ -197,12 +197,7 @@ def ensure_editable(product: Product) -> None:
 
 def ensure_publishable(session: Session, product: Product, sku: Sku) -> None:
     lock_references(session, product.brand_id, product.category_id)
-    has_image = session.scalar(
-        select(ProductImage.id)
-        .where(ProductImage.product_id == product.id, ProductImage.is_primary.is_(True))
-        .limit(1)
-    )
-    if not sku.is_active or not product.description.strip() or has_image is None:
+    if not sku.is_active or not product.description.strip():
         raise conflict("PUBLISH_REQUIREMENTS")
 
 
@@ -216,16 +211,8 @@ def save_product(
         lock_staff(session, token)
         if product_id is None:
             lock_references(session, data.brand_id, data.category_id, require_active=False)
-            product = Product(
-                **{name: getattr(data, name) for name in PRODUCT_FIELDS},
-                characteristics=data.characteristics,
-                status=ProductStatus.DRAFT,
-            )
-            sku = Sku(**data.sku.model_dump(), is_active=True)
-            product.sku = sku
-            session.add(product)
-            session.flush()
-            session.add(Inventory(sku_id=sku.id, on_hand=0, reserved=0))
+            product = create_product_draft(session, data)
+            sku = product.sku
         else:
             product, sku = lock_product(session, product_id)
             ensure_editable(product)
@@ -240,7 +227,7 @@ def save_product(
                 setattr(product, name, getattr(data, name))
             if "characteristics" in data.model_fields_set:
                 product.characteristics = data.characteristics
-            for name, value in data.sku.model_dump().items():
+            for name, value in data.sku.model_dump(exclude_unset=True).items():
                 setattr(sku, name, value)
             product.updated_at = func.clock_timestamp()
         session.flush()
@@ -273,4 +260,23 @@ def change_product_state(
         product.updated_at = func.clock_timestamp()
         session.flush()
         response = read_product(session, product.id)
+    return response
+
+
+def restore_product(session: Session, token: str | None, product_id: int) -> StaffProductResponse:
+    with staff_change(session):
+        lock_staff(session, token)
+        product, sku = lock_product(session, product_id)
+        if product.status is not ProductStatus.ARCHIVED:
+            raise conflict("PRODUCT_STATE_CONFLICT")
+        if not lock_references(
+            session, product.brand_id, product.category_id, existing=product, require_active=False
+        ):
+            raise conflict("PRODUCT_RESTORE_REFERENCE_CONFLICT")
+        product.status = ProductStatus.DRAFT
+        product.published_at = None
+        product.updated_at = func.clock_timestamp()
+        sku.is_active = True
+        session.flush()
+        response = read_product(session, product_id)
     return response

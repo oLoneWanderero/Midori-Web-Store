@@ -1,6 +1,7 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ProductSku } from '../../entities/product/detail'
-import { addCartItem } from '../../entities/cart/model'
+import { addCartItem, cartQuery } from '../../entities/cart/model'
 import { useCartMutation } from '../cart/useCartMutation'
 import { ApiError } from '../../shared/api'
 import { Button } from '../../shared/ui'
@@ -12,21 +13,35 @@ const currency = new Intl.NumberFormat('ru-RU', {
 })
 
 export function ProductPurchasePanel({ sku }: { sku: ProductSku }) {
-  const [quantity, setQuantity] = useState(1)
-  const quantityEnabled = sku.is_active && sku.available
+  const queryClient = useQueryClient()
+  const cart = useQuery(cartQuery)
+  const [selectedQuantity, setQuantity] = useState(1)
+  const inCart = cart.data?.items.find((item) => item.sku_id === sku.id)?.quantity ?? 0
+  const maxQuantity = Math.max(0, sku.max_quantity - inCart)
+  const quantity = Math.min(selectedQuantity, Math.max(1, maxQuantity))
+  const stockAvailable = sku.is_active && sku.available
+  const quantityEnabled = stockAvailable && maxQuantity > 0 && Boolean(cart.data)
   const availability = !sku.is_active
     ? 'Товар недоступен'
     : sku.available
       ? 'В наличии'
       : 'Нет в наличии'
-  const add = useCartMutation((_variables, signal) => addCartItem(sku.id, quantity, signal))
+  const add = useCartMutation((amount: number, signal) => addCartItem(sku.id, amount, signal))
   const quantityConflict = add.error instanceof ApiError && add.error.status === 409
   const networkFailure = add.error instanceof ApiError && add.error.code === 'NETWORK_ERROR'
   const quantityControlsEnabled = quantityEnabled && !add.isPending
   const updateQuantity = (value: number) => {
-    if (Number.isInteger(value) && value >= 1 && value <= 99) {
+    if (Number.isInteger(value)) {
       add.reset()
-      setQuantity(value)
+      setQuantity(Math.max(1, Math.min(value, maxQuantity)))
+    }
+  }
+  const addToCart = async () => {
+    try {
+      await add.mutateAsync(quantity)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409)
+        void queryClient.invalidateQueries({ queryKey: ['products', 'detail'] })
     }
   }
 
@@ -40,7 +55,7 @@ export function ProductPurchasePanel({ sku }: { sku: ProductSku }) {
           {currency.format(Number(sku.price))}
         </p>
         <p
-          className={`product-availability ${quantityEnabled ? 'product-availability--available' : ''}`}
+          className={`product-availability ${stockAvailable ? 'product-availability--available' : ''}`}
         >
           <span aria-hidden="true" />
           {availability}
@@ -69,7 +84,7 @@ export function ProductPurchasePanel({ sku }: { sku: ProductSku }) {
               className="ui-control"
               type="number"
               min="1"
-              max="99"
+              max={Math.max(1, maxQuantity)}
               step="1"
               inputMode="numeric"
               value={quantity}
@@ -79,7 +94,7 @@ export function ProductPurchasePanel({ sku }: { sku: ProductSku }) {
             <Button
               variant="secondary"
               aria-label="Увеличить количество"
-              disabled={!quantityControlsEnabled || quantity === 99}
+              disabled={!quantityControlsEnabled || quantity >= maxQuantity}
               onClick={() => updateQuantity(quantity + 1)}
             >
               +
@@ -90,11 +105,14 @@ export function ProductPurchasePanel({ sku }: { sku: ProductSku }) {
           className="product-purchase__submit"
           loading={add.isPending}
           disabled={!quantityEnabled}
-          onClick={() => add.mutate()}
+          onClick={() => void addToCart()}
         >
           Добавить в корзину
         </Button>
       </div>
+      {stockAvailable && cart.data && maxQuantity === 0 && (
+        <p className="product-purchase__feedback">Всё доступное количество уже в корзине.</p>
+      )}
       {add.isSuccess && (
         <p className="product-purchase__feedback" role="status">
           Товар добавлен в корзину.

@@ -28,10 +28,12 @@ from app.schemas.staff_inventory import StaffInventoryResponse
 from app.schemas.staff_order import StaffOrderCommand, StaffOrderResponse
 from app.services import (
     cart,
+    product_drafts,
     product_images,
     staff_brands,
     staff_inventory,
     staff_orders,
+    staff_product_deletion,
     staff_products,
 )
 
@@ -71,6 +73,27 @@ def other_actor(ctx: CatalogContext) -> str:
     ).token
 
 
+def test_parallel_creation_retries_a_shared_generated_article(
+    staff_catalog: CatalogContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx = staff_catalog
+    token = other_actor(ctx)
+    codes = iter(["MID-111111", "MID-111111", "MID-222222"])
+    monkeypatch.setattr(product_drafts, "generate_article", lambda: next(codes))
+
+    def create(actor: str) -> StaffProductResponse:
+        with ctx.database.sessions() as session:
+            return staff_products.save_product(
+                session, actor, StaffProductInput.model_validate(ctx.input())
+            )
+
+    results = compete(ctx, lambda: create(ctx.actor.token), lambda: create(token), "brands")
+    products = [result for result in results if isinstance(result, StaffProductResponse)]
+    assert len(products) == 2 and products[0].id != products[1].id
+    assert {product.sku.sku for product in products} == {"MID-111111", "MID-222222"}
+    assert [len(records) for records in ctx.state()[:3]] == [2, 2, 2]
+
+
 def test_brand_archive_and_new_product_cannot_both_commit(staff_catalog: CatalogContext) -> None:
     ctx = staff_catalog
     token = other_actor(ctx)
@@ -92,6 +115,67 @@ def test_brand_archive_and_new_product_cannot_both_commit(staff_catalog: Catalog
         active = session.scalar(select(Brand.is_active).where(Brand.id == ctx.brand.id))
         count = session.scalar(select(func.count()).select_from(Product))
         assert (active, count) in {(True, 1), (False, 0)}
+
+
+def test_brand_archive_and_product_restore_cannot_both_commit(
+    staff_catalog: CatalogContext,
+) -> None:
+    ctx = staff_catalog
+    product = ctx.create()
+    token = other_actor(ctx)
+    assert (
+        ctx.client.post(
+            f"/api/v1/staff/products/{product['id']}/archive", headers=ctx.headers
+        ).status_code
+        == 200
+    )
+
+    def restore() -> object:
+        with ctx.database.sessions() as session:
+            return staff_products.restore_product(session, ctx.actor.token, product["id"])
+
+    def archive() -> object:
+        with ctx.database.sessions() as session:
+            return staff_brands.change_brand_state(session, token, ctx.brand.id, restore=False)
+
+    results = compete(ctx, restore, archive, "brands")
+    assert len([result for result in results if isinstance(result, ApiError)]) == 1
+    with ctx.database.sessions() as session:
+        active = session.scalar(select(Brand.is_active).where(Brand.id == ctx.brand.id))
+        status = session.scalar(select(Product.status).where(Product.id == product["id"]))
+        assert (active, status) in {(True, ProductStatus.DRAFT), (False, ProductStatus.ARCHIVED)}
+
+
+def test_deletion_and_stock_receipt_cannot_lose_stock_history(
+    staff_catalog: CatalogContext,
+) -> None:
+    ctx = staff_catalog
+    product = ctx.create()
+    token = other_actor(ctx)
+
+    def remove() -> object:
+        with ctx.database.sessions() as session:
+            staff_product_deletion.delete_product(
+                session, ctx.actor.token, product["id"], ctx.settings
+            )
+        return None
+
+    def receive() -> object:
+        with ctx.database.sessions() as session:
+            return staff_inventory.change_stock(
+                session, token, product["sku"]["id"], StockMovementType.RECEIPT, 3, "Поставка"
+            )
+
+    results = compete(ctx, remove, receive, "products")
+    assert len([result for result in results if isinstance(result, ApiError)]) == 1
+    with ctx.database.sessions() as session:
+        exists = session.get(Product, product["id"])
+        movement_count = session.scalar(select(func.count()).select_from(StockMovement))
+        inventory = session.get(Inventory, product["sku"]["id"])
+        if exists is None:
+            assert inventory is None and movement_count == 0
+        else:
+            assert inventory is not None and inventory.on_hand == 3 and movement_count == 1
 
 
 def test_archiving_a_product_serializes_with_cart_validation(staff_catalog: CatalogContext) -> None:

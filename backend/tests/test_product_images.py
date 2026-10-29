@@ -298,7 +298,7 @@ def test_failed_upload_cleans_new_files_and_preserves_old_files(
     assert ctx.state() == before and set(ctx.settings.upload_dir.iterdir()) == files
 
 
-def test_published_images_are_public_and_last_image_cannot_be_removed(
+def test_published_images_are_public_and_last_image_can_be_removed(
     staff_catalog: CatalogContext,
 ) -> None:
     ctx = staff_catalog
@@ -307,16 +307,20 @@ def test_published_images_are_public_and_last_image_cannot_be_removed(
     assert (
         ctx.client.post(f"{ROOT}/{product['id']}/publish", headers=ctx.headers).status_code == 200
     )
-    assert (
-        ctx.client.delete(
-            f"{ROOT}/{product['id']}/images/{image['id']}", headers=ctx.headers
-        ).status_code
-        == 409
-    )
     ctx.client.cookies.clear()
     assert ctx.client.get(image["url"]).status_code == 200
     assert ctx.client.get("/uploads/" + "a" * 32 + ".webp").status_code == 404
     assert ctx.client.get("/uploads/not-an-image.txt").status_code == 404
+    ctx.client.cookies.set("midori_session", ctx.actor.token)
+    assert ctx.client.get("/api/v1/auth/csrf").status_code == 204
+    deleted = ctx.client.delete(f"{ROOT}/{product['id']}/images/{image['id']}", headers=ctx.headers)
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()["images"] == [] and deleted.json()["status"] == "PUBLISHED"
+    assert list(ctx.settings.upload_dir.iterdir()) == []
+    ctx.client.cookies.clear()
+    assert ctx.client.get(image["url"]).status_code == 404
+    items = ctx.client.get("/api/v1/products").json()["items"]
+    assert len(items) == 1 and items[0]["image_url"] == "/images/product-placeholder.svg"
 
 
 def test_form_limits_and_unknown_fields_do_not_write_files(staff_catalog: CatalogContext) -> None:
@@ -333,3 +337,30 @@ def test_form_limits_and_unknown_fields_do_not_write_files(staff_catalog: Catalo
     )
     assert ctx.client.post(path, json={}, headers=ctx.headers).status_code == 422
     assert not ctx.settings.upload_dir.exists()
+
+
+@pytest.mark.parametrize("image_count", [1, 2])
+def test_archived_product_images_can_be_deleted_including_the_last_one(
+    staff_catalog: CatalogContext, image_count: int
+) -> None:
+    ctx = staff_catalog
+    product = ctx.create()
+    path = f"{ROOT}/{product['id']}"
+    images = ctx.upload(product["id"], image_count)["images"]
+    assert ctx.client.post(path + "/publish", headers=ctx.headers).status_code == 200
+    assert ctx.client.post(path + "/archive", headers=ctx.headers).status_code == 200
+    before = ctx.state()
+    for index, image in enumerate(images):
+        response = ctx.client.delete(f"{path}/images/{image['id']}", headers=ctx.headers)
+        assert response.status_code == 200, response.text
+        saved = response.json()
+        assert saved["status"] == "ARCHIVED" and saved["sku"]["is_active"] is False
+        remaining = saved["images"]
+        assert len(remaining) == image_count - index - 1
+        if remaining:
+            assert sum(row["is_primary"] for row in remaining) == 1
+        assert ctx.client.get(image["url"]).status_code == 404
+    assert list(ctx.settings.upload_dir.iterdir()) == []
+    after = ctx.state()
+    for table in (1, 2, 4, 5):
+        assert after[table] == before[table]

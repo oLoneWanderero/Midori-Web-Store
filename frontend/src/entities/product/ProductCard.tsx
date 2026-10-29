@@ -24,7 +24,7 @@ export function ProductCard({
     <article className="product-card" aria-labelledby={`product-${product.id}-name`}>
       <Link
         className="product-card__link"
-        to={`/products/${product.slug}`}
+        to={`/products/${product.id}`}
         state={{ catalogUrl }}
         aria-label={`Открыть товар «${product.name}»`}
       >

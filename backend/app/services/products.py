@@ -3,7 +3,7 @@
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, func, or_, select, true
+from sqlalchemy import ColumnElement, Select, false, func, or_, select, true
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import CTE
 
@@ -17,6 +17,7 @@ from app.schemas.product import (
     ProductFiltersResponse,
     ProductImageResponse,
     ProductPageResponse,
+    ProductPriceRangeResponse,
     ProductQuery,
     ProductSkuResponse,
     ProductSort,
@@ -24,7 +25,7 @@ from app.schemas.product import (
 )
 from app.services.categories import public_category_ids
 
-COUNTRY_NAMES = {"JP": "Япония", "KR": "Южная Корея", "CN": "Китай"}
+COUNTRY_NAMES = {"JP": "Япония", "KR": "Южная Корея", "CN": "Китай", "TH": "Таиланд"}
 PRODUCT_PLACEHOLDER = "/images/product-placeholder.svg"
 
 
@@ -171,12 +172,18 @@ def list_public_products(session: Session, filters: ProductQuery) -> ProductPage
     )
 
 
-def product_filters_query() -> Select[str, str, str]:
-    # DISTINCT reduces the entire visible catalog to its brand/country combinations.
+def product_filters_query() -> Select[str, str, str, Decimal, Decimal]:
+    # Dictionaries and price limits use the same snapshot of the entire visible catalog.
     return (
         public_product_query()
-        .with_only_columns(Brand.slug, Brand.name, Product.country_of_origin)
-        .distinct()
+        .with_only_columns(
+            Brand.slug,
+            Brand.name,
+            Product.country_of_origin,
+            func.min(Sku.price).label("min_price"),
+            func.max(Sku.price).label("max_price"),
+        )
+        .group_by(Brand.slug, Brand.name, Product.country_of_origin)
     )
 
 
@@ -193,15 +200,35 @@ def list_product_filters(session: Session) -> ProductFiltersResponse:
             FilterOptionResponse(value=code, label=COUNTRY_NAMES.get(code, code))
             for code in sorted(countries, key=lambda code: (COUNTRY_NAMES.get(code, code), code))
         ],
+        price_range=(
+            ProductPriceRangeResponse(
+                min=format(min(row.min_price for row in rows), ".2f"),
+                max=format(max(row.max_price for row in rows), ".2f"),
+            )
+            if rows
+            else None
+        ),
     )
 
 
-def product_detail_query(slug: str) -> Select[Product, Brand, Category, Sku, bool, ProductImage]:
+def product_detail_query(
+    slug: str,
+) -> Select[Product, Brand, Category, Sku, bool, int, ProductImage]:
+    if slug.isdecimal():
+        product_id = int(slug) if len(slug) <= 16 and not slug.startswith("0") else 0
+        identity = Product.id == product_id if 0 < product_id <= 2**53 - 1 else false()
+    else:
+        identity = Product.slug == slug
     return (
         public_product_query()
-        .add_columns(ProductImage)
+        .add_columns(
+            func.least(99, func.greatest(0, Inventory.on_hand - Inventory.reserved)).label(
+                "max_quantity"
+            ),
+            ProductImage,
+        )
         .outerjoin(ProductImage, ProductImage.product_id == Product.id)
-        .where(Product.slug == slug)
+        .where(identity)
         .order_by(ProductImage.is_primary.desc(), ProductImage.position, ProductImage.id)
     )
 
@@ -210,7 +237,7 @@ def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
     rows = session.execute(product_detail_query(slug)).all()
     if not rows:
         raise ApiError(404, "NOT_FOUND", "Товар не найден.")
-    product, brand, category, sku, available, _ = rows[0]
+    product, brand, category, sku, available, max_quantity, _ = rows[0]
     return ProductDetailResponse(
         id=product.id,
         slug=product.slug,
@@ -223,7 +250,7 @@ def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
         category=ProductCategoryResponse(slug=category.slug, name=category.name),
         images=[
             ProductImageResponse.model_validate(image)
-            for _, _, _, _, _, image in rows
+            for _, _, _, _, _, _, image in rows
             if image is not None
         ],
         sku=ProductSkuResponse(
@@ -233,6 +260,7 @@ def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
             net_unit=sku.net_unit,
             price=format(sku.price, ".2f"),
             available=available,
+            max_quantity=max_quantity,
             is_active=sku.is_active,
         ),
         characteristics=[

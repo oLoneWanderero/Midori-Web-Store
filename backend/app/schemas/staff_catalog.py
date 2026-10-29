@@ -7,7 +7,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from app.models import NetUnit, ProductStatus
 from app.schemas.account_order import AccountOrderQuery, SafeId
-from app.schemas.catalog import Name, ProductCreate, Slug, trim_text
+from app.schemas.catalog import Name, ProductInput, SkuInput, Slug, trim_text
 
 
 class StaffPage[T](BaseModel):
@@ -25,10 +25,11 @@ class StaffProductQuery(StaffSearchQuery):
     status: ProductStatus | None = None
 
 
-class StaffProductInput(ProductCreate):
+class StaffProductInput(ProductInput):
     category_id: SafeId
     brand_id: SafeId
     characteristics: dict[Name, Name] = Field(default_factory=dict, max_length=50)
+    sku: SkuInput
 
 
 class StaffSkuResponse(BaseModel):

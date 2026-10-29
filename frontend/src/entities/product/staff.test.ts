@@ -8,7 +8,7 @@ const product = {
   description: 'Крем для ухода.',
   category_id: 4,
   brand_id: 3,
-  country_of_origin: 'Япония',
+  country_of_origin: 'JP',
   manufacturer: 'Sora Goods',
   ingredients: 'Вода, глицерин.',
   status: 'DRAFT',

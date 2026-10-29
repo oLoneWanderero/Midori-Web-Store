@@ -64,8 +64,8 @@ export function CatalogResults({ categorySlug }: { categorySlug: string | undefi
           </Button>
         </p>
       )}
-      <details className="catalog-filters" open>
-        <summary>Фильтры</summary>
+      <section className="catalog-filters" aria-labelledby="catalog-filters-title">
+        <h3 id="catalog-filters-title">Фильтры</h3>
         {filters.isPending ? (
           <LoadingState label="Загружаем фильтры…" />
         ) : filters.isError ? (
@@ -77,9 +77,14 @@ export function CatalogResults({ categorySlug }: { categorySlug: string | undefi
             retrying={filters.isFetching}
           />
         ) : (
-          <FiltersForm key={canonical} params={params} options={filters.data} onApply={apply} />
+          <FiltersForm
+            key={`${canonical}:${filters.data.price_range?.min}:${filters.data.price_range?.max}`}
+            params={params}
+            options={filters.data}
+            onApply={apply}
+          />
         )}
-      </details>
+      </section>
       <div className="catalog-results__toolbar">
         <p role="status">
           {products.isPending

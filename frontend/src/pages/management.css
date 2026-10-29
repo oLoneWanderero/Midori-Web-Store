@@ -59,6 +59,7 @@
 }
 .management-form__grid {
   display: grid;
+  align-items: start;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);
 }
@@ -162,6 +163,11 @@
   align-items: center;
   gap: var(--space-4);
   margin-top: var(--space-8);
+}
+.management-pagination > .ui-button {
+  width: min(100%, 10rem);
+  justify-self: start;
+  white-space: nowrap;
 }
 .management-pagination > :last-child {
   justify-self: end;

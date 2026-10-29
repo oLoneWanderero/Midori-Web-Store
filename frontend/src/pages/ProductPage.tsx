@@ -113,7 +113,7 @@ export function ProductPage() {
           <p className="product-summary__meta">
             {details.brand} · {details.country}
           </p>
-          <ProductPurchasePanel sku={details.sku} />
+          <ProductPurchasePanel key={details.sku.id} sku={details.sku} />
         </section>
       </div>
       <div className="product-information">

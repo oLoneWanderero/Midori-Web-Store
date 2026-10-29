@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router'
 import {
   changeStaffBrandState,
+  deleteStaffBrand,
   saveStaffBrand,
   staffBrandsKey,
   staffBrandsQuery,
@@ -12,15 +13,9 @@ import {
 import type { StaffBrand } from '../entities/admin/catalog'
 import { brandFormSchema, managementError } from '../features/admin/management-forms'
 import type { BrandFormValues } from '../features/admin/management-forms'
-import {
-  Breadcrumbs,
-  Button,
-  Dialog,
-  EmptyState,
-  ErrorState,
-  Input,
-  LoadingState,
-} from '../shared/ui'
+import { ReferenceActionDialog } from '../features/admin/ReferenceActionDialog'
+import type { ReferenceCommand } from '../features/admin/ReferenceActionDialog'
+import { Breadcrumbs, Button, EmptyState, ErrorState, Input, LoadingState } from '../shared/ui'
 import './management.css'
 
 const pageSize = 10
@@ -105,9 +100,8 @@ export function StaffBrandsPage() {
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<StaffBrand>()
-  const [pending, setPending] = useState<{ item: StaffBrand; command: 'archive' | 'restore' }>()
+  const [pending, setPending] = useState<{ item: StaffBrand; command: ReferenceCommand }>()
   const [commandError, setCommandError] = useState<string>()
-  const confirmRef = useRef<HTMLButtonElement>(null)
   const outOfRange = Boolean(
     brands.data && brands.data.total > 0 && brands.data.items.length === 0 && page > 1,
   )
@@ -115,9 +109,12 @@ export function StaffBrandsPage() {
     if (outOfRange) setParams(brandsUrl(1, query).replace(/^\?/, ''), { replace: true })
   }, [outOfRange, query, setParams])
   const stateMutation = useMutation({
-    mutationFn: ({ item, command }: { item: StaffBrand; command: 'archive' | 'restore' }) =>
-      changeStaffBrandState(item.id, command),
-    onSuccess: () => {
+    mutationFn: async ({ item, command }: { item: StaffBrand; command: ReferenceCommand }) => {
+      if (command === 'delete') await deleteStaffBrand(item.id)
+      else await changeStaffBrandState(item.id, command)
+    },
+    onSuccess: (_, { item, command }) => {
+      if (command === 'delete' && editing?.id === item.id) setEditing(undefined)
       setPending(undefined)
       setCommandError(undefined)
       void queryClient.invalidateQueries({ queryKey: staffBrandsKey })
@@ -219,7 +216,7 @@ export function StaffBrandsPage() {
                 </div>
                 <dl>
                   <div>
-                    <dt>Активных товаров</dt>
+                    <dt>Товаров</dt>
                     <dd>{item.product_count}</dd>
                   </div>
                 </dl>
@@ -239,13 +236,22 @@ export function StaffBrandsPage() {
                     Изменить
                   </Button>
                   <Button
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => {
                       setCommandError(undefined)
                       setPending({ item, command: item.is_active ? 'archive' : 'restore' })
                     }}
                   >
                     {item.is_active ? 'В архив' : 'Восстановить'}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      setCommandError(undefined)
+                      setPending({ item, command: 'delete' })
+                    }}
+                  >
+                    Удалить
                   </Button>
                 </div>
               </article>
@@ -270,38 +276,15 @@ export function StaffBrandsPage() {
           </nav>
         </>
       )}
-      <Dialog
-        open={Boolean(pending)}
-        onOpenChange={(open) => {
-          if (!open && !stateMutation.isPending) setPending(undefined)
+      <ReferenceActionDialog
+        kind="brand"
+        pending={pending}
+        busy={stateMutation.isPending}
+        onCancel={() => setPending(undefined)}
+        onConfirm={() => {
+          if (pending) stateMutation.mutate(pending)
         }}
-        title={pending?.command === 'archive' ? 'Архивировать бренд?' : 'Восстановить бренд?'}
-        description={
-          pending?.command === 'archive'
-            ? 'Архивирование возможно после переноса или архивирования активных товаров бренда.'
-            : 'Бренд снова станет доступен в карточках товара.'
-        }
-        initialFocusRef={confirmRef}
-      >
-        <div className="management-dialog-actions">
-          <Button
-            ref={confirmRef}
-            loading={stateMutation.isPending}
-            onClick={() => {
-              if (pending) stateMutation.mutate(pending)
-            }}
-          >
-            {pending?.command === 'archive' ? 'Архивировать' : 'Восстановить'}
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => setPending(undefined)}
-            disabled={stateMutation.isPending}
-          >
-            Отмена
-          </Button>
-        </div>
-      </Dialog>
+      />
     </div>
   )
 }

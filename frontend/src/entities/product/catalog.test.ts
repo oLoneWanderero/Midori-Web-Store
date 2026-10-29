@@ -20,6 +20,22 @@ describe('catalog response validation', () => {
       parseProductPage(fixtureProductPage(new URLSearchParams('page=2&page_size=12')), 2, 12).items,
     ).toHaveLength(12)
   })
+  it('accepts empty and fixed price ranges', () => {
+    expect(parseFilters({ ...filterFixture, price_range: null }).price_range).toBeNull()
+    expect(
+      parseFilters({ ...filterFixture, price_range: { min: '0.00', max: '0.00' } }).price_range,
+    ).toEqual({ min: '0.00', max: '0.00' })
+  })
+  it.each([
+    undefined,
+    { min: '10.00', max: '9.99' },
+    { min: -1, max: '10.00' },
+    { min: '-1.00', max: '10.00' },
+    { min: '0.00', max: 'NaN' },
+    { min: '0.00', max: '10000000000.00' },
+  ])('rejects invalid catalog price limits: %j', (price_range) => {
+    expect(() => parseFilters({ ...filterFixture, price_range })).toThrow()
+  })
   it('rejects wrong pagination metadata, malformed prices, and unsafe images', () => {
     const response = fixtureProductPage(new URLSearchParams())
     expect(() => parseProductPage({ ...response, page: 2 }, 1, 12)).toThrow()

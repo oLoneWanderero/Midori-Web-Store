@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
-from app.models import Brand, Product
+from app.models import Brand, Product, ProductStatus
 from app.schemas.staff_catalog import BrandInput, BrandResponse, StaffPage, StaffSearchQuery
 from app.services.staff_catalog_common import conflict, lock_staff, missing, page_rows, staff_change
 
@@ -91,7 +91,9 @@ def change_brand_state(
             raise conflict("BRAND_STATE_CONFLICT")
         if not restore:
             count = session.scalar(
-                select(func.count()).select_from(Product).where(Product.brand_id == brand_id)
+                select(func.count())
+                .select_from(Product)
+                .where(Product.brand_id == brand_id, Product.status != ProductStatus.ARCHIVED)
             )
             if count:
                 error = conflict("BRAND_DEPENDENCY_CONFLICT")
@@ -102,3 +104,12 @@ def change_brand_state(
         session.flush()
         response = read_brand(session, brand.id)
     return response
+
+
+def delete_brand(session: Session, token: str | None, brand_id: int) -> None:
+    with staff_change(session):
+        lock_staff(session, token)
+        brand = locked_brand(session, brand_id)
+        if session.scalar(select(Product.id).where(Product.brand_id == brand_id).limit(1)):
+            raise conflict("BRAND_DELETE_DEPENDENCY_CONFLICT")
+        session.delete(brand)

@@ -19,12 +19,15 @@ import {
   emptyStaffProductValues,
   staffProductError,
   staffProductFormSchema,
+  staffProductImageError,
   staffProductInput,
   staffProductValues,
 } from '../features/staff/product-form'
 import type { StaffProductFormValues } from '../features/staff/product-form'
 import { productPlaceholderUrl } from '../entities/product/image'
+import { ProductLifecycleActions } from '../features/staff/ProductLifecycleActions'
 import { ApiError } from '../shared/api'
+import { countryName, countryOptions } from '../shared/lib/countries'
 import {
   Breadcrumbs,
   Button,
@@ -36,6 +39,7 @@ import {
   Textarea,
 } from '../shared/ui'
 import './staff-product-editor.css'
+import '../features/staff/product-status.css'
 
 const unitLabels = { G: 'г', KG: 'кг', ML: 'мл', L: 'л', PCS: 'шт.' } as const
 const statusLabels = { DRAFT: 'Черновик', PUBLISHED: 'Опубликован', ARCHIVED: 'В архиве' } as const
@@ -54,6 +58,7 @@ function ImagesEditor({
   )
   const [message, setMessage] = useState<string>()
   const [error, setError] = useState<string>()
+  const archived = product.status === 'ARCHIVED'
 
   const acceptProduct = (next: StaffProduct, success: string) => {
     setImages(next.images)
@@ -69,7 +74,8 @@ function ImagesEditor({
       acceptProduct(next, 'Изображения загружены.')
       setFiles([])
     },
-    onError: () => setError('Не удалось загрузить изображения.'),
+    onError: (error) =>
+      setError(staffProductImageError(error, 'Не удалось загрузить изображения.')),
   })
   const arrange = useMutation({
     mutationFn: () =>
@@ -79,12 +85,13 @@ function ImagesEditor({
         primary ?? 0,
       ),
     onSuccess: (next) => acceptProduct(next, 'Порядок изображений сохранён.'),
-    onError: () => setError('Не удалось сохранить порядок изображений.'),
+    onError: (error) =>
+      setError(staffProductImageError(error, 'Не удалось сохранить порядок изображений.')),
   })
   const remove = useMutation({
     mutationFn: (imageId: number) => deleteStaffProductImage(product.id, imageId),
     onSuccess: (next) => acceptProduct(next, 'Изображение удалено.'),
-    onError: () => setError('Не удалось удалить изображение.'),
+    onError: (error) => setError(staffProductImageError(error, 'Не удалось удалить изображение.')),
   })
   const busy = upload.isPending || arrange.isPending || remove.isPending
 
@@ -107,7 +114,11 @@ function ImagesEditor({
       <div className="staff-product-panel__heading">
         <div>
           <h2 id="staff-product-images-title">Изображения</h2>
-          <p>Первое основное изображение показывается в каталоге.</p>
+          <p>
+            {archived
+              ? 'У архивного товара можно только удалять изображения.'
+              : 'Первое основное изображение показывается в каталоге.'}
+          </p>
         </div>
         <span>{images.length}</span>
       </div>
@@ -138,6 +149,7 @@ function ImagesEditor({
                 <input
                   type="radio"
                   name="primary-image"
+                  disabled={busy || archived}
                   checked={primary === image.id}
                   onChange={() => setPrimary(image.id)}
                 />{' '}
@@ -148,7 +160,7 @@ function ImagesEditor({
                 <Button
                   variant="ghost"
                   aria-label={`Поднять изображение ${index + 1}`}
-                  disabled={busy || index === 0}
+                  disabled={busy || archived || index === 0}
                   onClick={() => move(index, -1)}
                 >
                   ↑
@@ -156,7 +168,7 @@ function ImagesEditor({
                 <Button
                   variant="ghost"
                   aria-label={`Опустить изображение ${index + 1}`}
-                  disabled={busy || index === images.length - 1}
+                  disabled={busy || archived || index === images.length - 1}
                   onClick={() => move(index, 1)}
                 >
                   ↓
@@ -178,7 +190,7 @@ function ImagesEditor({
           Изображений пока нет. До загрузки используется общий заполнитель.
         </p>
       )}
-      {images.length > 0 && (
+      {!archived && images.length > 0 && (
         <Button
           variant="secondary"
           loading={arrange.isPending}
@@ -188,25 +200,27 @@ function ImagesEditor({
           Сохранить порядок
         </Button>
       )}
-      <div className="staff-product-upload">
-        <label htmlFor="product-images">Добавить изображения</label>
-        <input
-          id="product-images"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          multiple
-          disabled={busy}
-          onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 8))}
-        />
-        <p>PNG, JPEG или WebP. Не более 8 файлов за раз.</p>
-        <Button
-          loading={upload.isPending}
-          disabled={busy || files.length === 0}
-          onClick={() => upload.mutate()}
-        >
-          Загрузить выбранные
-        </Button>
-      </div>
+      {!archived && (
+        <div className="staff-product-upload">
+          <label htmlFor="product-images">Добавить изображения</label>
+          <input
+            id="product-images"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            disabled={busy}
+            onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 8))}
+          />
+          <p>PNG, JPEG или WebP. Не более 8 файлов за раз.</p>
+          <Button
+            loading={upload.isPending}
+            disabled={busy || files.length === 0}
+            onClick={() => upload.mutate()}
+          >
+            Загрузить выбранные
+          </Button>
+        </div>
+      )}
     </section>
   )
 }
@@ -245,7 +259,10 @@ export function StaffProductEditorPage() {
   }
   const save = useMutation({
     mutationFn: async (values: StaffProductFormValues) => {
-      let next = await saveStaffProduct(staffProductInput(values), product.data?.id)
+      let next = await saveStaffProduct(
+        staffProductInput(values, product.data?.characteristics),
+        product.data?.id,
+      )
       if (!product.data && files.length > 0) next = await uploadStaffProductImages(next.id, files)
       return next
     },
@@ -329,7 +346,7 @@ export function StaffProductEditorPage() {
           <p>
             {current
               ? `Одна карточка · одна учётная SKU · ${statusLabels[current.status]}`
-              : 'Создайте карточку товара и единственную учётную SKU.'}
+              : 'Создайте карточку товара. Артикул и адрес назначаются автоматически.'}
           </p>
         </div>
         {current && (
@@ -341,6 +358,24 @@ export function StaffProductEditorPage() {
           </div>
         )}
       </header>
+      {current && (
+        <dl className="staff-product-identifiers">
+          <div>
+            <dt>Артикул</dt>
+            <dd>{current.sku.sku}</dd>
+          </div>
+          <div>
+            <dt>Адрес товара</dt>
+            <dd>
+              {current.status === 'PUBLISHED' ? (
+                <Link to={`/products/${current.id}`}>/products/{current.id}</Link>
+              ) : (
+                `/products/${current.id}`
+              )}
+            </dd>
+          </div>
+        </dl>
+      )}
       {notice && (
         <p className="staff-product-success" role="status">
           {notice}
@@ -364,19 +399,14 @@ export function StaffProductEditorPage() {
         <section className="staff-product-panel" aria-labelledby="product-main-title">
           <h2 id="product-main-title">Карточка товара</h2>
           <div className="staff-product-form__grid">
-            <Input
-              label="Название"
-              autoComplete="off"
-              error={form.formState.errors.name?.message}
-              {...form.register('name')}
-            />
-            <Input
-              label="Адрес товара"
-              hint="Например: vitamin-c-aki"
-              autoComplete="off"
-              error={form.formState.errors.slug?.message}
-              {...form.register('slug')}
-            />
+            <div className="staff-product-form__name">
+              <Input
+                label="Название"
+                autoComplete="off"
+                error={form.formState.errors.name?.message}
+                {...form.register('name')}
+              />
+            </div>
             <Select
               label="Категория"
               error={form.formState.errors.category_id?.message}
@@ -403,11 +433,24 @@ export function StaffProductEditorPage() {
                 </option>
               ))}
             </Select>
-            <Input
+            <Select
               label="Страна происхождения"
               error={form.formState.errors.country_of_origin?.message}
               {...form.register('country_of_origin')}
-            />
+            >
+              <option value="">Выберите страну</option>
+              {current &&
+                !countryOptions.some((item) => item.value === current.country_of_origin) && (
+                  <option value={current.country_of_origin}>
+                    {countryName(current.country_of_origin)}
+                  </option>
+                )}
+              {countryOptions.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
             <Input
               label="Производитель"
               error={form.formState.errors.manufacturer?.message}
@@ -436,17 +479,6 @@ export function StaffProductEditorPage() {
             </div>
           </div>
           <div className="staff-product-form__sku">
-            <Input
-              label="Артикул"
-              error={form.formState.errors.sku?.message}
-              {...form.register('sku')}
-            />
-            <Input
-              label="Штрихкод"
-              hint="Необязательно"
-              error={form.formState.errors.barcode?.message}
-              {...form.register('barcode')}
-            />
             <Input
               label="Количество в упаковке"
               inputMode="decimal"
@@ -507,17 +539,21 @@ export function StaffProductEditorPage() {
           }}
         />
       )}
-      {current && current.status !== 'ARCHIVED' && (
+      {current && (
         <section
           className="staff-product-panel staff-product-publication"
           aria-labelledby="product-publication-title"
         >
           <div>
-            <h2 id="product-publication-title">Публикация</h2>
+            <h2 id="product-publication-title">
+              {current.status === 'ARCHIVED' ? 'Архив' : 'Публикация'}
+            </h2>
             <p>
-              {current.status === 'DRAFT'
-                ? 'Опубликовать можно заполненную карточку с основным изображением.'
-                : 'Опубликованный товар доступен покупателям в каталоге.'}
+              {current.status === 'ARCHIVED'
+                ? 'Восстановите товар в черновики, чтобы отредактировать и опубликовать карточку.'
+                : current.status === 'DRAFT'
+                  ? 'Можно опубликовать заполненную карточку. Без изображения будет показана общая заглушка.'
+                  : 'Опубликованный товар доступен покупателям в каталоге.'}
             </p>
           </div>
           <div>
@@ -530,9 +566,23 @@ export function StaffProductEditorPage() {
                 Опубликовать
               </Button>
             )}
-            <Button variant="secondary" disabled={busy} onClick={() => setArchiveOpen(true)}>
-              Перенести в архив
-            </Button>
+            {current.status !== 'ARCHIVED' && (
+              <Button variant="secondary" disabled={busy} onClick={() => setArchiveOpen(true)}>
+                Перенести в архив
+              </Button>
+            )}
+            <ProductLifecycleActions
+              product={current}
+              disabled={busy}
+              onError={(error) => {
+                setNotice(undefined)
+                setActionError(error)
+              }}
+              onRestored={() => setNotice('Товар восстановлен в черновики.')}
+              onDeleted={() => {
+                void navigate('/staff/products', { replace: true })
+              }}
+            />
           </div>
         </section>
       )}

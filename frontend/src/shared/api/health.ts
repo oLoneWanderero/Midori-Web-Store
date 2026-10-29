@@ -2,15 +2,14 @@ import { queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { backendApi } from './index'
 import { ApiError } from './errors'
-import type { operations, paths } from './generated/schema'
 
 export type HealthCheck = 'live' | 'ready'
-type HealthResponse = operations['health_live']['responses'][200]['content']['application/json']
+type HealthResponse = { status: 'ok' }
 
 const endpoints = {
-  live: '/api/v1/health/live',
-  ready: '/api/v1/health/ready',
-} as const satisfies Record<HealthCheck, keyof paths>
+  live: '/health/live',
+  ready: '/health/ready',
+} as const
 
 const healthSchema = z.object({ status: z.literal('ok') }) satisfies z.ZodType<HealthResponse>
 
@@ -18,7 +17,7 @@ export async function checkHealth(
   check: HealthCheck,
   signal?: AbortSignal,
 ): Promise<HealthResponse> {
-  const path = endpoints[check].slice('/api/v1'.length)
+  const path = endpoints[check]
   const response = await backendApi.request(path, signal ? { signal } : {})
   const parsed = healthSchema.safeParse(response)
   if (!parsed.success) {

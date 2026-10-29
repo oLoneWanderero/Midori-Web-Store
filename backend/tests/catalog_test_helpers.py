@@ -51,7 +51,6 @@ class CatalogContext:
     def input(self, suffix: str = "one") -> dict[str, Any]:
         return {
             "name": f"Товар {suffix}",
-            "slug": f"product-{suffix}",
             "category_id": self.category.id,
             "brand_id": self.brand.id,
             "country_of_origin": "JP",
@@ -60,7 +59,6 @@ class CatalogContext:
             "ingredients": "Материалы",
             "characteristics": {"Тип": "Уход"},
             "sku": {
-                "sku": f"MID-{suffix}",
                 "barcode": None,
                 "price": "120.50",
                 "net_quantity": "30",

@@ -3,6 +3,7 @@ import {
   filterFixture,
   fixtureProductDetail,
   fixtureProductPage,
+  fixturePriceRange,
   productFixtures,
 } from './products'
 import { createStaffProductFixture } from './staff-products'
@@ -388,13 +389,19 @@ export function createFixtureTransport(
   storage?: FixtureCartStorage,
 ): Transport {
   const referenceTime = Date.now()
-  const productCounter: { current?: (kind: 'category' | 'brand', id: number) => number } = {}
+  const productCounter: {
+    current?: (kind: 'category' | 'brand', id: number, includeArchived?: boolean) => number
+  } = {}
+  const deletionGuard: { current?: (skuId: number) => string | undefined } = {}
   const catalogManagementFixture = createCatalogManagementFixture(
-    (kind, id) => productCounter.current?.(kind, id) ?? 0,
+    (kind, id, includeArchived) => productCounter.current?.(kind, id, includeArchived) ?? 0,
   )
-  const staffProductFixture = createStaffProductFixture(catalogManagementFixture)
+  const staffProductFixture = createStaffProductFixture(catalogManagementFixture, (skuId) =>
+    deletionGuard.current?.(skuId),
+  )
   productCounter.current = staffProductFixture.productCount
   const staffInventoryFixture = createStaffInventoryFixture(staffProductFixture.inventoryProducts)
+  deletionGuard.current = staffInventoryFixture.deletionIssue
   const adminUsersFixture = createAdminUsersFixture()
   const guestCart = storedCart(storage, fixtureGuestCartStorageKey)
   const accountCart = storedCart(storage, fixtureAccountCartStorageKey)
@@ -1225,6 +1232,11 @@ export function createFixtureTransport(
     if (filters)
       return Response.json({
         ...filterFixture,
+        price_range: fixturePriceRange(
+          scenario === 'empty'
+            ? []
+            : staffProductFixture.publicProducts(staffInventoryFixture.available),
+        ),
         brands: catalogManagementFixture
           .brands()
           .filter((item) => item.is_active)
@@ -1238,6 +1250,11 @@ export function createFixtureTransport(
               detailMatch[1]!,
               staffProductFixture.publicProducts(staffInventoryFixture.available),
               catalogManagementFixture.publicCategories().items,
+              (skuId) =>
+                Math.min(
+                  staffInventoryFixture.quantityLimit(skuId),
+                  fixtureQuantityLimit(Math.floor(skuId / 10)),
+                ),
             )
       return detail
         ? Response.json(detail)

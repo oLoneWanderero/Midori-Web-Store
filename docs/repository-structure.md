@@ -47,7 +47,7 @@ Midori-Web-Store/
 │   │   └── management/
 │   │       ├── __init__.py
 │   │       ├── container.py
-│   │       ├── export_openapi.py
+│   │       ├── bootstrap_admin.py
 │   │       └── migrate.py
 │   ├── alembic/
 │   │   ├── env.py
@@ -66,7 +66,6 @@ Midori-Web-Store/
 │   ├── requirements-dev.lock
 │   ├── requirements-linux.lock
 │   ├── requirements-dev-linux.lock
-│   ├── openapi.json
 │   └── README.md
 ├── frontend/
 │   ├── .env.example
@@ -109,11 +108,11 @@ Midori-Web-Store/
 │   │       ├── hooks/
 │   │       ├── lib/
 │   │       └── types/
+│   ├── Dockerfile
+│   ├── .dockerignore
 │   └── README.md
 ├── nginx/
 │   └── README.md
-├── scripts/
-│   └── start.ps1
 ├── docs/
 │   ├── architecture.md
 │   ├── roadmap.md
@@ -129,7 +128,8 @@ Midori-Web-Store/
 Корневой `.env.example` содержит настройки backend без секретов. Настройки приложения и `DATABASE_URL` уже используются; параметры следующих функций пока зарезервированы. Подключение PostgreSQL и миграции описаны в [backend README](../backend/README.md). Настройки frontend находятся в `frontend/.env.example` и описаны в [frontend README](../frontend/README.md).
 
 Точки входа React и FastAPI, зависимости, lock-файлы, конфигурации проверок,
-backend Dockerfile и Compose реализованы. `scripts/start.ps1` запускает базу,
-миграции, backend и frontend одной командой; остановка сохраняет данные БД.
+Dockerfile обеих частей и Compose реализованы. `docker compose up --build`
+запускает базу, миграции, инициализацию администратора, backend, worker и frontend.
+Остановка сохраняет данные БД и uploads в именованных томах.
 
 Детальные `database.md`, `api.md` и `business-rules.md` добавляются при проектировании соответствующих функциональных срезов.

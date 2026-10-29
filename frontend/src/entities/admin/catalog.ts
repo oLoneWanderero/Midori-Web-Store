@@ -27,8 +27,8 @@ export type StaffBrandPage = { items: StaffBrand[]; total: number; page: number;
 export type CategoryInput = {
   name: string
   slug: string
-  description: string | null
-  parent_id: number | null
+  description?: string | null
+  parent_id?: number | null
 }
 export type BrandInput = { name: string; slug: string }
 
@@ -178,10 +178,9 @@ export const staffBrandsQuery = (page: number, search = '', pageSize = 10) =>
 
 export async function saveAdminCategory(input: CategoryInput, id?: number) {
   return parseAdminCategory(
-    await api.request(id ? `/admin/categories/${id}` : '/admin/categories', {
-      method: id ? 'PUT' : 'POST',
-      body: input,
-    }),
+    await (id
+      ? api.request(`/admin/categories/${id}`, { method: 'PUT', body: input })
+      : api.request('/admin/categories', { method: 'POST', body: input })),
   )
 }
 
@@ -193,13 +192,20 @@ export async function changeAdminCategoryState(id: number, command: 'archive' | 
 
 export async function saveStaffBrand(input: BrandInput, id?: number) {
   return parseBrand(
-    await api.request(id ? `/staff/brands/${id}` : '/staff/brands', {
-      method: id ? 'PUT' : 'POST',
-      body: input,
-    }),
+    await (id
+      ? api.request(`/staff/brands/${id}`, { method: 'PUT', body: input })
+      : api.request('/staff/brands', { method: 'POST', body: input })),
   )
 }
 
 export async function changeStaffBrandState(id: number, command: 'archive' | 'restore') {
   return parseBrand(await api.request(`/staff/brands/${id}/${command}`, { method: 'POST' }))
+}
+
+export async function deleteAdminCategory(id: number): Promise<void> {
+  await api.request(`/admin/categories/${id}`, { method: 'DELETE' })
+}
+
+export async function deleteStaffBrand(id: number): Promise<void> {
+  await api.request(`/staff/brands/${id}`, { method: 'DELETE' })
 }

@@ -3,6 +3,18 @@ import { createApiClient } from './client'
 import { ApiError } from './errors'
 
 describe('API client', () => {
+  it('uses the configured CSRF cookie name without reading another environment token', async () => {
+    document.cookie = 'csrf_token=unrelated-token; Path=/'
+    document.cookie = 'review_csrf=signed-review-token; Path=/'
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
+    const client = createApiClient({ baseUrl: '/api/v1', csrfCookieName: 'review_csrf', transport })
+    await client.request('/auth/logout', { method: 'POST' })
+    expect(new Headers(transport.mock.calls[0]![1]?.headers).get('X-CSRF-Token')).toBe(
+      'signed-review-token',
+    )
+    document.cookie = 'review_csrf=; Max-Age=0; Path=/'
+    document.cookie = 'csrf_token=; Max-Age=0; Path=/'
+  })
   it('uses the configured URL, query parameters and session cookies', async () => {
     const transport = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ items: [] }))
     const client = createApiClient({ baseUrl: '/api/v1/', transport })

@@ -27,16 +27,13 @@ Slug = Annotated[
 Money = Annotated[
     Decimal,
     Field(ge=0, max_digits=12, decimal_places=2, allow_inf_nan=False),
-    BeforeValidator(decimal_input),
+    BeforeValidator(decimal_input, json_schema_input_type=str),
 ]
 
 
-class SkuCreate(BaseModel):
+class SkuInput(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    sku: Annotated[
-        str, Field(strict=True, min_length=1, max_length=100), BeforeValidator(trim_text)
-    ]
     barcode: Annotated[
         str | None, Field(min_length=1, max_length=64), BeforeValidator(trim_text)
     ] = None
@@ -44,16 +41,21 @@ class SkuCreate(BaseModel):
     net_quantity: Annotated[
         Decimal,
         Field(gt=0, max_digits=11, decimal_places=3, allow_inf_nan=False),
-        BeforeValidator(decimal_input),
+        BeforeValidator(decimal_input, json_schema_input_type=str),
     ]
     net_unit: NetUnit
 
 
-class ProductCreate(BaseModel):
+class SkuCreate(SkuInput):
+    sku: Annotated[
+        str, Field(strict=True, min_length=1, max_length=100), BeforeValidator(trim_text)
+    ]
+
+
+class ProductInput(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     name: Name
-    slug: Slug
     category_id: Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
     brand_id: Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
     country_of_origin: Annotated[
@@ -69,14 +71,6 @@ class ProductCreate(BaseModel):
         ""
     )
     characteristics: dict[Name, Name] = Field(default_factory=dict)
-    sku: SkuCreate
-
-    @field_validator("slug")
-    @classmethod
-    def routable_slug(cls, value: str) -> str:
-        if value == "filters":
-            raise ValueError("This product slug is reserved for catalog filters")
-        return value
 
     @field_validator("characteristics", mode="before")
     @classmethod
@@ -85,4 +79,18 @@ class ProductCreate(BaseModel):
             labels = [key.strip() for key in value]
             if len(set(labels)) != len(labels):
                 raise ValueError("Characteristic labels must be unique after trimming")
+        return value
+
+
+class ProductCreate(ProductInput):
+    """Explicit identifiers for catalog imports and fixtures."""
+
+    slug: Slug
+    sku: SkuCreate
+
+    @field_validator("slug")
+    @classmethod
+    def routable_slug(cls, value: str) -> str:
+        if value == "filters":
+            raise ValueError("This product slug is reserved for catalog filters")
         return value

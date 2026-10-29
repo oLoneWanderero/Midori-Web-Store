@@ -74,8 +74,7 @@
   text-underline-offset: 0.2em;
 }
 .staff-product-row__identity > p:last-child,
-.staff-product-row dt,
-.staff-product-status span {
+.staff-product-row dt {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
@@ -88,23 +87,19 @@
   margin: var(--space-1) 0 0;
   font-weight: var(--font-weight-semibold);
 }
-.staff-product-status {
-  padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--color-border);
-  background: var(--color-surface-muted);
+.staff-product-row__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
-.staff-product-status--published {
-  border-left-color: var(--color-brand);
+.staff-products-message {
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+  border-left: 3px solid var(--color-brand);
+  background: var(--color-surface);
 }
-.staff-product-status--archived {
+.staff-products-message--error {
   border-left-color: var(--color-accent);
-}
-.staff-product-status strong {
-  display: block;
-  margin-top: var(--space-1);
-}
-.staff-product-row__link {
-  font-weight: var(--font-weight-semibold);
 }
 .staff-products-pagination {
   display: grid;
@@ -113,11 +108,16 @@
   gap: var(--space-4);
   margin-top: var(--space-8);
 }
+.staff-products-pagination > .ui-button {
+  width: min(100%, 10rem);
+  justify-self: start;
+  white-space: nowrap;
+}
 .staff-products-pagination > :last-child {
   justify-self: end;
 }
 
-@media (max-width: 63.999rem) {
+@media (max-width: 79.999rem) {
   .staff-product-row {
     grid-template-columns: 6rem minmax(0, 1fr) minmax(11rem, 13rem);
   }
@@ -125,8 +125,10 @@
     grid-column: 2 / -1;
     grid-row: 2;
   }
-  .staff-product-row__link {
+  .staff-product-row__actions {
     grid-column: 2 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 }
 @media (max-width: 47.999rem) {
@@ -152,7 +154,7 @@
   }
   .staff-product-row dl,
   .staff-product-status,
-  .staff-product-row__link {
+  .staff-product-row__actions {
     grid-column: 1 / -1;
   }
   .staff-products-pagination {

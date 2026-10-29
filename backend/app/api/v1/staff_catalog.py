@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 
 from app.api.dependencies import DatabaseSession, SessionToken, require_roles
 from app.core.errors import error_response_docs
@@ -26,7 +26,7 @@ from app.schemas.staff_inventory import (
     StockMovementResponse,
     WriteOffStockInput,
 )
-from app.services import staff_brands, staff_inventory, staff_products
+from app.services import staff_brands, staff_inventory, staff_product_deletion, staff_products
 from app.services.staff_catalog_common import missing
 
 router = APIRouter(
@@ -103,6 +103,27 @@ def archive_product(
     )
 
 
+@router.post("/products/{product_id}/restore", response_model=StaffProductResponse)
+def restore_product(
+    product_id: str, session: DatabaseSession, token: SessionToken, data: EmptyBody = None
+) -> StaffProductResponse:
+    return staff_products.restore_product(session, token, parse_id(product_id, "PRODUCT_NOT_FOUND"))
+
+
+@router.delete("/products/{product_id}", status_code=204)
+def delete_product(
+    product_id: str,
+    request: Request,
+    session: DatabaseSession,
+    token: SessionToken,
+    data: EmptyBody = None,
+) -> Response:
+    staff_product_deletion.delete_product(
+        session, token, parse_id(product_id, "PRODUCT_NOT_FOUND"), request.app.state.settings
+    )
+    return Response(status_code=204)
+
+
 @router.get("/brands", response_model=StaffPage[BrandResponse])
 def brands(
     filters: Annotated[StaffSearchQuery, Query()], session: DatabaseSession
@@ -143,6 +164,14 @@ def restore_brand(
     return staff_brands.change_brand_state(
         session, token, parse_id(brand_id, "BRAND_NOT_FOUND"), restore=True
     )
+
+
+@router.delete("/brands/{brand_id}", status_code=204)
+def delete_brand(
+    brand_id: str, session: DatabaseSession, token: SessionToken, data: EmptyBody = None
+) -> Response:
+    staff_brands.delete_brand(session, token, parse_id(brand_id, "BRAND_NOT_FOUND"))
+    return Response(status_code=204)
 
 
 @router.get("/inventory", response_model=StaffPage[StaffInventoryResponse])

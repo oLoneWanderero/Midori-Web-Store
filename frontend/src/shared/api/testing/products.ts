@@ -1,6 +1,6 @@
 import { categoryFixture } from './categories'
 
-export const filterFixture = {
+const filterReferences = {
   brands: [
     { value: 'aki', label: 'Aki' },
     { value: 'mori', label: 'Mori' },
@@ -119,6 +119,7 @@ const templates = [
 export type FixtureProduct = {
   id: number
   slug: string
+  article?: string
   name: string
   brand: string
   brand_slug: string
@@ -149,8 +150,8 @@ type FixtureCategorySource = readonly {
 // Deterministic read-only fixtures. No stock, reservation, or checkout logic.
 export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, index) => {
   const template = templates[index % templates.length]!
-  const brand = filterFixture.brands[index % 3]!
-  const country = filterFixture.countries[Math.floor(index / 3) % 3]!
+  const brand = filterReferences.brands[index % 3]!
+  const country = filterReferences.countries[Math.floor(index / 3) % 3]!
   return {
     id: index + 1,
     slug: `${template.slug}-${brand.value}-${index + 1}`,
@@ -167,6 +168,17 @@ export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, 
     template,
   }
 })
+
+export function fixturePriceRange(source: readonly FixtureProduct[]) {
+  if (!source.length) return null
+  const prices = source.map((product) => Number(product.price))
+  return { min: Math.min(...prices).toFixed(2), max: Math.max(...prices).toFixed(2) }
+}
+
+export const filterFixture = {
+  ...filterReferences,
+  price_range: fixturePriceRange(productFixtures),
+}
 
 export function fixtureProductPage(
   params: URLSearchParams,
@@ -235,8 +247,11 @@ export function fixtureProductDetail(
   slug: string,
   source: readonly FixtureProduct[] = productFixtures,
   categorySource: FixtureCategorySource = categoryFixture.items,
+  quantityLimit?: (skuId: number) => number,
 ) {
-  const product = source.find((item) => item.slug === slug)
+  const product = source.find((item) =>
+    /^\d+$/.test(slug) ? String(item.id) === slug : item.slug === slug,
+  )
   if (!product) return undefined
   const category = categorySource.find((item) => item.slug === product.category)!
   const productPackage = product.template.package
@@ -260,11 +275,12 @@ export function fixtureProductDetail(
     ],
     sku: {
       id: product.id * 10 + 1,
-      sku: `MID-${String(product.id).padStart(3, '0')}`,
+      sku: product.article ?? `MID-${String(product.id).padStart(3, '0')}`,
       net_quantity: productPackage[0],
       net_unit: productPackage[1],
       price: product.price,
       available: product.available,
+      max_quantity: product.available ? (quantityLimit?.(product.id * 10 + 1) ?? 99) : 0,
       is_active: product.active,
     },
     characteristics: [...product.template.characteristics],

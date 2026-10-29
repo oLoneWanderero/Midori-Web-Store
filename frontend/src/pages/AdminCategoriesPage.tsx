@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
@@ -9,15 +9,17 @@ import {
   adminCategoriesQuery,
   buildAdminCategoryTree,
   changeAdminCategoryState,
+  deleteAdminCategory,
   saveAdminCategory,
 } from '../entities/admin/catalog'
 import type { AdminCategory, AdminCategoryNode } from '../entities/admin/catalog'
 import { categoryFormSchema, managementError } from '../features/admin/management-forms'
 import type { CategoryFormValues } from '../features/admin/management-forms'
+import { ReferenceActionDialog } from '../features/admin/ReferenceActionDialog'
+import type { ReferenceCommand } from '../features/admin/ReferenceActionDialog'
 import {
   Breadcrumbs,
   Button,
-  Dialog,
   EmptyState,
   ErrorState,
   Input,
@@ -156,7 +158,7 @@ function CategoryRows({
   depth: number
   editingId: number | undefined
   onEdit: (id: number) => void
-  onState: (item: AdminCategory, command: 'archive' | 'restore') => void
+  onState: (item: AdminCategory, command: ReferenceCommand) => void
 }) {
   return (
     <>
@@ -195,10 +197,13 @@ function CategoryRows({
                 Изменить
               </Button>
               <Button
-                variant="ghost"
+                variant="secondary"
                 onClick={() => onState(item, item.is_active ? 'archive' : 'restore')}
               >
                 {item.is_active ? 'В архив' : 'Восстановить'}
+              </Button>
+              <Button variant="danger" onClick={() => onState(item, 'delete')}>
+                Удалить
               </Button>
             </div>
           </article>
@@ -224,14 +229,16 @@ export function AdminCategoriesPage() {
   const [editingId, setEditingId] = useState<number>()
   const [pendingState, setPendingState] = useState<{
     item: AdminCategory
-    command: 'archive' | 'restore'
+    command: ReferenceCommand
   }>()
   const [commandError, setCommandError] = useState<string>()
-  const confirmRef = useRef<HTMLButtonElement>(null)
   const stateMutation = useMutation({
-    mutationFn: ({ item, command }: { item: AdminCategory; command: 'archive' | 'restore' }) =>
-      changeAdminCategoryState(item.id, command),
-    onSuccess: () => {
+    mutationFn: async ({ item, command }: { item: AdminCategory; command: ReferenceCommand }) => {
+      if (command === 'delete') await deleteAdminCategory(item.id)
+      else await changeAdminCategoryState(item.id, command)
+    },
+    onSuccess: (_, { item, command }) => {
+      if (command === 'delete' && editingId === item.id) setEditingId(undefined)
       setPendingState(undefined)
       setCommandError(undefined)
       void queryClient.invalidateQueries({ queryKey: adminCategoriesKey })
@@ -326,42 +333,15 @@ export function AdminCategoriesPage() {
           )}
         </>
       )}
-      <Dialog
-        open={Boolean(pendingState)}
-        onOpenChange={(open) => {
-          if (!open && !stateMutation.isPending) setPendingState(undefined)
+      <ReferenceActionDialog
+        kind="category"
+        pending={pendingState}
+        busy={stateMutation.isPending}
+        onCancel={() => setPendingState(undefined)}
+        onConfirm={() => {
+          if (pendingState) stateMutation.mutate(pendingState)
         }}
-        title={
-          pendingState?.command === 'archive'
-            ? 'Архивировать категорию?'
-            : 'Восстановить категорию?'
-        }
-        description={
-          pendingState?.command === 'archive'
-            ? 'Категория исчезнет из публичного каталога. Разделы и товары внутри должны быть перенесены заранее.'
-            : 'Категория снова станет доступна для использования.'
-        }
-        initialFocusRef={confirmRef}
-      >
-        <div className="management-dialog-actions">
-          <Button
-            ref={confirmRef}
-            loading={stateMutation.isPending}
-            onClick={() => {
-              if (pendingState) stateMutation.mutate(pendingState)
-            }}
-          >
-            {pendingState?.command === 'archive' ? 'Архивировать' : 'Восстановить'}
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => setPendingState(undefined)}
-            disabled={stateMutation.isPending}
-          >
-            Отмена
-          </Button>
-        </div>
-      </Dialog>
+      />
       <Link className="action-link management-back" to="/admin">
         К администрированию
       </Link>

@@ -14,7 +14,6 @@ def main() -> int:
         return 1
 
     commands = [
-        ("app.management.export_openapi", "--check"),
         ("ruff", "format", "--check", "."),
         ("ruff", "check", "."),
         ("mypy",),

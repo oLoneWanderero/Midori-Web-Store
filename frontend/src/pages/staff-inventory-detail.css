@@ -46,7 +46,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-5);
-  align-items: start;
+  align-items: stretch;
 }
 .staff-inventory-panel {
   padding: clamp(var(--space-5), 3vw, var(--space-8));
@@ -60,16 +60,34 @@
   margin-top: var(--space-2);
   color: var(--color-text-muted);
 }
+.staff-inventory-actions > .staff-inventory-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.staff-inventory-actions h2 + p {
+  min-height: 3lh;
+}
 .staff-inventory-actions .ui-field {
-  margin-top: var(--space-5);
+  align-content: start;
+  margin-top: var(--space-4);
   margin-bottom: 0;
 }
-.staff-inventory-actions .ui-textarea {
-  margin-top: var(--space-4);
+.staff-inventory-actions .ui-field__error,
+.staff-inventory-actions .ui-field:not(:has(> .ui-field__error))::after {
+  min-height: 2lh;
+  font-size: var(--font-size-sm);
+}
+.staff-inventory-actions .ui-field:not(:has(> .ui-field__error))::after {
+  content: '';
+}
+.staff-inventory-actions .ui-control[aria-invalid='true'] {
+  border-width: var(--border-width);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-accent);
 }
 .staff-inventory-actions .ui-button {
   width: 100%;
-  margin-top: var(--space-5);
+  margin-top: auto;
 }
 .staff-inventory-success,
 .staff-inventory-error {
@@ -145,6 +163,9 @@
 @media (max-width: 63.999rem) {
   .staff-inventory-actions {
     grid-template-columns: 1fr;
+  }
+  .staff-inventory-actions h2 + p {
+    min-height: 0;
   }
   .staff-inventory-balance {
     grid-template-columns: repeat(2, minmax(0, 1fr));

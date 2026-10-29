@@ -37,6 +37,7 @@ export type StaffProduct = {
   country_of_origin: string
   manufacturer: string
   ingredients: string
+  characteristics?: Record<string, string>
   status: StaffProductStatus
   updated_at: string
   sku: {
@@ -64,9 +65,11 @@ export type StaffCatalogOptions = {
 
 export type StaffProductInput = Omit<
   StaffProduct,
-  'id' | 'status' | 'updated_at' | 'images' | 'sku'
+  'id' | 'slug' | 'status' | 'updated_at' | 'images' | 'sku'
 > & {
-  sku: Omit<StaffProduct['sku'], 'id' | 'is_active'>
+  sku: Omit<StaffProduct['sku'], 'id' | 'sku' | 'is_active' | 'barcode'> & {
+    barcode?: string | null
+  }
 }
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -157,7 +160,8 @@ export function parseStaffProduct(value: unknown): StaffProduct {
     value.description.length > 5000 ||
     !positiveInteger(value.category_id) ||
     !positiveInteger(value.brand_id) ||
-    !text(value.country_of_origin, 100) ||
+    typeof value.country_of_origin !== 'string' ||
+    !/^[A-Z]{2}$/.test(value.country_of_origin) ||
     typeof value.manufacturer !== 'string' ||
     value.manufacturer.length > 200 ||
     typeof value.ingredients !== 'string' ||
@@ -168,6 +172,15 @@ export function parseStaffProduct(value: unknown): StaffProduct {
   )
     return invalid()
   const sku = value.sku
+  const characteristics = value.characteristics ?? {}
+  if (
+    !record(characteristics) ||
+    Object.keys(characteristics).length > 50 ||
+    Object.entries(characteristics).some(
+      ([label, content]) => !text(label, 200) || !text(content, 200),
+    )
+  )
+    return invalid()
   if (
     !positiveInteger(sku.id) ||
     !text(sku.sku, 100) ||
@@ -216,6 +229,7 @@ export function parseStaffProduct(value: unknown): StaffProduct {
     country_of_origin: value.country_of_origin.trim(),
     manufacturer: value.manufacturer.trim(),
     ingredients: value.ingredients.trim(),
+    characteristics: characteristics as Record<string, string>,
     status: status(value.status),
     updated_at: value.updated_at,
     sku: {
@@ -296,10 +310,9 @@ export const staffCatalogOptionsQuery = queryOptions({
 
 export async function saveStaffProduct(input: StaffProductInput, id?: number) {
   return parseStaffProduct(
-    await api.request(id ? `/staff/products/${id}` : '/staff/products', {
-      method: id ? 'PUT' : 'POST',
-      body: input,
-    }),
+    await (id
+      ? api.request(`/staff/products/${id}`, { method: 'PUT', body: input })
+      : api.request('/staff/products', { method: 'POST', body: input })),
   )
 }
 
@@ -326,15 +339,24 @@ export async function arrangeStaffProductImages(
 
 export async function deleteStaffProductImage(productId: number, imageId: number) {
   return parseStaffProduct(
-    await api.request(`/staff/products/${productId}/images/${imageId}`, { method: 'DELETE' }),
+    await api.request(`/staff/products/${productId}/images/${imageId}`, {
+      method: 'DELETE',
+    }),
   )
 }
 
-export async function changeStaffProductStatus(productId: number, command: 'publish' | 'archive') {
+export async function changeStaffProductStatus(
+  productId: number,
+  command: 'publish' | 'archive' | 'restore',
+) {
   const product = parseStaffProduct(
     await api.request(`/staff/products/${productId}/${command}`, { method: 'POST' }),
   )
-  const expected = command === 'publish' ? 'PUBLISHED' : 'ARCHIVED'
+  const expected = { publish: 'PUBLISHED', archive: 'ARCHIVED', restore: 'DRAFT' }[command]
   if (product.status !== expected) return invalid()
   return product
+}
+
+export async function deleteStaffProduct(productId: number): Promise<void> {
+  await api.request(`/staff/products/${productId}`, { method: 'DELETE' })
 }

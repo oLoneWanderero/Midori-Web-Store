@@ -1,4 +1,5 @@
-import { filterFixture, productFixtures } from './products'
+import { productFixtures } from './products'
+import { countryName } from '../../lib/countries'
 import type { FixtureProduct } from './products'
 import type { CatalogManagementFixture } from './catalog-management'
 
@@ -15,6 +16,7 @@ export type FixtureStaffProduct = {
   country_code: string
   manufacturer: string
   ingredients: string
+  characteristics: Record<string, string>
   status: Status
   updated_at: string
   sku: {
@@ -51,10 +53,13 @@ function seededProducts(references: CatalogManagementFixture): FixtureStaffProdu
       description: product.template.description,
       category_id: detailCategory.id,
       brand_id: brand.id,
-      country_of_origin: product.country,
+      country_of_origin: product.country_code,
       country_code: product.country_code,
       manufacturer: `${product.brand} Goods`,
       ingredients: product.template.ingredients,
+      characteristics: Object.fromEntries(
+        product.template.characteristics.map((item) => [item.label, item.value]),
+      ),
       status,
       updated_at: new Date(Date.UTC(2026, 8, 20 + (product.id % 9), 4, 0)).toISOString(),
       sku: {
@@ -79,7 +84,10 @@ function seededProducts(references: CatalogManagementFixture): FixtureStaffProdu
   })
 }
 
-export function createStaffProductFixture(references: CatalogManagementFixture) {
+export function createStaffProductFixture(
+  references: CatalogManagementFixture,
+  deletionIssue?: (skuId: number) => string | undefined,
+) {
   let products = seededProducts(references)
   let nextProductId = 31
   let nextImageId = 1000
@@ -103,36 +111,45 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
   const validation = (message: string) =>
     Response.json({ error: { code: 'VALIDATION_ERROR', message } }, { status: 422 })
 
+  const generateArticle = () => {
+    let article: string
+    do {
+      const random = crypto.getRandomValues(new Uint32Array(1))[0]!
+      article = `MID-${String(random % 1_000_000).padStart(6, '0')}`
+    } while (products.some((product) => product.sku.sku === article))
+    return article
+  }
+
   const parseInput = (
     body: unknown,
     existing?: FixtureStaffProduct,
   ): FixtureStaffProduct | undefined => {
     if (!record(body) || !record(body.sku)) return undefined
+    if ('slug' in body || 'sku' in body.sku) return undefined
     const name = typeof body.name === 'string' ? body.name.trim() : ''
-    const slug = typeof body.slug === 'string' ? body.slug.trim() : ''
+    const slug = existing?.slug ?? String(nextProductId)
     const description = typeof body.description === 'string' ? body.description.trim() : ''
     const categoryId = Number(body.category_id)
     const brandId = Number(body.brand_id)
     const country = typeof body.country_of_origin === 'string' ? body.country_of_origin.trim() : ''
     const manufacturer = typeof body.manufacturer === 'string' ? body.manufacturer.trim() : ''
     const ingredients = typeof body.ingredients === 'string' ? body.ingredients.trim() : ''
-    const skuCode = typeof body.sku.sku === 'string' ? body.sku.sku.trim() : ''
+    const skuCode = existing?.sku.sku ?? generateArticle()
     const barcode =
-      typeof body.sku.barcode === 'string' && body.sku.barcode.trim()
-        ? body.sku.barcode.trim()
-        : null
+      body.sku.barcode === undefined
+        ? (existing?.sku.barcode ?? null)
+        : typeof body.sku.barcode === 'string' && body.sku.barcode.trim()
+          ? body.sku.barcode.trim()
+          : null
     const quantity = typeof body.sku.net_quantity === 'string' ? body.sku.net_quantity : ''
     const unit = body.sku.net_unit
     const price = money(body.sku.price)
     if (
       !name ||
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ||
-      !description ||
       !references.categories().some((item) => item.id === categoryId) ||
       !references.brands().some((item) => item.id === brandId) ||
-      !country ||
-      !manufacturer ||
-      !ingredients ||
+      !/^[A-Z]{2}$/.test(country) ||
       !skuCode ||
       !/^(?:0|[1-9]\d{0,7})(?:\.\d{1,3})?$/.test(quantity) ||
       Number(quantity) <= 0 ||
@@ -140,8 +157,7 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
       !price
     )
       return undefined
-    const countryCode =
-      filterFixture.countries.find((item) => item.label === country)?.value ?? 'JP'
+    const countryCode = country
     return {
       id: existing?.id ?? nextProductId,
       name,
@@ -153,6 +169,9 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
       country_code: countryCode,
       manufacturer,
       ingredients,
+      characteristics: record(body.characteristics)
+        ? (body.characteristics as Record<string, string>)
+        : {},
       status: existing?.status ?? 'DRAFT',
       updated_at: new Date().toISOString(),
       sku: {
@@ -181,7 +200,7 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
     const imageDelete = url.pathname.match(/\/staff\/products\/(\d+)\/images\/(\d+)$/)
     const images =
       imageOrder || imageDelete ? null : url.pathname.match(/\/staff\/products\/(\d+)\/images$/)
-    const command = url.pathname.match(/\/staff\/products\/(\d+)\/(publish|archive)$/)
+    const command = url.pathname.match(/\/staff\/products\/(\d+)\/(publish|archive|restore)$/)
     const detail =
       images || imageOrder || imageDelete || command
         ? null
@@ -270,6 +289,12 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
       )
     if (detail) {
       if (method === 'GET') return Response.json(product)
+      if (method === 'DELETE') {
+        const issue = deletionIssue?.(product.sku.id)
+        if (issue) return conflict(issue, 'Товар используется.')
+        products = products.filter((item) => item.id !== productId)
+        return new Response(null, { status: 204 })
+      }
       if (method === 'PUT') {
         const parsed = parseInput(
           typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
@@ -352,11 +377,28 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
     if (command) {
       if (method !== 'POST') return validation('Метод не поддерживается.')
       const action = command[2]
+      if (action === 'restore') {
+        if (product.status !== 'ARCHIVED')
+          return conflict('PRODUCT_STATE_CONFLICT', 'Состояние изменилось.')
+        let category = references.categories().find((item) => item.id === product.category_id)
+        const visited = new Set<number>()
+        while (category?.is_active && !visited.has(category.id)) {
+          visited.add(category.id)
+          if (category.parent_id === null) break
+          category = references.categories().find((item) => item.id === category!.parent_id)
+        }
+        if (
+          !category?.is_active ||
+          !references.brands().find((item) => item.id === product.brand_id)?.is_active
+        )
+          return conflict('PRODUCT_RESTORE_REFERENCE_CONFLICT', 'Справочник в архиве.')
+      }
       if (action === 'publish' && product.status !== 'DRAFT')
         return conflict('PRODUCT_STATE_CONFLICT', 'Состояние изменилось.')
       if (
         action === 'publish' &&
-        (!product.images.some((image) => image.is_primary) ||
+        (!product.description.trim() ||
+          !product.sku.is_active ||
           !references
             .categories()
             .some((item) => item.id === product.category_id && item.is_active) ||
@@ -367,7 +409,11 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
         return conflict('PRODUCT_STATE_CONFLICT', 'Состояние изменилось.')
       const next = {
         ...product,
-        status: (action === 'publish' ? 'PUBLISHED' : 'ARCHIVED') as Status,
+        status: (action === 'publish'
+          ? 'PUBLISHED'
+          : action === 'restore'
+            ? 'DRAFT'
+            : 'ARCHIVED') as Status,
         sku: { ...product.sku, is_active: action !== 'archive' },
         updated_at: new Date().toISOString(),
       }
@@ -386,10 +432,11 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
         return {
           id: product.id,
           slug: product.slug,
+          article: product.sku.sku,
           name: product.name,
           brand: brand.name,
           brand_slug: brand.slug,
-          country: product.country_of_origin,
+          country: countryName(product.country_code),
           country_code: product.country_code,
           category: category.slug,
           price: product.sku.price,
@@ -403,7 +450,10 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
             ingredients: product.ingredients,
             image: 'placeholder',
             package: [product.sku.net_quantity, product.sku.net_unit],
-            characteristics: [],
+            characteristics: Object.entries(product.characteristics).map(([label, value]) => ({
+              label,
+              value,
+            })),
           },
         }
       })
@@ -418,10 +468,10 @@ export function createStaffProductFixture(references: CatalogManagementFixture) 
         productFixtures.find((fixture) => fixture.id === product.id)?.available ?? false,
       sku: { ...product.sku },
     }))
-  const productCount = (kind: 'category' | 'brand', id: number) =>
+  const productCount = (kind: 'category' | 'brand', id: number, includeArchived = false) =>
     products.filter(
       (product) =>
-        product.status !== 'ARCHIVED' &&
+        (includeArchived || product.status !== 'ARCHIVED') &&
         (kind === 'category' ? product.category_id === id : product.brand_id === id),
     ).length
   return { handle, publicProducts, inventoryProducts, productCount }

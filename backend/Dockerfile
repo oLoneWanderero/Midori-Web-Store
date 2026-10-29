@@ -25,7 +25,7 @@ USER root
 COPY requirements-dev-linux.lock ./
 RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements-dev-linux.lock \
     && python -m pip check
-COPY pyproject.toml README.md .python-version openapi.json ./
+COPY pyproject.toml README.md .python-version ./
 COPY scripts ./scripts
 COPY tests ./tests
 ENV RUFF_CACHE_DIR=/tmp/ruff-cache \

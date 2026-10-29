@@ -23,15 +23,14 @@
 .staff-orders-filter .ui-field {
   margin: 0;
 }
-.staff-orders-tools {
-  display: grid;
-  justify-items: stretch;
-  gap: var(--space-3);
-}
-.staff-orders-tools__links {
+.staff-orders-navigation {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-3);
+  margin-top: var(--space-8);
+  overflow-x: auto;
+}
+.staff-orders-navigation .ui-button {
+  flex: 0 0 auto;
 }
 .staff-order-list {
   display: grid;
@@ -151,6 +150,12 @@
 }
 
 @media (max-width: 29.999rem) {
+  .staff-orders-navigation {
+    gap: var(--space-2);
+  }
+  .staff-orders-navigation .ui-button {
+    padding-inline: var(--space-3);
+  }
   .staff-order-row__facts {
     grid-template-columns: 1fr;
   }
