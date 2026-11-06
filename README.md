@@ -242,6 +242,7 @@ Frontend работает в контейнере Vite и передает `/api
 
 - [Архитектура](docs/architecture.md)
 - [План разработки](docs/roadmap.md)
+- [CONTENT-01: документы сайта, оценки и комментарии](docs/content-epic.md)
 - [Эпики frontend](docs/frontend-epics.md)
 - [Подготовка оформления заказа](docs/checkout-api.md)
 - [Публичное отслеживание заказа](docs/order-tracking-api.md)
