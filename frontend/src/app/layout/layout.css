@@ -249,7 +249,9 @@
 }
 .footer-grid {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: var(--space-8);
   padding-block: var(--space-8);
 }
 .footer-grid h2 {

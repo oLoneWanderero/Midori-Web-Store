@@ -72,6 +72,7 @@ describe('email confirmation and password recovery', () => {
       await userEvent.type(screen.getByLabelText('Электронная почта'), email)
       await userEvent.type(screen.getByLabelText('Пароль', { exact: true }), 'password1')
       await userEvent.type(screen.getByLabelText('Повторите пароль'), 'password1')
+      await userEvent.click(screen.getByRole('checkbox', { name: /Принимаю пользовательское/ }))
       await userEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
 
       expect(

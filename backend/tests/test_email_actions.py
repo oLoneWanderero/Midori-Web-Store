@@ -55,7 +55,7 @@ def register(client: TestClient) -> None:
         client.post(
             BASE + "/register",
             headers=headers(client),
-            json={"name": "Анна", "email": EMAIL, "password": PASSWORD},
+            json={"name": "Анна", "email": EMAIL, "password": PASSWORD, "documents_accepted": True},
         ).status_code
         == 204
     )
@@ -307,7 +307,7 @@ def test_disabled_smtp_never_accepts_a_registration(
     response = client.post(
         BASE + "/register",
         headers=headers(client),
-        json={"name": "Анна", "email": EMAIL, "password": PASSWORD},
+        json={"name": "Анна", "email": EMAIL, "password": PASSWORD, "documents_accepted": True},
     )
     assert response.status_code == 503 and response.json()["error"]["code"] == "MAIL_UNAVAILABLE"
     with migrated_database.sessions() as session:

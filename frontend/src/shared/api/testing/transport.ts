@@ -985,6 +985,10 @@ export function createFixtureTransport(
       if (scenario === 'error')
         return error('UNAVAILABLE', 'Сервис аккаунтов временно недоступен.', 503)
       const body = requestBody(init)
+      if (authRegister && body?.documents_accepted !== true)
+        return error('VALIDATION_ERROR', 'Подтвердите ознакомление с документами.', 422, {
+          fields: { documents_accepted: 'INVALID' },
+        })
       const email = typeof body?.email === 'string' ? body.email : ''
       const password = typeof body?.password === 'string' ? body.password : ''
       if (!email.includes('@'))

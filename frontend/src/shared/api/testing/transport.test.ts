@@ -747,6 +747,7 @@ describe('catalog fixture transport', () => {
           name: 'Анна',
           email: 'customer@example.com',
           password: 'password1',
+          documents_accepted: true,
         }),
       }),
     )
@@ -760,7 +761,12 @@ describe('catalog fixture transport', () => {
       transport(new URL('http://localhost/api/v1/auth/register'), {
         method: 'POST',
         headers,
-        body: JSON.stringify({ name: 'Анна', email: 'anna@example.com', password: 'password1' }),
+        body: JSON.stringify({
+          name: 'Анна',
+          email: 'anna@example.com',
+          password: 'password1',
+          documents_accepted: true,
+        }),
       }),
     )
     expect(created.status).toBe(201)

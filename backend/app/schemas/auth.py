@@ -1,6 +1,6 @@
 """Explicit authentication inputs and the public account representation."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from email_validator import EmailNotValidError, validate_email
 from pydantic import (
@@ -51,6 +51,16 @@ class LoginRequest(BaseModel):
 
 class RegisterRequest(LoginRequest):
     name: Name
+
+
+def require_documents_accepted(value: object) -> object:
+    if value is not True:
+        raise ValueError("The registration documents must be acknowledged")
+    return value
+
+
+class CustomerRegistrationRequest(RegisterRequest):
+    documents_accepted: Annotated[Literal[True], BeforeValidator(require_documents_accepted)]
 
 
 class EmailRequest(BaseModel):

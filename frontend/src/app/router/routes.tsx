@@ -9,6 +9,7 @@ import { CatalogPage } from '../../pages/CatalogPage'
 import { ProductPage } from '../../pages/ProductPage'
 import { CartPage } from '../../pages/CartPage'
 import { AccessGate } from '../../features/auth/AccessGate'
+import { legalDocuments } from '../../features/legal/documents'
 
 export const routes: RouteObject[] = [
   {
@@ -18,6 +19,16 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/pickup', element: <PickupPage /> },
+      {
+        path: legalDocuments.terms.path,
+        lazy: async () => ({ Component: (await import('../../pages/TermsPage')).TermsPage }),
+      },
+      {
+        path: legalDocuments.privacy.path,
+        lazy: async () => ({
+          Component: (await import('../../pages/PrivacyPolicyPage')).PrivacyPolicyPage,
+        }),
+      },
       { path: '/catalog', element: <CatalogPage /> },
       { path: '/catalog/:categorySlug', element: <CatalogPage /> },
       { path: '/products/:productSlug', element: <ProductPage /> },
