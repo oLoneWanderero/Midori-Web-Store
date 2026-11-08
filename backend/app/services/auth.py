@@ -4,7 +4,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
@@ -36,17 +35,6 @@ def token_digest(token: str | None) -> str | None:
         return None
 
 
-def register(session: Session, *, name: str, email: str, password: str) -> None:
-    password_hash = hash_password(password)
-    # The unique constraint resolves simultaneous registrations. A duplicate never changes data.
-    session.execute(
-        insert(User)
-        .values(name=name, email=email, password_hash=password_hash)
-        .on_conflict_do_nothing(index_elements=[User.email])
-    )
-    session.commit()
-
-
 def authenticate_for_login(session: Session, *, email: str, password: str) -> User:
     user = session.scalar(select(User).where(User.email == email))
     saved_hash = user.password_hash if user is not None else _DUMMY_PASSWORD_HASH
@@ -63,6 +51,7 @@ def authenticate_for_login(session: Session, *, email: str, password: str) -> Us
     )
     if (
         user is None
+        or user.deleted_at is not None
         or user.email != email
         or (user.password_hash != saved_hash and not verify_password(password, user.password_hash))
     ):
@@ -124,7 +113,7 @@ def current_user(session: Session, token: str | None, *, lock: bool = False) -> 
     if lock:
         query = query.with_for_update()
     user = session.scalar(query.execution_options(populate_existing=True))
-    if user is None:
+    if user is None or user.deleted_at is not None:
         raise auth_required()
     if lock:
         # Re-read after waiting for another session operation; an earlier lookup can be stale.

@@ -60,6 +60,10 @@ export async function updateCurrentUser(values: {
   )
 }
 
+export async function deleteCurrentUser(password: string): Promise<void> {
+  await api.request('/me', { method: 'DELETE', body: { password } })
+}
+
 export const currentUserQueryKey = [...privateQueryKey, 'auth', 'me'] as const
 export const currentUserQuery = queryOptions({
   queryKey: currentUserQueryKey,

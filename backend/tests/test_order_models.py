@@ -8,12 +8,12 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from migration_helpers import historical_tables
 from sqlalchemy import inspect, select, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.db.session import Database
 from app.models import (
-    Base,
     Order,
     OrderActorType,
     OrderItem,
@@ -24,7 +24,7 @@ from app.models import (
 from app.services.catalog_seed import seed_catalog
 
 pytestmark = pytest.mark.postgres
-HEAD = "0009_stock_movements"
+HEAD = "0011_account_deletion"
 TABLES = {"orders", "order_items", "order_status_history"}
 
 
@@ -60,8 +60,7 @@ def test_order_migration_preserves_catalog_and_empty_upgrade_downgrade(database:
     with database.sessions() as session:
         seed_catalog(session, product_count=3)
     with database.engine.connect() as connection:
-        existing = set(inspect(connection).get_table_names())
-        old_tables = [table for table in Base.metadata.sorted_tables if table.name in existing]
+        old_tables = historical_tables(connection)
         before = [
             connection.execute(select(table).order_by(*table.primary_key)).all()
             for table in old_tables

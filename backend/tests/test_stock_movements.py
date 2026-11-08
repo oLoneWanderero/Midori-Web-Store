@@ -5,13 +5,14 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from migration_helpers import historical_tables
 from order_helpers import create_account, saved_order
 from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.core.passwords import hash_password
 from app.db.session import Database
-from app.models import Base, Sku, StockMovement, StockMovementType
+from app.models import Sku, StockMovement, StockMovementType
 from app.services.catalog_seed import seed_catalog
 
 pytestmark = pytest.mark.postgres
@@ -25,8 +26,7 @@ def test_ledger_upgrade_and_empty_downgrade_preserve_stored_data(database: Datab
     with database.sessions() as session:
         seed_catalog(session, product_count=3)
     with database.engine.connect() as connection:
-        existing = set(inspect(connection).get_table_names())
-        tables = [table for table in Base.metadata.sorted_tables if table.name in existing]
+        tables = historical_tables(connection)
         before = [
             connection.execute(select(table).order_by(*table.primary_key)).all() for table in tables
         ]

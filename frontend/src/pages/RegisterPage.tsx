@@ -51,15 +51,30 @@ export function RegisterPage() {
       <div className="container auth-page">
         <section className="auth-card auth-card--success" aria-labelledby="register-success-title">
           <p className="eyebrow">АККАУНТ</p>
-          <h1 id="register-success-title">Аккаунт создан</h1>
-          <p>Используйте указанную почту и пароль для входа.</p>
+          <h1 id="register-success-title">Подтверждение регистрации</h1>
+          <p>
+            Если эта почта ещё не зарегистрирована, мы отправили письмо со ссылкой для
+            подтверждения. Откройте ссылку, чтобы завершить регистрацию. Проверьте также папку
+            «Спам».
+          </p>
           <Link
             className="ui-button ui-button--primary auth-card__action"
-            to="/login"
-            state={navigation}
+            to="/verify-email"
+            state={{ email: mutation.variables?.email }}
           >
-            Войти
+            Письмо не пришло
           </Link>
+          <p className="auth-card__switch">
+            Уже есть аккаунт?{' '}
+            <Link to="/login" state={navigation}>
+              Войти
+            </Link>{' '}
+            или{' '}
+            <Link to="/forgot-password" state={{ email: mutation.variables?.email }}>
+              восстановить пароль
+            </Link>
+            .
+          </p>
         </section>
       </div>
     )

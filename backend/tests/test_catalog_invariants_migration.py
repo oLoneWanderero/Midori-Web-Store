@@ -5,12 +5,13 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from migration_helpers import historical_tables, insert_historical_user
 from sqlalchemy import inspect, select, text, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.passwords import hash_password
 from app.db.session import Database
-from app.models import Base, Brand, Category, ProductImage, User
+from app.models import Brand, Category, ProductImage
 from app.schemas.catalog import ProductCreate, SkuCreate
 from app.services.catalog import create_product
 
@@ -32,11 +33,9 @@ def migrate(database: Database, revision: str, *, downgrade: bool = False) -> No
 
 def snapshot(database: Database) -> list[list[tuple[object, ...]]]:
     with database.engine.connect() as connection:
-        existing = set(inspect(connection).get_table_names())
         return [
             [tuple(row) for row in connection.execute(select(table).order_by(*table.primary_key))]
-            for table in Base.metadata.sorted_tables
-            if table.name in existing
+            for table in historical_tables(connection)
         ]
 
 
@@ -74,10 +73,10 @@ def legacy_catalog(database: Database) -> tuple[int, int, int]:
                 root,
                 child,
                 brand,
-                User(
-                    name="Анна", email="anna@example.com", password_hash=hash_password("test-pass")
-                ),
             ]
+        )
+        insert_historical_user(
+            session, name="Анна", email="anna@example.com", password_hash=hash_password("test-pass")
         )
     with database.sessions() as session:
         product = create_product(

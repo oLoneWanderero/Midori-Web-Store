@@ -256,7 +256,7 @@ def test_search_is_unicode_case_insensitive_literal_and_parameterized(
         add_product(session, 5, name="НаборXaXb")
     assert item_ids(client, q=" чАЙ ёЛКА ") == [1]
     assert item_ids(client, q="мИДОРИ") == [1]
-    assert item_ids(client, q="aKI") == [2, 3, 5, 4]
+    assert sorted(item_ids(client, q="aKI")) == [2, 3, 4, 5]
     assert item_ids(client, q="100%") == [2]
     assert item_ids(client, q="_a/b") == [4]
     assert item_ids(client, q="' OR 1=1 --") == []

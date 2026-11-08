@@ -5,7 +5,12 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
-from app.schemas.auth import Email, Name
+from app.schemas.auth import Email, Name, Password
+
+
+class ProfileDeleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    password: Password
 
 
 class ProfileUpdateRequest(BaseModel):

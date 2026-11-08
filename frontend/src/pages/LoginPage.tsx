@@ -101,7 +101,9 @@ export function LoginPage() {
         )}
         {navigation.reason === 'signed-out' && (
           <p className="auth-card__notice" role="status">
-            Вы вышли из аккаунта.
+            {navigation.accountDeleted
+              ? 'Аккаунт удалён. Все сеансы входа завершены.'
+              : 'Вы вышли из аккаунта.'}
           </p>
         )}
         {navigation.guestCartUnavailable && (
@@ -151,6 +153,9 @@ export function LoginPage() {
             Войти
           </Button>
         </form>
+        <p className="auth-card__switch">
+          <Link to="/forgot-password">Забыли пароль?</Link>
+        </p>
         <p className="auth-card__switch">
           Нет аккаунта?{' '}
           <Link to="/register" state={registrationNavigation}>

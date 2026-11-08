@@ -4,6 +4,7 @@ export type LoginNavigationState = {
   returnTo: string
   reason?: LoginReason
   guestCartUnavailable?: true
+  accountDeleted?: true
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -38,5 +39,6 @@ export function readLoginNavigationState(
     returnTo: safeReturnTo(value.returnTo, fallback),
     ...(reason ? { reason } : {}),
     ...(guestCartUnavailable ? { guestCartUnavailable } : {}),
+    ...(reason === 'signed-out' && value.accountDeleted === true ? { accountDeleted: true } : {}),
   }
 }

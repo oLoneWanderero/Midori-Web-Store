@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from migration_helpers import historical_tables, insert_historical_user
 from psycopg.errors import CheckViolation
 from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
@@ -13,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.passwords import hash_password
 from app.core.session_tokens import generate_session_token, hash_session_token
 from app.db.session import Database
-from app.models import LoginRateLimit, User, UserRole, UserSession
+from app.models import LoginRateLimit, UserRole, UserSession
 
 pytestmark = pytest.mark.postgres
 HEAD = "0003_login_rate_limits"
@@ -31,25 +32,27 @@ def test_login_quota_upgrade_and_downgrade_preserve_existing_accounts_and_sessio
 
     now = datetime.now(UTC)
     with database.sessions.begin() as session:
-        user = User(
+        user_id = insert_historical_user(
+            session,
             name="Анна",
             email="anna@example.com",
             password_hash=hash_password("test-password-123"),
             role=UserRole.ADMIN,
             is_blocked=True,
         )
-        session.add(user)
-        session.flush()
         session.add(
             UserSession(
-                user_id=user.id,
+                user_id=user_id,
                 token_hash=hash_session_token(generate_session_token()),
                 created_at=now,
                 expires_at=now + timedelta(days=1),
             )
         )
     with database.engine.connect() as connection:
-        before_users = connection.execute(select(User.__table__)).all()
+        users_table = next(
+            table for table in historical_tables(connection) if table.name == "users"
+        )
+        before_users = connection.execute(select(users_table)).all()
         before_sessions = connection.execute(select(UserSession.__table__)).all()
         assert "login_rate_limits" not in inspect(connection).get_table_names()
 
@@ -58,7 +61,7 @@ def test_login_quota_upgrade_and_downgrade_preserve_existing_accounts_and_sessio
         command.upgrade(config, HEAD)
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == HEAD
         assert "login_rate_limits" in inspect(connection).get_table_names()
-        assert connection.execute(select(User.__table__)).all() == before_users
+        assert connection.execute(select(users_table)).all() == before_users
         assert connection.execute(select(UserSession.__table__)).all() == before_sessions
     with database.sessions.begin() as session:
         session.add(LoginRateLimit(key_hash=KEY_HASH, attempts=1, expires_at=now))
@@ -72,7 +75,7 @@ def test_login_quota_upgrade_and_downgrade_preserve_existing_accounts_and_sessio
             "users",
             "user_sessions",
         }
-        assert connection.execute(select(User.__table__)).all() == before_users
+        assert connection.execute(select(users_table)).all() == before_users
         assert connection.execute(select(UserSession.__table__)).all() == before_sessions
 
 

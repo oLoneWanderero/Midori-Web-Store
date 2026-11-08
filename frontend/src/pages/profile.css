@@ -20,6 +20,22 @@
 .profile-card + .profile-card {
   margin-top: var(--space-6);
 }
+.profile-deletion {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+.profile-form__show-password {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+.profile-form__show-password input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--color-brand);
+}
 .profile-card__heading {
   display: flex;
   justify-content: space-between;

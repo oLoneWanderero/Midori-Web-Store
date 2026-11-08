@@ -53,6 +53,20 @@ class RegisterRequest(LoginRequest):
     name: Name
 
 
+class EmailRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    email: Email
+
+
+class EmailTokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    token: Annotated[SecretStr, Field(min_length=43, max_length=43)]
+
+
+class PasswordResetRequest(EmailTokenRequest):
+    password: Password
+
+
 class CurrentUserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: Annotated[int, Field(gt=0)]
