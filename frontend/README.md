@@ -160,7 +160,7 @@ FE-02 завершен: визуальная основа, адаптивные 
 
 ## Документация
 
-- [Эпики frontend](../docs/frontend-epics.md)
+- [Единый план эпиков: CONTENT, frontend и backend](../docs/epics.md)
 - [Визуальная основа](../docs/frontend-design.md)
 - [Приемка общего интерфейса](../docs/frontend-acceptance.md)
 - [Контракт входа и сессии](../docs/auth-api.md)

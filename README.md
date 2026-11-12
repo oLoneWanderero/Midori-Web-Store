@@ -161,7 +161,7 @@ NEW → ASSEMBLING → READY → COMPLETED
 - Docker Compose
 - Nginx
 
-Подробное описание — в [архитектуре проекта](docs/architecture.md). Последовательность серверной реализации зафиксирована в [backend-эпиках](docs/backend-epics.md).
+Подробное описание — в [архитектуре проекта](docs/architecture.md). Задачи CONTENT, frontend и backend со статусами собраны в [едином плане эпиков](docs/epics.md).
 
 Подтверждение регистрации и восстановление пароля используют Яндекс SMTP.
 Настройки ящика и проверка сценариев: [подключение почты](docs/smtp.md).
@@ -176,7 +176,7 @@ NEW → ASSEMBLING → READY → COMPLETED
 
 Frontend, backend, миграции, создание первого администратора и обработчик
 истечения резервов запускаются через Docker Compose. Следующий функциональный
-этап — оценки и отзывы, начиная с BE-12.1 из [плана backend](docs/backend-epics.md).
+этап — оценки и отзывы, начиная с BE-12.1 из [единого плана](docs/epics.md#be-12).
 Ручную приемку и размещение ведет автор проекта.
 
 ## Локальный запуск
@@ -241,8 +241,7 @@ Frontend работает в контейнере Vite и передает `/api
 
 - [Архитектура](docs/architecture.md)
 - [План разработки](docs/roadmap.md)
-- [CONTENT-01: документы сайта, оценки и комментарии](docs/content-epic.md)
-- [Эпики frontend](docs/frontend-epics.md)
+- [Единый план эпиков: CONTENT, frontend и backend](docs/epics.md)
 - [Подготовка оформления заказа](docs/checkout-api.md)
 - [Публичное отслеживание заказа](docs/order-tracking-api.md)
 - [Профиль и собственные заказы](docs/account-api.md)

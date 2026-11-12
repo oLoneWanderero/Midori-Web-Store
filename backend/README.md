@@ -1032,4 +1032,5 @@ docker compose run --rm order-expiration python -m app.management.container expi
 В журнал попадают количество завершённых заказов и тип ошибки, без контактов,
 учётных данных и текста SQL. Дополнительный брокер задач не нужен.
 
-См. [архитектуру](../docs/architecture.md) и [план](../docs/roadmap.md).
+См. [архитектуру](../docs/architecture.md), [единый план эпиков](../docs/epics.md)
+и [укрупненный план](../docs/roadmap.md).
