@@ -66,7 +66,11 @@ class NoReviewParameters(BaseModel):
 
 
 class ReviewCreateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+        json_schema_extra={"examples": [{"rating": 5, "comment": "Приятный вкус."}, {"rating": 4}]},
+    )
 
     rating: Annotated[int, Field(strict=True, ge=1, le=5)]
     comment: Annotated[str | None, Field(strict=True, max_length=2000)] = None
@@ -78,16 +82,28 @@ class ReviewCreateRequest(BaseModel):
 
 
 class ReviewUpdateRequest(ReviewCreateRequest):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"version": 2, "rating": 4, "comment": None}]}
+    )
+
     version: SafeId
 
 
 class ReviewVersionRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        hide_input_in_errors=True,
+        json_schema_extra={"examples": [{"version": 3}]},
+    )
 
     version: SafeId
 
 
 class ReviewHideRequest(ReviewVersionRequest):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"version": 2, "reason": "Нарушение правил публикации."}]}
+    )
+
     reason: Annotated[str, Field(strict=True, min_length=3, max_length=500)]
 
     @field_validator("reason", mode="before")

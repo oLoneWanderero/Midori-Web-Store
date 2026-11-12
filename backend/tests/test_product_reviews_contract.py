@@ -262,3 +262,16 @@ def test_openapi_declares_implemented_operations_and_separate_response_fields() 
         "hidden_at",
         "hidden_by",
     }
+
+
+@pytest.mark.parametrize(
+    "model", [ReviewCreateRequest, ReviewUpdateRequest, ReviewVersionRequest, ReviewHideRequest]
+)
+def test_swagger_request_examples_match_strict_runtime_contract(model: type[BaseModel]) -> None:
+    schema = create_app().openapi()["components"]["schemas"][model.__name__]
+    assert schema["additionalProperties"] is False
+    assert schema["examples"]
+    for example in schema["examples"]:
+        model.model_validate(example)
+        assert set(example) <= set(model.model_fields)
+        assert set(schema["required"]) <= set(example)
