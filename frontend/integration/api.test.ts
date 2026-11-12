@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { createQueryClient } from '../src/app/providers/query-client'
 import { api } from '../src/shared/api'
 import { productsQuery } from '../src/entities/product/catalog'
@@ -34,6 +36,10 @@ import {
   changeAdminUserRole,
 } from '../src/entities/admin/users'
 import { saveStaffProduct, staffProductQuery } from '../src/entities/product/staff'
+import { MutationObserver } from '@tanstack/react-query'
+import { reviewApi } from '../src/entities/review/api'
+import { reviewQueries, reviewMutations } from '../src/entities/review/queries'
+import { confirmEmail } from '../src/features/auth/email-actions'
 
 const nativeFetch = globalThis.fetch
 const origin = import.meta.env.VITE_INTEGRATION_ORIGIN
@@ -98,6 +104,101 @@ async function selectProduct() {
   return queryClient.fetchQuery(productDetailQuery(product!.slug))
 }
 
+async function registrationToken(email: string) {
+  const mailbox = process.env.MIDORI_INTEGRATION_MAILBOX
+  if (!mailbox) throw new Error('Disposable test mailbox is not configured')
+  return vi.waitFor(async () => {
+    for (const file of await readdir(mailbox)) {
+      const message = JSON.parse(await readFile(join(mailbox, file), 'utf8')) as {
+        to: string
+        text: string
+      }
+      const token = message.text.match(/#token=([A-Za-z0-9_-]{43})/)?.[1]
+      if (message.to === email && token) return token
+    }
+    throw new Error('Verification email has not arrived in the disposable mailbox')
+  })
+}
+
+it('uses the manual review client and query options with real versioned CRUD and moderation', async () => {
+  const product = await selectProduct()
+  const original = await queryClient.fetchQuery(reviewQueries.product(product.id))
+  await expect(reviewApi.getOwnReview(product.id)).rejects.toMatchObject({ status: 401 })
+  const customer = await signIn('customer')
+  expect(await queryClient.fetchQuery(reviewQueries.own(product.id, customer.user))).toBeNull()
+  const mutations = reviewMutations(queryClient)
+  const created = await new MutationObserver(queryClient, mutations.create(product.id)).mutate({
+    rating: 5,
+    comment: '  Чай\r\n🍵  ',
+  })
+  expect(created).toMatchObject({ product_id: product.id, version: 1, comment: 'Чай\n🍵' })
+  expect((await queryClient.fetchQuery(reviewQueries.product(product.id))).total).toBe(
+    original.total + 1,
+  )
+  await expect(reviewApi.createReview(product.id, { rating: 5 })).rejects.toMatchObject({
+    code: 'REVIEW_ALREADY_EXISTS',
+  })
+  const edited = await new MutationObserver(queryClient, mutations.update(created.id)).mutate({
+    version: 1,
+    rating: 4,
+  })
+  expect(edited).toMatchObject({ version: 2, comment: null })
+  await logout()
+  await signIn('staff')
+  await expect(
+    reviewApi.hideReview(created.id, { version: 2, reason: 'Причина' }),
+  ).rejects.toMatchObject({ status: 403 })
+  await logout()
+  const admin = await signIn('admin')
+  const hidden = await new MutationObserver(queryClient, mutations.hide(created.id)).mutate({
+    version: 2,
+    reason: 'Причина',
+  })
+  expect(hidden).toMatchObject({ version: 3, hidden_by: admin.user.id, is_hidden: true })
+  expect((await queryClient.fetchQuery(reviewQueries.adminDetail(created.id, admin.user))).id).toBe(
+    created.id,
+  )
+  const filtered = await queryClient.fetchQuery(
+    reviewQueries.adminList(admin.user, { productId: product.id, isHidden: true }),
+  )
+  expect(filtered.items.map((item) => item.id)).toContain(created.id)
+  expect(
+    (await reviewApi.listAdminReviews({ productId: product.id, isHidden: false })).items.map(
+      (item) => item.id,
+    ),
+  ).not.toContain(created.id)
+  await logout()
+  await signIn('customer')
+  const own = await queryClient.fetchQuery(reviewQueries.own(product.id, customer.user))
+  expect(own).toMatchObject({ id: created.id, version: 3, hidden_reason: 'Причина' })
+  expect(
+    await new MutationObserver(queryClient, mutations.update(created.id)).mutate({
+      version: 3,
+      rating: 3,
+      comment: '<b>Обычный текст</b>',
+    }),
+  ).toMatchObject({ version: 4, is_hidden: true })
+  await expect(reviewApi.updateReview(created.id, { version: 3, rating: 2 })).rejects.toMatchObject(
+    { code: 'REVIEW_VERSION_CONFLICT' },
+  )
+  await logout()
+  await signIn('admin')
+  expect(
+    await new MutationObserver(queryClient, mutations.restore(created.id)).mutate({ version: 4 }),
+  ).toMatchObject({ version: 5, is_hidden: false, hidden_by: null })
+  await logout()
+  await signIn('customer')
+  await new MutationObserver(queryClient, mutations.delete(created.id)).mutate(5)
+  expect(await reviewApi.getOwnReview(product.id)).toBeNull()
+  const replacement = await reviewApi.createReview(product.id, { rating: 5 })
+  expect(replacement.id).not.toBe(created.id)
+  await expect(reviewApi.deleteReview(created.id, 5)).rejects.toMatchObject({
+    code: 'REVIEW_NOT_FOUND',
+  })
+  expect((await reviewApi.getOwnReview(product.id))?.id).toBe(replacement.id)
+  await reviewApi.deleteReview(replacement.id, replacement.version)
+})
+
 async function order(ownerId: number | null) {
   const product = await selectProduct()
   await addCartItem(product.sku.id, 1)
@@ -143,6 +244,8 @@ it('persists registration, merges the guest cart and cancels an account order', 
     passwordConfirm: password,
     documents_accepted: true,
   })
+  await expect(login({ email, password })).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' })
+  await confirmEmail(await registrationToken(email))
   const signedIn = await login({ email, password })
   expect(signedIn.user.email).toBe(email)
   expect(signedIn.cart.total_quantity).toBe(1)

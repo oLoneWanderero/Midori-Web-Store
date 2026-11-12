@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.app.json",
   "compilerOptions": {
+    "types": ["vite/client", "@testing-library/jest-dom", "node"],
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.integration.tsbuildinfo"
   },
   "include": ["integration"]
