@@ -129,7 +129,9 @@ describe('cart flow', () => {
     await screen.findByRole('heading', { level: 1, name: product.name })
     await userEvent.click(screen.getByRole('button', { name: 'Увеличить количество' }))
     await userEvent.click(screen.getByRole('button', { name: 'Добавить в корзину' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Товар добавлен в корзину')
+    expect(
+      await within(screen.getByRole('region', { name: product.name })).findByRole('status'),
+    ).toHaveTextContent('Товар добавлен в корзину')
     const cartLink = await within(screen.getByRole('banner')).findByRole('link', {
       name: 'Корзина, 2 товара',
     })
@@ -167,7 +169,7 @@ describe('cart flow', () => {
     setup(`/products/${product.slug}`)
     await screen.findByRole('heading', { level: 1, name: product.name })
     await userEvent.click(screen.getByRole('button', { name: 'Добавить в корзину' }))
-    await screen.findByRole('status')
+    await within(screen.getByRole('region', { name: product.name })).findByRole('status')
     await userEvent.click(
       within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 1 товар' }),
     )
@@ -211,7 +213,7 @@ describe('cart flow', () => {
     await userEvent.click(increase)
     await userEvent.click(increase)
     await userEvent.click(screen.getByRole('button', { name: 'Добавить в корзину' }))
-    await screen.findByRole('status')
+    await within(screen.getByRole('region', { name: product.name })).findByRole('status')
     await userEvent.click(
       within(screen.getByRole('banner')).getByRole('link', { name: 'Корзина, 5 товаров' }),
     )

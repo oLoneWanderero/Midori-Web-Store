@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { productDetailQuery, productSlugPattern } from '../entities/product/detail'
 import { ProductGallery } from '../entities/product/ProductGallery'
 import { ProductPurchasePanel } from '../features/product/ProductPurchasePanel'
+import { ProductReviews } from '../features/reviews/ProductReviews'
 import { ApiError } from '../shared/api'
 import { Breadcrumbs, EmptyState, ErrorState, LoadingState } from '../shared/ui'
 import './product.css'
@@ -155,6 +156,7 @@ export function ProductPage() {
           </dl>
         </section>
       </div>
+      <ProductReviews key={details.id} productId={details.id} />
     </div>
   )
 }

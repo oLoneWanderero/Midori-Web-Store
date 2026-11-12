@@ -30,6 +30,13 @@ describe('product page', () => {
         const url = new URL(input.toString())
         if (url.pathname.endsWith('/cart'))
           return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+        if (/\/products\/\d+\/reviews$/.test(url.pathname))
+          return Response.json({
+            items: [],
+            total: 0,
+            page: Number(url.searchParams.get('page')),
+            page_size: 10,
+          })
         const slug = url.pathname.split('/').at(-1)!
         const detail = fixtureProductDetail(slug)
         return detail
@@ -89,6 +96,23 @@ describe('product page', () => {
     expect(screen.getByText('В наличии')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Аллергены' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Добавить в корзину' })).toBeEnabled()
+    expect(await screen.findByRole('heading', { name: 'Отзывов пока нет' })).toBeVisible()
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([input]) =>
+            new URL(input.toString()).pathname === `/api/v1/products/${detail.id}/reviews`,
+        ),
+    ).toBe(true)
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([input]) =>
+            new URL(input.toString()).pathname === `/api/v1/products/${detail.sku.id}/reviews`,
+        ),
+    ).toBe(false)
   })
 
   it('shows a placeholder and omits empty optional information from a valid server card', async () => {

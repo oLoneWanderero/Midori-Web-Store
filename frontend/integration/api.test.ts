@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createElement } from 'react'
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createQueryClient } from '../src/app/providers/query-client'
@@ -39,6 +43,8 @@ import { saveStaffProduct, staffProductQuery } from '../src/entities/product/sta
 import { MutationObserver } from '@tanstack/react-query'
 import { reviewApi } from '../src/entities/review/api'
 import { reviewQueries, reviewMutations } from '../src/entities/review/queries'
+import { productReviewsKey } from '../src/entities/review/queries'
+import { ProductReviews } from '../src/features/reviews/ProductReviews'
 import { confirmEmail } from '../src/features/auth/email-actions'
 
 const nativeFetch = globalThis.fetch
@@ -89,6 +95,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup()
   queryClient.clear()
   vi.unstubAllGlobals()
 })
@@ -197,6 +204,42 @@ it('uses the manual review client and query options with real versioned CRUD and
   })
   expect((await reviewApi.getOwnReview(product.id))?.id).toBe(replacement.id)
   await reviewApi.deleteReview(replacement.id, replacement.version)
+})
+
+it('renders public reviews from the real API and respects administrator hiding/restoring', async () => {
+  const product = await selectProduct()
+  const customer = await signIn('customer')
+  const comment = '<b>Обычный текст</b> 🍵'
+  const created = await reviewApi.createReview(product.id, { rating: 5, comment })
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(MemoryRouter, {}, createElement(ProductReviews, { productId: product.id })),
+    ),
+  )
+  expect(await screen.findByText(comment)).toBeDefined()
+  expect(screen.getByRole('article', { name: customer.user.name })).toBeDefined()
+  expect(screen.getByRole('img', { name: 'Оценка: 5 из 5' })).toBeDefined()
+  expect(view.container.querySelector('.review-card b')).toBeNull()
+  await logout()
+  await signIn('admin')
+  await act(async () => {
+    await reviewApi.hideReview(created.id, { version: 1, reason: 'Проверка скрытия' })
+    await queryClient.invalidateQueries({ queryKey: productReviewsKey(product.id) })
+  })
+  expect(await screen.findByRole('heading', { name: 'Отзывов пока нет' })).toBeDefined()
+  expect(screen.queryByText(comment)).toBeNull()
+  expect(screen.queryByText('Проверка скрытия')).toBeNull()
+  await act(async () => {
+    await reviewApi.restoreReview(created.id, { version: 2 })
+    await queryClient.invalidateQueries({ queryKey: productReviewsKey(product.id) })
+  })
+  expect(await screen.findByText(comment)).toBeDefined()
+  view.unmount()
+  await logout()
+  await signIn('customer')
+  await reviewApi.deleteReview(created.id, 3)
 })
 
 async function order(ownerId: number | null) {
