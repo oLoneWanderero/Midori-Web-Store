@@ -2,10 +2,45 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.main import create_app
-from app.schemas.product_review import ReviewCreateRequest
+from app.schemas.product_review import (
+    ReviewCreateRequest,
+    ReviewHideRequest,
+    ReviewUpdateRequest,
+    ReviewVersionRequest,
+)
+
+
+@pytest.mark.parametrize("model", [ReviewUpdateRequest, ReviewHideRequest, ReviewVersionRequest])
+@pytest.mark.parametrize("version", [0, -1, True, False, "1", 1.0, None, 2**53])
+def test_mutation_versions_are_strict_positive_safe_integers(
+    model: type[BaseModel], version: object
+) -> None:
+    data: dict[str, object] = {"version": version}
+    if model is ReviewUpdateRequest:
+        data["rating"] = 4
+    elif model is ReviewHideRequest:
+        data["reason"] = "Причина"
+    with pytest.raises(ValidationError):
+        model.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [None, "", " \r\n", "аб", "x" * 501, 123, True, [], "a\x00b", "\ud800"],
+    ids=["null", "empty", "blank", "short", "long", "number", "bool", "array", "nul", "surrogate"],
+)
+def test_hiding_requires_a_valid_normalized_reason(reason: object) -> None:
+    with pytest.raises(ValidationError):
+        ReviewHideRequest.model_validate({"version": 1, "reason": reason})
+
+
+def test_hiding_normalizes_and_counts_unicode_before_enforcing_the_limit() -> None:
+    assert ReviewHideRequest(version=1, reason="  Один\r\nдва\rтри  ").reason == "Один\nдва\nтри"
+    assert ReviewHideRequest(version=1, reason="  " + "🍵" * 500 + "  ").reason == "🍵" * 500
+    assert ReviewUpdateRequest(version=1, rating=5).comment is None
 
 
 @pytest.mark.parametrize("rating", [1, 2, 3, 4, 5])
@@ -150,6 +185,46 @@ def test_openapi_declares_implemented_operations_and_separate_response_fields() 
     assert request["properties"]["rating"]["minimum"] == 1
     assert request["properties"]["rating"]["maximum"] == 5
     assert {"type": "string", "maxLength": 2000} in request["properties"]["comment"]["anyOf"]
+    commands = [
+        ("/api/v1/reviews/{review_id}", "put", "product_reviews_update", "ReviewUpdateRequest"),
+        ("/api/v1/reviews/{review_id}", "delete", "product_reviews_delete", None),
+        (
+            "/api/v1/admin/reviews/{review_id}/hide",
+            "post",
+            "admin_reviews_hide",
+            "ReviewHideRequest",
+        ),
+        (
+            "/api/v1/admin/reviews/{review_id}/restore",
+            "post",
+            "admin_reviews_restore",
+            "ReviewVersionRequest",
+        ),
+    ]
+    assert set(paths["/api/v1/reviews/{review_id}"]) == {"put", "delete"}
+    for path, method, operation_id, body_model in commands:
+        operation = paths[path][method]
+        assert operation["operationId"] == operation_id
+        assert {"401", "403", "404", "409", "422"} <= set(operation["responses"])
+        if body_model is None:
+            assert "requestBody" not in operation
+            assert "content" not in operation["responses"]["204"]
+            assert {param["name"] for param in operation["parameters"]} == {"review_id", "version"}
+            assert all(param["required"] for param in operation["parameters"])
+        else:
+            assert operation["requestBody"]["content"]["application/json"]["schema"][
+                "$ref"
+            ].endswith("/" + body_model)
+            assert models[body_model]["additionalProperties"] is False
+            assert "version" in models[body_model]["required"]
+            assert {param["name"] for param in operation["parameters"]} == {"review_id"}
+            response_model = "OwnReviewResponse" if method == "put" else "AdminReviewResponse"
+            assert operation["responses"]["200"]["content"]["application/json"]["schema"][
+                "$ref"
+            ].endswith("/" + response_model)
+    assert set(models["ReviewUpdateRequest"]["properties"]) == {"version", "rating", "comment"}
+    assert set(models["ReviewHideRequest"]["properties"]) == {"version", "reason"}
+    assert set(models["ReviewVersionRequest"]["properties"]) == {"version"}
     assert set(models["PublicReviewResponse"]["properties"]) == {
         "id",
         "rating",

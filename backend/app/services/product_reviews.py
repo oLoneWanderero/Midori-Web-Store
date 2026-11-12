@@ -28,6 +28,21 @@ def already_exists() -> ApiError:
     return ApiError(409, "REVIEW_ALREADY_EXISTS", "Вы уже оставили отзыв об этом товаре.")
 
 
+def own_review_response(review: ProductReview, author: User) -> OwnReviewResponse:
+    return OwnReviewResponse(
+        id=review.id,
+        product_id=review.product_id,
+        rating=review.rating,
+        comment=review.comment,
+        author_name=author.name,
+        version=review.version,
+        is_hidden=review.is_hidden,
+        hidden_reason=review.hidden_reason,
+        created_at=review.created_at,
+        updated_at=review.updated_at,
+    )
+
+
 def lock_visible_product(session: Session, product_id: int) -> None:
     # Stabilize the product before choosing its SKU, preserving catalog lock order.
     product = session.scalar(
@@ -70,18 +85,7 @@ def create_review(
         )
         session.add(review)
         session.flush()
-        response = OwnReviewResponse(
-            id=review.id,
-            product_id=review.product_id,
-            rating=review.rating,
-            comment=review.comment,
-            author_name=author.name,
-            version=review.version,
-            is_hidden=review.is_hidden,
-            hidden_reason=review.hidden_reason,
-            created_at=review.created_at,
-            updated_at=review.updated_at,
-        )
+        response = own_review_response(review, author)
         session.commit()
         return response
     except IntegrityError as error:

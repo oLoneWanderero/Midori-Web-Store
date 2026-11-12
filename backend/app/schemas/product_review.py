@@ -38,6 +38,15 @@ def boolean_parameter(value: object) -> bool | None:
 ReviewParameterId = Annotated[int, Field(gt=0, le=2**53 - 1), BeforeValidator(integer_parameter)]
 
 
+def normalize_review_text(value: object) -> object:
+    if not isinstance(value, str):
+        return value
+    # PostgreSQL text requires Unicode scalar values and cannot store NUL.
+    if "\x00" in value or any(0xD800 <= ord(character) <= 0xDFFF for character in value):
+        raise ValueError("Use valid Unicode text without NUL")
+    return value.replace("\r\n", "\n").replace("\r", "\n").strip() or None
+
+
 class ReviewPageQuery(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
@@ -51,7 +60,7 @@ class AdminReviewQuery(ReviewPageQuery):
 
 
 class NoReviewParameters(BaseModel):
-    """Publication, own-review and administrator-detail routes accept no query parameters."""
+    """Routes without filters reject unknown query parameters."""
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
@@ -65,12 +74,32 @@ class ReviewCreateRequest(BaseModel):
     @field_validator("comment", mode="before")
     @classmethod
     def normalize_comment(cls, value: object) -> object:
-        if not isinstance(value, str):
-            return value
-        # PostgreSQL text requires Unicode scalar values and cannot store NUL.
-        if "\x00" in value or any(0xD800 <= ord(character) <= 0xDFFF for character in value):
-            raise ValueError("Use valid Unicode text without NUL")
-        return value.replace("\r\n", "\n").replace("\r", "\n").strip() or None
+        return normalize_review_text(value)
+
+
+class ReviewUpdateRequest(ReviewCreateRequest):
+    version: SafeId
+
+
+class ReviewVersionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    version: SafeId
+
+
+class ReviewHideRequest(ReviewVersionRequest):
+    reason: Annotated[str, Field(strict=True, min_length=3, max_length=500)]
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def normalize_reason(cls, value: object) -> object:
+        return normalize_review_text(value)
+
+
+class ReviewDeleteQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    version: ReviewParameterId
 
 
 class PublicReviewResponse(BaseModel):

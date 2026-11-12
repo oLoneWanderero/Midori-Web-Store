@@ -1,12 +1,12 @@
-"""Review publication, public pages, the author's review and administrator-only reads."""
+"""Public review reads, versioned author operations and ADMIN-only moderation."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import BeforeValidator
 
 from app.api.dependencies import AdminUser, AuthenticatedUser, DatabaseSession, SessionToken
-from app.core.errors import error_response_docs
+from app.core.errors import ApiError, error_response_docs
 from app.schemas.product_review import (
     AdminReviewQuery,
     AdminReviewResponse,
@@ -15,11 +15,15 @@ from app.schemas.product_review import (
     OwnReviewResponse,
     PublicReviewResponse,
     ReviewCreateRequest,
+    ReviewDeleteQuery,
+    ReviewHideRequest,
     ReviewPage,
     ReviewPageQuery,
+    ReviewUpdateRequest,
+    ReviewVersionRequest,
     integer_parameter,
 )
-from app.services import product_reviews
+from app.services import product_reviews, review_changes
 
 ReviewPathId = Annotated[int, Path(gt=0, le=2**53 - 1), BeforeValidator(integer_parameter)]
 
@@ -29,6 +33,19 @@ def no_store(response: Response) -> None:
 
 
 router = APIRouter(tags=["Reviews"], dependencies=[Depends(no_store)])
+
+
+async def no_body(request: Request) -> None:
+    if await request.body():
+        raise ApiError(422, "VALIDATION_ERROR", "Тело запроса не допускается.")
+
+
+CHANGE_ERRORS: dict[int | str, dict[str, Any]] = {
+    401: error_response_docs("A valid session is required"),
+    403: error_response_docs("The account is blocked, access is denied or CSRF validation failed"),
+    404: error_response_docs("The review is missing or unavailable to the current actor"),
+    409: error_response_docs("The expected review version is no longer current"),
+}
 
 
 @router.get(
@@ -111,6 +128,117 @@ def own_review(
     session: DatabaseSession,
 ) -> OwnReviewEnvelope:
     return product_reviews.get_own_review(session, product_id, user.id)
+
+
+@router.put(
+    "/reviews/{review_id}",
+    response_model=OwnReviewResponse,
+    operation_id="product_reviews_update",
+    summary="Replace the current author's rating and comment",
+    description=(
+        "Requires a current session of any role and CSRF. Only the author can edit; missing "
+        "and foreign reviews return the same 404. Archived and non-public products are allowed. "
+        "Rating and version are required strict JSON integers; an omitted comment clears it. "
+        "Comment normalization matches publication. The expected version is checked under "
+        "a row lock before comparing content. Actual changes increment version and updated_at; "
+        "unchanged content keeps both. A hidden review remains hidden with its moderation "
+        "metadata intact. Query parameters and server-controlled fields are rejected. "
+        "The response follows commit; after a lost response, read the own-review endpoint."
+    ),
+    responses=CHANGE_ERRORS,
+)
+def update_review(
+    review_id: ReviewPathId,
+    data: ReviewUpdateRequest,
+    filters: Annotated[NoReviewParameters, Query()],
+    user: AuthenticatedUser,
+    token: SessionToken,
+    session: DatabaseSession,
+) -> OwnReviewResponse:
+    return review_changes.update_review(session, token, review_id, data)
+
+
+@router.delete(
+    "/reviews/{review_id}",
+    status_code=204,
+    response_class=Response,
+    operation_id="product_reviews_delete",
+    summary="Delete the current author's review at its expected version",
+    description=(
+        "Requires a current session of any role and CSRF. The positive safe-integer version "
+        "query parameter is mandatory; no body or other query parameters are accepted. "
+        "Only the author can delete, including hidden reviews of archived products. "
+        "Version is checked under a row lock. A successful deletion commits before returning "
+        "204 with no body. Missing, foreign and already-deleted reviews return the same 404. "
+        "A delayed retry addresses the old review ID and cannot delete a newly created review."
+    ),
+    dependencies=[Depends(no_body)],
+    responses=CHANGE_ERRORS,
+)
+def delete_review(
+    review_id: ReviewPathId,
+    filters: Annotated[ReviewDeleteQuery, Query()],
+    user: AuthenticatedUser,
+    token: SessionToken,
+    session: DatabaseSession,
+) -> Response:
+    review_changes.delete_review(session, token, review_id, filters.version)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/admin/reviews/{review_id}/hide",
+    response_model=AdminReviewResponse,
+    operation_id="admin_reviews_hide",
+    summary="Hide a review with a reason as ADMIN",
+    description=(
+        "Only a current ADMIN session can hide reviews; CSRF is required. The body accepts "
+        "only version and a plain-text reason of 3–500 Unicode code points after normalization. "
+        "The version is checked before any no-op detection. A real change increments version "
+        "and records the current moderator and UTC timestamp. Repeating the same reason at "
+        "the current version preserves all metadata. Rating and author text cannot be edited. "
+        "Archived products and blocked authors are allowed; deleted authors return 404. "
+        "Query parameters are rejected; the response follows commit."
+    ),
+    responses=CHANGE_ERRORS,
+)
+def hide_review(
+    review_id: ReviewPathId,
+    data: ReviewHideRequest,
+    filters: Annotated[NoReviewParameters, Query()],
+    user: AdminUser,
+    token: SessionToken,
+    session: DatabaseSession,
+) -> AdminReviewResponse:
+    return review_changes.change_visibility(
+        session, token, review_id, data.version, reason=data.reason
+    )
+
+
+@router.post(
+    "/admin/reviews/{review_id}/restore",
+    response_model=AdminReviewResponse,
+    operation_id="admin_reviews_restore",
+    summary="Restore a hidden review as ADMIN",
+    description=(
+        "Only a current ADMIN session can restore reviews; CSRF is required. The body accepts "
+        "only the required strict safe-integer version. The version is checked under the row "
+        "lock before no-op detection. Restoration clears reason, moderator and hiding time "
+        "and increments version and updated_at. An already-visible review at the current "
+        "version is unchanged. Product visibility still controls public reads. Deleted authors "
+        "return 404. Query parameters are rejected; the response follows commit."
+    ),
+    responses=CHANGE_ERRORS,
+)
+def restore_review(
+    review_id: ReviewPathId,
+    data: ReviewVersionRequest,
+    filters: Annotated[NoReviewParameters, Query()],
+    user: AdminUser,
+    token: SessionToken,
+    session: DatabaseSession,
+) -> AdminReviewResponse:
+    return review_changes.change_visibility(session, token, review_id, data.version, reason=None)
 
 
 @router.get(
