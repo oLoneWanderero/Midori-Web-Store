@@ -3,6 +3,7 @@
 import hashlib
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from threading import Barrier
@@ -484,15 +485,26 @@ def test_concurrent_first_additions_share_one_cart_and_do_not_lose_quantity(
     cookies = dict(client.cookies)
     start = Barrier(2)
 
-    def worker() -> Response:
-        with TestClient(create_app(settings), raise_server_exceptions=False) as browser:
-            browser.cookies.update(cookies)
-            start.wait(timeout=10)
-            return add(browser, catalog[1])
+    def worker(browser: TestClient) -> Response:
+        start.wait(timeout=10)
+        return add(browser, catalog[1])
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        responses = list(pool.map(lambda _: worker(), range(2)))
-    assert all(response.status_code == 200 for response in responses)
+    with ExitStack() as stack:
+        browsers = []
+        for _ in range(2):
+            browser = stack.enter_context(TestClient(create_app(settings)))
+            browser.cookies.update(cookies)
+            # Build each app's lazy route schemas before racing the database operations.
+            assert browser.get(PATH).status_code == 200
+            browsers.append(browser)
+        with migrated_database.sessions() as session:
+            assert session.scalar(select(func.count()).select_from(Cart)) == 0
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(worker, browsers))
+    assert [response.status_code for response in responses] == [200, 200], [
+        response.text for response in responses
+    ]
     assert sorted(response.json()["total_quantity"] for response in responses) == [1, 2]
     assert client.get(PATH).json()["total_quantity"] == 2
     with migrated_database.sessions() as session:
