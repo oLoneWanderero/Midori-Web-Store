@@ -169,6 +169,12 @@ export const routes: RouteObject[] = [
               Component: (await import('../../pages/AdminUsersPage')).AdminUsersPage,
             }),
           },
+          {
+            path: '/admin/reviews',
+            lazy: async () => ({
+              Component: (await import('../../pages/AdminReviewsPage')).AdminReviewsPage,
+            }),
+          },
         ],
       },
       ...(import.meta.env.DEV

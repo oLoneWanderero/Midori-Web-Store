@@ -134,7 +134,7 @@ export function ProductReviews({
           )}
         </>
       )}
-      {children && <div hidden={!reviews.isSuccess}>{children}</div>}
+      {children}
     </section>
   )
 }

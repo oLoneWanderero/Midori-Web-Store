@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import '@testing-library/jest-dom/vitest'
 import { createElement } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { readdir, readFile } from 'node:fs/promises'
@@ -48,6 +49,7 @@ import { ProductReviews } from '../src/features/reviews/ProductReviews'
 import { ReviewComposer } from '../src/features/reviews/ReviewComposer'
 import { LoginPage } from '../src/pages/LoginPage'
 import { confirmEmail } from '../src/features/auth/email-actions'
+import { routes } from '../src/app/router/routes'
 
 const nativeFetch = globalThis.fetch
 const origin = import.meta.env.VITE_INTEGRATION_ORIGIN
@@ -252,7 +254,10 @@ it('returns from real login to the product and previews a validated review witho
   const returnTo = `/products/${product.slug}?reviews_page=2#product-reviews-title`
   const router = createMemoryRouter(
     [
-      { path: '/products/:slug', element: createElement(ReviewComposer) },
+      {
+        path: '/products/:slug',
+        element: createElement(ReviewComposer, { productId: product.id }),
+      },
       { path: '/login', element: createElement(LoginPage) },
     ],
     { initialEntries: [returnTo] },
@@ -292,6 +297,71 @@ it('returns from real login to the product and previews a validated review witho
           String(url).endsWith(`/products/${product.id}/reviews`) && init?.method === 'POST',
       ),
   ).toBe(false)
+})
+
+it('shows the separate own review and moderates it through the real administrator screens', async () => {
+  const product = await selectProduct()
+  const customer = await signIn('customer')
+  applyAuthenticatedSession(queryClient, customer.user, customer.cart)
+  const created = await reviewApi.createReview(product.id, { rating: 4, comment: 'Для модерации' })
+  function mount(path: string) {
+    const router = createMemoryRouter(routes, { initialEntries: [path] })
+    return render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(RouterProvider, { router }),
+      ),
+    )
+  }
+  async function switchUser(role: 'customer' | 'admin') {
+    await logout()
+    const session = await signIn(role)
+    applyAuthenticatedSession(queryClient, session.user, session.cart)
+  }
+  let view = mount(`/products/${product.slug}?reviews_page=2`)
+  const own = await screen.findByRole('region', { name: 'Ваш сохранённый отзыв' })
+  fireEvent.click(within(own).getByRole('button', { name: 'Изменить отзыв' }))
+  expect(await screen.findByRole('radio', { name: '4 из 5' })).toBeChecked()
+  expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveValue('Для модерации')
+  view.unmount()
+
+  await switchUser('admin')
+  view = mount(`/admin/reviews?product_id=${product.id}`)
+  const list = await screen.findByRole('region', { name: 'Отзывы для модерации' })
+  fireEvent.click(within(list).getByRole('button', { name: 'Скрыть отзыв' }))
+  let dialog = await screen.findByRole('dialog', { name: 'Скрыть отзыв?' })
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Причина скрытия' }), {
+    target: { value: 'Проверка модерации' },
+  })
+  fireEvent.submit(within(dialog).getByRole('button', { name: 'Скрыть' }).closest('form')!)
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(await screen.findByText('Проверка модерации')).toBeInTheDocument()
+  view.unmount()
+
+  await switchUser('customer')
+  view = mount(`/products/${product.slug}`)
+  const hiddenOwn = await screen.findByRole('region', { name: 'Ваш сохранённый отзыв' })
+  expect(within(hiddenOwn).getByText('Проверка модерации')).toBeInTheDocument()
+  expect(within(hiddenOwn).queryByRole('button', { name: 'Восстановить отзыв' })).toBeNull()
+  fireEvent.click(within(hiddenOwn).getByRole('button', { name: 'Изменить отзыв' }))
+  expect(await screen.findByRole('radio', { name: '4 из 5' })).toBeChecked()
+  expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveValue('Для модерации')
+  expect(await reviewApi.getOwnReview(product.id)).toMatchObject({ is_hidden: true, version: 2 })
+  view.unmount()
+
+  await switchUser('admin')
+  view = mount(`/admin/reviews?product_id=${product.id}&is_hidden=true`)
+  fireEvent.click(await screen.findByRole('button', { name: 'Восстановить отзыв' }))
+  dialog = await screen.findByRole('dialog', { name: 'Восстановить отзыв?' })
+  expect(within(dialog).queryByRole('textbox')).toBeNull()
+  fireEvent.submit(within(dialog).getByRole('button', { name: 'Восстановить' }).closest('form')!)
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await screen.findByRole('heading', { name: 'Отзывы не найдены' })
+  view.unmount()
+  await switchUser('customer')
+  expect(await reviewApi.getOwnReview(product.id)).toMatchObject({ is_hidden: false, version: 3 })
+  await reviewApi.deleteReview(created.id, 3)
 })
 
 async function order(ownerId: number | null) {

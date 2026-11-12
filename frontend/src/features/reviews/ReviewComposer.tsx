@@ -3,9 +3,9 @@ import { Link, useLocation } from 'react-router'
 import { currentUserQuery } from '../../entities/user/model'
 import { Button, LoadingState } from '../../shared/ui'
 import type { LoginNavigationState } from '../auth/navigation'
-import { ReviewForm } from './ReviewForm'
+import { OwnReviewPanel } from './OwnReviewPanel'
 
-export function ReviewComposer() {
+export function ReviewComposer({ productId }: { productId: number }) {
   const location = useLocation()
   const currentUser = useQuery(currentUserQuery)
   if (currentUser.isPending) return <LoadingState label="Проверяем возможность оставить отзыв…" />
@@ -39,5 +39,11 @@ export function ReviewComposer() {
     )
   }
   const user = currentUser.data
-  return <ReviewForm key={`${user.id}:${user.role}`} authorName={user.name} />
+  return (
+    <OwnReviewPanel
+      key={`${productId}:${user.id}:${user.role}`}
+      productId={productId}
+      user={user}
+    />
+  )
 }

@@ -158,7 +158,7 @@ export function ProductPage() {
         </section>
       </div>
       <ProductReviews key={details.id} productId={details.id}>
-        <ReviewComposer />
+        <ReviewComposer productId={details.id} />
       </ProductReviews>
     </div>
   )

@@ -9,7 +9,17 @@ import './review-form.css'
 
 type Preview = { source: ReviewFormValues; input: ReviewCreateInput }
 
-export function ReviewForm({ authorName }: { authorName: string }) {
+export function ReviewForm({
+  authorName,
+  initialValues,
+  title = 'Ваш отзыв',
+  onCancel,
+}: {
+  authorName: string
+  initialValues?: ReviewCreateInput
+  title?: string
+  onCancel?: () => void
+}) {
   const id = useId()
   const [preview, setPreview] = useState<Preview | null>(null)
   const previewTitle = useRef<HTMLHeadingElement>(null)
@@ -21,7 +31,10 @@ export function ReviewForm({ authorName }: { authorName: string }) {
     formState: { errors, isSubmitting },
   } = useForm<ReviewFormValues>({
     resolver: zodResolver(reviewFormSchema),
-    defaultValues: { rating: '', comment: '' },
+    defaultValues: {
+      rating: initialValues ? String(initialValues.rating) : '',
+      comment: initialValues?.comment ?? '',
+    },
   })
   const rating = useWatch({ control, name: 'rating' }) ?? ''
   const comment = useWatch({ control, name: 'comment' }) ?? ''
@@ -38,7 +51,7 @@ export function ReviewForm({ authorName }: { authorName: string }) {
 
   return (
     <section className="review-form" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>Ваш отзыв</h3>
+      <h3 id={`${id}-title`}>{title}</h3>
       <p className="review-form__notice">
         Вместе с отзывом будет видно имя из профиля: <strong>{authorName}</strong>.
       </p>
@@ -89,9 +102,16 @@ export function ReviewForm({ authorName }: { authorName: string }) {
         >
           {length} / 2000 символов после удаления пробелов по краям
         </p>
-        <Button type="submit" variant="secondary" loading={isSubmitting}>
-          Предпросмотр
-        </Button>
+        <div className="review-form__actions">
+          <Button type="submit" variant="secondary" loading={isSubmitting}>
+            Предпросмотр
+          </Button>
+          {onCancel && (
+            <Button variant="ghost" onClick={onCancel}>
+              Отменить изменения
+            </Button>
+          )}
+        </div>
       </form>
       {currentPreview && (
         <section className="review-form__preview" aria-labelledby={`${id}-preview-title`}>

@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { currentUserQueryKey } from '../../entities/user/model'
 import type { CurrentUser } from '../../entities/user/model'
 import { ReviewComposer } from './ReviewComposer'
@@ -17,10 +17,10 @@ function setup(user: CurrentUser | null | undefined, withList = false) {
         path: '/products/:slug',
         element: withList ? (
           <ProductReviews productId={1}>
-            <ReviewComposer />
+            <ReviewComposer productId={1} />
           </ProductReviews>
         ) : (
-          <ReviewComposer />
+          <ReviewComposer productId={1} />
         ),
       },
       { path: '/login', element: <p>Вход</p> },
@@ -37,6 +37,12 @@ function setup(user: CurrentUser | null | undefined, withList = false) {
 const author: CurrentUser = { id: 1, name: 'Анна', email: 'anna@example.com', role: 'CUSTOMER' }
 
 describe('review author access', () => {
+  beforeEach(() =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ review: null })),
+    ),
+  )
   afterEach(() => vi.unstubAllGlobals())
   it('offers a guest login with the complete product return address', async () => {
     const { router } = setup(null)
@@ -50,16 +56,16 @@ describe('review author access', () => {
   })
   it.each(['CUSTOMER', 'STAFF', 'ADMIN'] as const)(
     'allows a draft for %s without a purchase',
-    (role) => {
+    async (role) => {
       setup({ ...author, role })
-      expect(screen.getByRole('group', { name: 'Ваша оценка' })).toBeVisible()
+      expect(await screen.findByRole('group', { name: 'Ваша оценка' })).toBeVisible()
       expect(screen.getAllByRole('radio')).toHaveLength(5)
       expect(screen.queryByText(author.email)).not.toBeInTheDocument()
     },
   )
   it('clears the private draft when the current user changes', async () => {
     const { client } = setup(author)
-    await userEvent.click(screen.getByRole('radio', { name: '5 из 5' }))
+    await userEvent.click(await screen.findByRole('radio', { name: '5 из 5' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Комментарий' }), 'Личный черновик')
     await act(async () => {
       client.setQueryData(currentUserQueryKey, { ...author, id: 2, name: 'Другой автор' })
@@ -85,7 +91,9 @@ describe('review author access', () => {
             { status: 503 },
           ),
         )
-        .mockResolvedValue(Response.json(author)),
+        .mockImplementation(async (input: RequestInfo | URL) =>
+          Response.json(String(input).endsWith('/reviews/me') ? { review: null } : author),
+        ),
     )
     setup(undefined)
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -101,6 +109,7 @@ describe('review author access', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith('/reviews/me')) return Response.json({ review: null })
         const page = Number(new URL(input.toString()).searchParams.get('page'))
         return Response.json({
           page,

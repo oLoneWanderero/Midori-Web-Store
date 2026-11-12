@@ -21,9 +21,33 @@
   display: grid;
   gap: var(--space-4);
 }
-.review-form form > .ui-button,
+.review-form__actions,
 .review-form__preview > .ui-button {
   justify-self: start;
+}
+.review-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.own-review > .review-card {
+  padding: var(--space-4) 0;
+  border: 0;
+}
+.own-review > .ui-button {
+  margin-top: var(--space-4);
+}
+.own-review__hidden {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin-block: var(--space-4);
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-surface-muted);
+  overflow-wrap: anywhere;
+}
+.own-review__hidden h4 {
+  margin: 0;
 }
 .review-form__rating {
   min-width: 0;
@@ -102,7 +126,8 @@
     gap: var(--space-1);
     padding-inline: var(--space-1);
   }
-  .review-form form > .ui-button {
+  .review-form__actions {
     justify-self: stretch;
+    flex-direction: column;
   }
 }
