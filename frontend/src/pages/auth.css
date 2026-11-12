@@ -55,6 +55,27 @@
   height: 1.125rem;
   accent-color: var(--color-brand);
 }
+.auth-form__documents {
+  display: grid;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+.auth-form__documents ul {
+  padding-inline-start: var(--space-5);
+}
+.auth-form__documents-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+.auth-form__documents-check input {
+  flex: 0 0 auto;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.15rem;
+  accent-color: var(--color-brand);
+}
 .auth-form__error {
   padding: var(--space-3) var(--space-4);
   border-left: 3px solid var(--color-accent);

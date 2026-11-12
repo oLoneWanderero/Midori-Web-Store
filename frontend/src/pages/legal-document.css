@@ -1,0 +1,36 @@
+.legal-document {
+  padding-block: var(--page-padding-block);
+}
+
+.legal-document article {
+  display: grid;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.legal-document h2 {
+  margin-top: var(--space-4);
+}
+
+.legal-document dl,
+.legal-document ul {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.legal-document dl > div {
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.legal-document dt {
+  font-weight: var(--font-weight-semibold);
+}
+
+.legal-document ul {
+  padding-inline-start: var(--space-6);
+}
+
+.legal-document .legal-document__revision {
+  color: var(--color-text-muted);
+}

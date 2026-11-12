@@ -136,7 +136,13 @@ it('persists registration, merges the guest cart and cancels an account order', 
   const product = await selectProduct()
   await addCartItem(product.sku.id, 1)
   const email = `registered-${crypto.randomUUID()}@example.com`
-  await register({ name: 'Новый покупатель', email, password, passwordConfirm: password })
+  await register({
+    name: 'Новый покупатель',
+    email,
+    password,
+    passwordConfirm: password,
+    documents_accepted: true,
+  })
   const signedIn = await login({ email, password })
   expect(signedIn.user.email).toBe(email)
   expect(signedIn.cart.total_quantity).toBe(1)

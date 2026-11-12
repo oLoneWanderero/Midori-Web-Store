@@ -166,6 +166,7 @@ describe('auth pages', () => {
     await userEvent.type(main.getByLabelText('Электронная почта'), 'anna@example.com')
     await userEvent.type(main.getByLabelText('Пароль'), 'password1')
     await userEvent.type(main.getByLabelText('Повторите пароль'), 'password2')
+    await userEvent.click(main.getByRole('checkbox', { name: /Принимаю пользовательское/ }))
     await userEvent.click(main.getByRole('button', { name: 'Создать аккаунт' }))
     expect(main.getByText('Пароли не совпадают.')).toBeVisible()
     expect(main.getByLabelText('Повторите пароль')).toHaveFocus()
@@ -182,6 +183,7 @@ describe('auth pages', () => {
     await userEvent.type(main.getByLabelText('Электронная почта'), 'customer@example.com')
     await userEvent.type(main.getByLabelText('Пароль'), 'password1')
     await userEvent.type(main.getByLabelText('Повторите пароль'), 'password1')
+    await userEvent.click(main.getByRole('checkbox', { name: /Принимаю пользовательское/ }))
     await userEvent.click(main.getByRole('button', { name: 'Создать аккаунт' }))
     expect(await main.findByText('Аккаунт с такой почтой уже существует.')).toBeVisible()
     expect(main.getByLabelText('Электронная почта')).toHaveAttribute('aria-invalid', 'true')
@@ -189,7 +191,7 @@ describe('auth pages', () => {
     expect(main.queryByText('Адрес уже используется.')).not.toBeInTheDocument()
   })
 
-  it('requests mailbox verification and links to resend', async () => {
+  it('requires acknowledgement of the public documents before requesting mailbox verification', async () => {
     setup('/register')
     await screen.findByRole('heading', { level: 1, name: 'Регистрация' })
     const main = within(screen.getByRole('main'))
@@ -197,6 +199,27 @@ describe('auth pages', () => {
     await userEvent.type(main.getByLabelText('Электронная почта'), 'anna@example.com')
     await userEvent.type(main.getByLabelText('Пароль'), 'password1')
     await userEvent.type(main.getByLabelText('Повторите пароль'), 'password1')
+    const documents = main.getByRole('checkbox', { name: /Принимаю пользовательское/ })
+    expect(documents).not.toBeChecked()
+    for (const [name, path] of [
+      ['Пользовательское соглашение', '/terms'],
+      ['Политика конфиденциальности', '/privacy'],
+    ] as const) {
+      const formLink = main.getByRole('link', { name })
+      expect(formLink).toHaveAttribute('href', path)
+      expect(formLink).toHaveAttribute('target', '_blank')
+      expect(within(screen.getByRole('contentinfo')).getByRole('link', { name })).toHaveAttribute(
+        'href',
+        path,
+      )
+    }
+    await userEvent.click(main.getByRole('button', { name: 'Создать аккаунт' }))
+    expect(await main.findByRole('alert')).toHaveTextContent('Примите соглашение')
+    expect(documents).toHaveFocus()
+    expect(
+      vi.mocked(fetch).mock.calls.some(([input]) => input.toString().endsWith('/auth/register')),
+    ).toBe(false)
+    await userEvent.click(documents)
     await userEvent.click(main.getByRole('button', { name: 'Создать аккаунт' }))
     expect(await main.findByRole('heading', { name: 'Подтверждение регистрации' })).toBeVisible()
     expect(main.getByText(/Если эта почта ещё не зарегистрирована/)).toBeVisible()
@@ -216,5 +239,9 @@ describe('auth pages', () => {
           .mock.calls.filter(([input]) => input.toString().endsWith('/auth/register')),
       ).toHaveLength(1),
     )
+    const registration = vi
+      .mocked(fetch)
+      .mock.calls.find(([input]) => input.toString().endsWith('/auth/register'))
+    expect(registration?.[1]?.body).toContain('"documents_accepted":true')
   })
 })

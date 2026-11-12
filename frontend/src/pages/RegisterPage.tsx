@@ -8,6 +8,7 @@ import { applyAuthError } from '../features/auth/AuthFormError'
 import { register as registerAccount, registerSchema } from '../features/auth/model'
 import type { RegisterValues } from '../features/auth/model'
 import { readLoginNavigationState } from '../features/auth/navigation'
+import { legalDocuments } from '../features/legal/documents'
 import { Button, Input, LoadingState } from '../shared/ui'
 import './auth.css'
 
@@ -25,7 +26,13 @@ export function RegisterPage() {
     formState: { errors },
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { name: '', email: '', password: '', passwordConfirm: '' },
+    defaultValues: {
+      name: '',
+      email: '',
+      password: '',
+      passwordConfirm: '',
+      documents_accepted: false,
+    },
   })
 
   const submit = handleSubmit(async (values) => {
@@ -34,7 +41,7 @@ export function RegisterPage() {
     try {
       await mutation.mutateAsync(values)
     } catch (error) {
-      applyAuthError(error, setError, ['name', 'email', 'password'])
+      applyAuthError(error, setError, ['name', 'email', 'password', 'documents_accepted'])
     }
   })
 
@@ -135,6 +142,36 @@ export function RegisterPage() {
             />
             Показать пароль
           </label>
+          <div className="auth-form__documents">
+            <p>Перед регистрацией прочитайте документы магазина.</p>
+            <ul>
+              {Object.values(legalDocuments).map(({ path, title }) => (
+                <li key={path}>
+                  <Link to={path} target="_blank" rel="noopener noreferrer">
+                    {title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <label className="auth-form__documents-check">
+              <input
+                type="checkbox"
+                required
+                aria-invalid={errors.documents_accepted ? true : undefined}
+                aria-describedby={
+                  errors.documents_accepted ? 'register-documents-error' : undefined
+                }
+                {...register('documents_accepted')}
+              />
+              Принимаю пользовательское соглашение и подтверждаю ознакомление с политикой
+              конфиденциальности.
+            </label>
+            {errors.documents_accepted?.message && (
+              <p id="register-documents-error" className="auth-form__error" role="alert">
+                {errors.documents_accepted.message}
+              </p>
+            )}
+          </div>
           {errors.root?.server?.message && (
             <p className="auth-form__error" role="alert">
               {errors.root.server.message}

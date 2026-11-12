@@ -14,6 +14,7 @@ describe('auth form model', () => {
         email: ' user@example.com ',
         password: 'password1',
         passwordConfirm: 'password1',
+        documents_accepted: true,
       }),
     ).toMatchObject({ name: 'Анна', email: 'user@example.com' })
   })
@@ -24,6 +25,7 @@ describe('auth form model', () => {
       email: 'invalid',
       password: 'short',
       passwordConfirm: 'different',
+      documents_accepted: true,
     })
     expect(result.success).toBe(false)
     if (result.success) return

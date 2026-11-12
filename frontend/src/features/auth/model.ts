@@ -29,6 +29,8 @@ export const resetPasswordSchema = z
   })
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>
 
+const documentsRequired = 'Примите соглашение и подтвердите ознакомление с политикой.'
+
 export const registerSchema = z
   .object({
     name: z
@@ -39,6 +41,7 @@ export const registerSchema = z
     email,
     password: password.min(8, 'Пароль должен содержать не менее 8 символов.'),
     passwordConfirm: z.string().min(1, 'Повторите пароль.'),
+    documents_accepted: z.boolean().refine((accepted) => accepted, documentsRequired),
   })
   .refine(({ password: value, passwordConfirm }) => value === passwordConfirm, {
     message: 'Пароли не совпадают.',
@@ -87,6 +90,7 @@ export async function register(values: RegisterValues) {
       name: values.name.trim(),
       email: values.email.trim().toLowerCase(),
       password: values.password,
+      documents_accepted: values.documents_accepted,
     },
   })
 }
@@ -123,6 +127,7 @@ const fieldMessages: Record<AuthField, Record<string, string>> = {
     WEAK: 'Выберите более надежный пароль.',
   },
   passwordConfirm: {},
+  documents_accepted: { REQUIRED: documentsRequired, INVALID: documentsRequired },
 }
 
 function readFieldCode(value: unknown): string | undefined {

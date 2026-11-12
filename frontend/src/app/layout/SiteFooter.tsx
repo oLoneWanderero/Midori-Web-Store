@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { legalDocuments } from '../../features/legal/documents'
 
 export function SiteFooter() {
   return (
@@ -10,6 +11,11 @@ export function SiteFooter() {
           <Link to="/catalog">Каталог</Link>
           <Link to="/cart">Корзина</Link>
           <Link to="/pickup">Как получить заказ</Link>
+        </nav>
+        <nav className="footer-nav" aria-label="Документы магазина">
+          <h2>Документы</h2>
+          <Link to={legalDocuments.terms.path}>{legalDocuments.terms.title}</Link>
+          <Link to={legalDocuments.privacy.path}>{legalDocuments.privacy.title}</Link>
         </nav>
       </div>
       <div className="container footer-bottom">

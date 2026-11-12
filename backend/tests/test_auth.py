@@ -97,6 +97,7 @@ def test_registration_creates_only_a_customer_and_does_not_sign_in(
             "name": "  Анна  ",
             "email": " ANNA@EXAMPLE.COM ",
             "password": PASSWORD,
+            "documents_accepted": True,
         },
     )
     assert response.status_code == 204 and response.content == b""
@@ -124,7 +125,7 @@ def test_registration_creates_only_a_customer_and_does_not_sign_in(
 def test_duplicate_registration_has_same_response_and_never_overwrites_account(
     client: TestClient, migrated_database: Database, mail_outbox: list[EmailMessage]
 ) -> None:
-    payload = {"name": "Анна", "email": EMAIL, "password": PASSWORD}
+    payload = {"name": "Анна", "email": EMAIL, "password": PASSWORD, "documents_accepted": True}
     first = client.post(BASE + "/register", headers=headers(client), json=payload)
     token = re.search(r"#token=([A-Za-z0-9_-]{43})", str(mail_outbox[-1].get_content()))
     assert token is not None
@@ -150,6 +151,7 @@ def test_duplicate_registration_has_same_response_and_never_overwrites_account(
             "name": "Другое имя",
             "email": EMAIL.upper(),
             "password": "different-password",
+            "documents_accepted": True,
         },
     )
     assert first.status_code == second.status_code == 204
@@ -167,22 +169,48 @@ def test_duplicate_registration_has_same_response_and_never_overwrites_account(
     "payload",
     [
         {},
-        {"name": " ", "email": EMAIL, "password": PASSWORD},
-        {"name": "Анна", "email": "private-email", "password": PASSWORD},
-        {"name": "Анна", "email": EMAIL, "password": "short"},
-        {"name": "Анна", "email": EMAIL, "password": PASSWORD, "role": "ADMIN"},
-        {"name": "Анна", "email": EMAIL, "password": PASSWORD, "private-key": "private-value"},
+        {"name": " ", "email": EMAIL, "password": PASSWORD, "documents_accepted": True},
+        {
+            "name": "Анна",
+            "email": "private-email",
+            "password": PASSWORD,
+            "documents_accepted": True,
+        },
+        {"name": "Анна", "email": EMAIL, "password": "short", "documents_accepted": True},
+        {
+            "name": "Анна",
+            "email": EMAIL,
+            "password": PASSWORD,
+            "documents_accepted": True,
+            "role": "ADMIN",
+        },
+        {
+            "name": "Анна",
+            "email": EMAIL,
+            "password": PASSWORD,
+            "documents_accepted": True,
+            "private-key": "private-value",
+        },
+        {"name": "Анна", "email": EMAIL, "password": PASSWORD},
+        {"name": "Анна", "email": EMAIL, "password": PASSWORD, "documents_accepted": False},
+        {"name": "Анна", "email": EMAIL, "password": PASSWORD, "documents_accepted": "true"},
+        {"name": "Анна", "email": EMAIL, "password": PASSWORD, "documents_accepted": 1},
     ],
 )
 def test_bad_registration_is_safe_and_creates_nothing(
-    client: TestClient, migrated_database: Database, payload: dict[str, object]
+    client: TestClient,
+    migrated_database: Database,
+    mail_outbox: list[EmailMessage],
+    payload: dict[str, object],
 ) -> None:
     response = client.post(BASE + "/register", headers=headers(client), json=payload)
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
     assert "private-" not in response.text
     assert "Set-Cookie" not in response.headers
+    assert not mail_outbox
     with migrated_database.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(EmailAction)) == 0
         assert session.scalar(select(func.count()).select_from(User)) == 0
 
 
@@ -467,9 +495,9 @@ def test_commit_failure_never_issues_cookies_or_confirms_a_change(
     with monkeypatch.context() as patch:
         patch.setattr(Session, "commit", fail_commit)
         # Unhandled errors are intentionally converted into safe 500 responses.
-        payload = {"email": EMAIL, "password": PASSWORD}
+        payload: dict[str, object] = {"email": EMAIL, "password": PASSWORD}
         if operation == "register":
-            payload.update(name="Другой", email="new@example.com")
+            payload.update(name="Другой", email="new@example.com", documents_accepted=True)
         response = client.post(BASE + "/" + operation, headers=mutation_headers, json=payload)
     assert_error(response, 500, "INTERNAL_ERROR")
     assert "private-" not in response.text

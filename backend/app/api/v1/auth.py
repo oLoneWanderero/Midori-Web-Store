@@ -15,12 +15,12 @@ from app.core.csrf import (
 from app.core.errors import error_response_docs
 from app.schemas.auth import (
     CurrentUserResponse,
+    CustomerRegistrationRequest,
     EmailRequest,
     EmailTokenRequest,
     LoginRequest,
     LoginResponse,
     PasswordResetRequest,
-    RegisterRequest,
 )
 from app.services import auth as service
 from app.services import email_actions
@@ -64,7 +64,8 @@ async def csrf(request: Request) -> Response:
     operation_id="auth_register",
     summary="Request mailbox verification before creating a customer",
     description=(
-        "CSRF protection is required. Stores a pending registration and sends a single-use "
+        "CSRF protection and documents_accepted=true are required. "
+        "Stores a pending registration and sends a single-use "
         "verification link after commit. No account or session is created until confirmation. "
         "New and existing addresses receive the same empty response. "
         "Existing accounts are unchanged. "
@@ -78,7 +79,7 @@ async def csrf(request: Request) -> Response:
     },
 )
 def register(
-    data: RegisterRequest,
+    data: CustomerRegistrationRequest,
     request: Request,
     session: DatabaseSession,
     sender: EmailSender,
