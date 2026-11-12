@@ -1,23 +1,98 @@
-"""Read reviews with explicit field lists and one SQL snapshot per representation."""
+"""Publish reviews transactionally and read explicit fields in consistent SQL snapshots."""
 
 from typing import Any
 
 from sqlalchemy import ColumnElement, Select, func, select, true
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import CTE
 
 from app.core.errors import ApiError
-from app.models import Product, ProductReview, User
+from app.models import Product, ProductReview, Sku, User
 from app.schemas.product_review import (
     AdminReviewQuery,
     AdminReviewResponse,
     OwnReviewEnvelope,
     OwnReviewResponse,
     PublicReviewResponse,
+    ReviewCreateRequest,
     ReviewPage,
     ReviewPageQuery,
 )
+from app.services.auth import current_user
+from app.services.cart_availability import lock_catalog_item
 from app.services.products import public_product_query
+
+
+def already_exists() -> ApiError:
+    return ApiError(409, "REVIEW_ALREADY_EXISTS", "Вы уже оставили отзыв об этом товаре.")
+
+
+def lock_visible_product(session: Session, product_id: int) -> None:
+    # Stabilize the product before choosing its SKU, preserving catalog lock order.
+    product = session.scalar(
+        select(Product.id).where(Product.id == product_id).with_for_update(read=True)
+    )
+    sku_id = session.scalar(select(Sku.id).where(Sku.product_id == product_id))
+    if product is None or sku_id is None:
+        raise ApiError(404, "PRODUCT_NOT_FOUND", "Товар не найден.")
+    try:
+        lock_catalog_item(session, sku_id)
+    except ApiError as error:
+        if error.code == "SKU_UNAVAILABLE":
+            raise ApiError(404, "PRODUCT_NOT_FOUND", "Товар не найден.") from None
+        raise
+    # Recheck after waiting for writers. Stock may be zero; visibility must remain stable.
+    visible = session.scalar(
+        public_product_query()
+        .with_only_columns(Product.id)
+        .where(Product.id == product_id, Sku.id == sku_id)
+    )
+    if visible is None:
+        raise ApiError(404, "PRODUCT_NOT_FOUND", "Товар не найден.")
+
+
+def create_review(
+    session: Session, token: str | None, product_id: int, data: ReviewCreateRequest
+) -> OwnReviewResponse:
+    try:
+        author = current_user(session, token, lock=True)
+        lock_visible_product(session, product_id)
+        existing = session.scalar(
+            select(ProductReview.id).where(
+                ProductReview.product_id == product_id, ProductReview.user_id == author.id
+            )
+        )
+        if existing is not None:
+            raise already_exists()
+        review = ProductReview(
+            product_id=product_id, user_id=author.id, rating=data.rating, comment=data.comment
+        )
+        session.add(review)
+        session.flush()
+        response = OwnReviewResponse(
+            id=review.id,
+            product_id=review.product_id,
+            rating=review.rating,
+            comment=review.comment,
+            author_name=author.name,
+            version=review.version,
+            is_hidden=review.is_hidden,
+            hidden_reason=review.hidden_reason,
+            created_at=review.created_at,
+            updated_at=review.updated_at,
+        )
+        session.commit()
+        return response
+    except IntegrityError as error:
+        session.rollback()
+        constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+        if constraint == "uq_product_reviews_product_user":
+            raise already_exists() from None
+        raise
+    except Exception:
+        session.rollback()
+        raise
 
 
 def public_columns() -> tuple[ColumnElement[Any], ...]:

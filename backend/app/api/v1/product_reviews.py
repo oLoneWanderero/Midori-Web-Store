@@ -1,18 +1,20 @@
-"""Public review pages, the current author's review and administrator-only reads."""
+"""Review publication, public pages, the author's review and administrator-only reads."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response
 from pydantic import BeforeValidator
 
-from app.api.dependencies import AdminUser, AuthenticatedUser, DatabaseSession
+from app.api.dependencies import AdminUser, AuthenticatedUser, DatabaseSession, SessionToken
 from app.core.errors import error_response_docs
 from app.schemas.product_review import (
     AdminReviewQuery,
     AdminReviewResponse,
     NoReviewParameters,
     OwnReviewEnvelope,
+    OwnReviewResponse,
     PublicReviewResponse,
+    ReviewCreateRequest,
     ReviewPage,
     ReviewPageQuery,
     integer_parameter,
@@ -47,6 +49,42 @@ def public_reviews(
     product_id: ReviewPathId, filters: Annotated[ReviewPageQuery, Query()], session: DatabaseSession
 ) -> ReviewPage[PublicReviewResponse]:
     return product_reviews.list_public_reviews(session, product_id, filters)
+
+
+@router.post(
+    "/products/{product_id}/reviews",
+    response_model=OwnReviewResponse,
+    status_code=201,
+    operation_id="product_reviews_create",
+    summary="Publish the current user's review of a visible product",
+    description=(
+        "Requires a valid session of any role, an allowed Origin and double-submit CSRF. "
+        "Only rating (strict integer 1–5) and optional plain-text comment are accepted. "
+        "Comment line endings become LF; outer whitespace is stripped; empty text becomes "
+        "null. The normalized limit is 2000 Unicode code points; NUL and unpaired surrogates "
+        "are rejected. The author comes from the session, all metadata from the server. "
+        "Out-of-stock public products are allowed. A hidden or visible existing review, "
+        "including an identical retry, returns REVIEW_ALREADY_EXISTS. Concurrent creation "
+        "is protected by a database constraint. The response is returned after commit. "
+        "After a lost response, read the own-review endpoint before retrying. "
+        "Query parameters are not accepted."
+    ),
+    responses={
+        401: error_response_docs("A valid session is required"),
+        403: error_response_docs("The account is blocked or CSRF validation failed"),
+        404: error_response_docs("The product is unknown or not publicly visible"),
+        409: error_response_docs("A review already exists for this product and author"),
+    },
+)
+def create_review(
+    product_id: ReviewPathId,
+    data: ReviewCreateRequest,
+    filters: Annotated[NoReviewParameters, Query()],
+    user: AuthenticatedUser,
+    token: SessionToken,
+    session: DatabaseSession,
+) -> OwnReviewResponse:
+    return product_reviews.create_review(session, token, product_id, data)
 
 
 @router.get(

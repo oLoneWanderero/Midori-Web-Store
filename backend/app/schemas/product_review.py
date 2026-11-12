@@ -1,8 +1,16 @@
-"""Review read contracts with separate public, author and administrator fields."""
+"""Review inputs and separate public, author and administrator representations."""
 
 from typing import Annotated, Self
 
-from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from app.schemas.account_order import SafeId
 
@@ -43,9 +51,26 @@ class AdminReviewQuery(ReviewPageQuery):
 
 
 class NoReviewParameters(BaseModel):
-    """Own-review and administrator-detail reads have no query parameters."""
+    """Publication, own-review and administrator-detail routes accept no query parameters."""
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+
+class ReviewCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    rating: Annotated[int, Field(strict=True, ge=1, le=5)]
+    comment: Annotated[str | None, Field(strict=True, max_length=2000)] = None
+
+    @field_validator("comment", mode="before")
+    @classmethod
+    def normalize_comment(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        # PostgreSQL text requires Unicode scalar values and cannot store NUL.
+        if "\x00" in value or any(0xD800 <= ord(character) <= 0xDFFF for character in value):
+            raise ValueError("Use valid Unicode text without NUL")
+        return value.replace("\r\n", "\n").replace("\r", "\n").strip() or None
 
 
 class PublicReviewResponse(BaseModel):
