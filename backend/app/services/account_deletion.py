@@ -4,13 +4,12 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from sqlalchemy import delete, or_, select, text
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
 from app.core.passwords import hash_password, verify_password
 from app.core.session_tokens import generate_session_token
-from app.models import Cart, EmailAction, UserRole, UserSession
+from app.models import Cart, EmailAction, ProductReview, UserRole, UserSession
 from app.services.admin_users import protect_last_admin
 from app.services.auth import current_user
 from app.services.email_actions import lock_email
@@ -34,6 +33,15 @@ def delete_account(session: Session, token: str | None, *, password: str) -> Non
     protect_last_admin(session, user)
 
     try:
+        # The author lock prevents new reviews. Match product deletion's ascending
+        # review-ID order, without acquiring product locks after review locks.
+        session.scalars(
+            select(ProductReview.id)
+            .where(ProductReview.user_id == user.id)
+            .order_by(ProductReview.id)
+            .with_for_update()
+        ).all()
+        session.execute(delete(ProductReview).where(ProductReview.user_id == user.id))
         session.execute(delete(UserSession).where(UserSession.user_id == user.id))
         session.execute(delete(Cart).where(Cart.user_id == user.id))
         session.execute(
@@ -49,6 +57,6 @@ def delete_account(session: Session, token: str | None, *, password: str) -> Non
         user.is_blocked = True
         user.deleted_at = datetime.now(UTC)
         session.commit()
-    except SQLAlchemyError:
+    except Exception:
         session.rollback()
         raise

@@ -6,7 +6,16 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.models import CartItem, Inventory, OrderItem, Product, ProductImage, Sku, StockMovement
+from app.models import (
+    CartItem,
+    Inventory,
+    OrderItem,
+    Product,
+    ProductImage,
+    ProductReview,
+    Sku,
+    StockMovement,
+)
 from app.services.product_images import remove_files, stored_path
 from app.services.staff_catalog_common import conflict, lock_product, lock_staff, staff_change
 
@@ -30,6 +39,13 @@ def delete_product(
             session.scalar(select(StockMovement.id).where(StockMovement.sku_id == sku.id).limit(1))
         ):
             raise conflict("PRODUCT_HISTORY_CONFLICT")
+        # Cascading review deletion uses the same ascending row order as account deletion.
+        session.scalars(
+            select(ProductReview.id)
+            .where(ProductReview.product_id == product.id)
+            .order_by(ProductReview.id)
+            .with_for_update()
+        ).all()
         for url in session.scalars(
             select(ProductImage.url).where(ProductImage.product_id == product.id)
         ):

@@ -69,9 +69,11 @@ def patch_profile(
     summary="Permanently remove the current account after verifying its password",
     description=(
         "Requires a valid session, CSRF protection and the current password. Anonymizes the "
-        "account and deletes its cart, sessions and email links atomically. Orders and audit "
-        "snapshots remain with the store. The email can be registered again, without access "
-        "to the old account's history. The last active administrator cannot be deleted. "
+        "account and deletes all its authored reviews, cart, sessions and email links atomically. "
+        "This includes hidden and rating-only reviews of archived products. Foreign reviews "
+        "moderated by this account retain their hiding decisions. Orders and audit snapshots "
+        "remain with the store. The email can be registered again, without access to old "
+        "reviews or history. The last active administrator cannot be deleted. "
         "Password verification shares the account and peer-IP login quotas."
     ),
     responses={
