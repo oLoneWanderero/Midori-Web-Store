@@ -285,7 +285,7 @@ it('returns from real login to the product and previews a validated review witho
   fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
     target: { value: '  🍵\nОбычный текст  ' },
   })
-  fireEvent.submit(screen.getByRole('button', { name: 'Предпросмотр' }).closest('form')!)
+  fireEvent.click(screen.getByRole('button', { name: 'Предпросмотр' }))
   await screen.findByRole('heading', { name: 'Предпросмотр отзыва' })
   expect(view.container.querySelector('.review-form__text')?.textContent).toBe('🍵\nОбычный текст')
   expect(await reviewApi.getOwnReview(product.id)).toBeNull()
@@ -362,6 +362,119 @@ it('shows the separate own review and moderates it through the real administrato
   await switchUser('customer')
   expect(await reviewApi.getOwnReview(product.id)).toMatchObject({ is_hidden: false, version: 3 })
   await reviewApi.deleteReview(created.id, 3)
+})
+
+it('publishes, reconciles a lost reply, edits a hidden review and deletes it through real screens', async () => {
+  const product = await selectProduct()
+  const customer = await signIn('customer')
+  applyAuthenticatedSession(queryClient, customer.user, customer.cart)
+  const liveFetch = fetch
+  let loseCreationReply = true
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await liveFetch(input, init)
+      if (
+        loseCreationReply &&
+        init?.method === 'POST' &&
+        String(input).endsWith(`/products/${product.id}/reviews`)
+      ) {
+        loseCreationReply = false
+        throw new TypeError('Simulated response loss after real commit')
+      }
+      return response
+    }),
+  )
+  function mount() {
+    return render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(RouterProvider, {
+          router: createMemoryRouter(routes, { initialEntries: [`/products/${product.slug}`] }),
+        }),
+      ),
+    )
+  }
+  let view = mount()
+  fireEvent.click(await screen.findByRole('radio', { name: '5 из 5' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
+    target: { value: '  <b>Чай</b>\n🍵  ' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Опубликовать отзыв' }))
+  await screen.findByText(/Не удалось подтвердить результат/)
+  expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveValue('  <b>Чай</b>\n🍵  ')
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await screen.findByText('Отзыв уже сохранён на сервере.')
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(
+        ([url, init]) =>
+          init?.method === 'POST' && String(url).endsWith(`/products/${product.id}/reviews`),
+      ),
+  ).toHaveLength(1)
+  const created = (await reviewApi.getOwnReview(product.id))!
+  expect(created).toMatchObject({ rating: 5, comment: '<b>Чай</b>\n🍵', version: 1 })
+  const own = screen.getByRole('region', { name: 'Ваш сохранённый отзыв' })
+  expect(own.querySelector('.review-card__comment')?.textContent).toBe('<b>Чай</b>\n🍵')
+  expect(view.container.querySelector('.review-card b')).toBeNull()
+  const reviewHeadingIds = Array.from(view.container.querySelectorAll('.review-card h3')).map(
+    (heading) => heading.id,
+  )
+  expect(new Set(reviewHeadingIds).size).toBe(reviewHeadingIds.length)
+  view.unmount()
+  queryClient.clear()
+  view = mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Изменить отзыв' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
+    target: { value: 'После повторного открытия' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить изменения' }))
+  await screen.findByText('Отзыв сохранён.')
+  expect(await reviewApi.getOwnReview(product.id)).toMatchObject({
+    id: created.id,
+    version: 2,
+    comment: 'После повторного открытия',
+  })
+  view.unmount()
+
+  await logout()
+  await signIn('admin')
+  await reviewApi.hideReview(created.id, { version: 2, reason: 'Проверка причины' })
+  await logout()
+  const signedIn = await signIn('customer')
+  applyAuthenticatedSession(queryClient, signedIn.user, signedIn.cart)
+  view = mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Изменить отзыв' }))
+  expect(screen.getByText(/Изменение оценки или текста не отменяет скрытие/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('radio', { name: '3 из 5' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
+    target: { value: 'Правка скрытого отзыва' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить изменения' }))
+  await screen.findByText('Отзыв сохранён.')
+  expect(await reviewApi.getOwnReview(product.id)).toMatchObject({
+    version: 4,
+    rating: 3,
+    is_hidden: true,
+    hidden_reason: 'Проверка причины',
+  })
+  expect((await reviewApi.listProductReviews(product.id)).total).toBe(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить отзыв' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Удалить отзыв?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить отзыв' }))
+  await screen.findByText('Отзыв удалён.')
+  expect(await reviewApi.getOwnReview(product.id)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Оставить отзыв' }))
+  fireEvent.click(screen.getByRole('radio', { name: '2 из 5' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Опубликовать отзыв' }))
+  await screen.findByText('Отзыв сохранён.')
+  const replacement = (await reviewApi.getOwnReview(product.id))!
+  expect(replacement).toMatchObject({ rating: 2, comment: null, version: 1, is_hidden: false })
+  expect(replacement.id).not.toBe(created.id)
+  view.unmount()
+  await reviewApi.deleteReview(replacement.id, replacement.version)
 })
 
 async function order(ownerId: number | null) {

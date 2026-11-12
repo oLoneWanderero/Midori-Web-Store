@@ -5,6 +5,11 @@ import type { ReviewActor } from '../../entities/review/model'
 import { ApiError } from '../../shared/api/errors'
 import { discardPrivateSessionData } from '../auth/session-cache'
 
+export function isCurrentReviewActor(client: QueryClient, actor: ReviewActor) {
+  const user = client.getQueryData<CurrentUser | null>(currentUserQueryKey)
+  return user?.id === actor.id && user.role === actor.role
+}
+
 export async function requireReviewActor(client: QueryClient, actor: ReviewActor) {
   const matches = (user: CurrentUser | null | undefined) =>
     user?.id === actor.id && user.role === actor.role

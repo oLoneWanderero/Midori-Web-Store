@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { ReviewCreateInput } from '../../entities/review/model'
 import { Button, Textarea } from '../../shared/ui'
 import { reviewCommentLength, reviewFormSchema, reviewInputFromForm } from './form-model'
 import type { ReviewFormValues } from './form-model'
+import type { ReviewFieldErrors } from './write-errors'
 import './review-form.css'
 
 type Preview = { source: ReviewFormValues; input: ReviewCreateInput }
@@ -14,11 +16,23 @@ export function ReviewForm({
   initialValues,
   title = 'Ваш отзыв',
   onCancel,
+  onSave,
+  saveLabel = 'Опубликовать отзыв',
+  busy = false,
+  saveDisabled = false,
+  serverErrors,
+  children,
 }: {
   authorName: string
   initialValues?: ReviewCreateInput
   title?: string
   onCancel?: () => void
+  onSave?: (input: ReviewCreateInput) => Promise<void>
+  saveLabel?: string
+  busy?: boolean
+  saveDisabled?: boolean
+  serverErrors?: ReviewFieldErrors
+  children?: ReactNode
 }) {
   const id = useId()
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -28,6 +42,7 @@ export function ReviewForm({
     control,
     handleSubmit,
     setFocus,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ReviewFormValues>({
     resolver: zodResolver(reviewFormSchema),
@@ -44,6 +59,17 @@ export function ReviewForm({
   const submit = handleSubmit((values) =>
     setPreview({ source: { ...values }, input: reviewInputFromForm(values) }),
   )
+  const save = onSave ? handleSubmit((values) => onSave(reviewInputFromForm(values))) : submit
+
+  useEffect(() => {
+    if (!serverErrors) return
+    for (const field of ['rating', 'comment'] as const) {
+      const message = serverErrors[field]
+      if (message) setError(field, { type: 'server', message })
+    }
+    if (serverErrors.rating) setFocus('rating')
+    else if (serverErrors.comment) setFocus('comment')
+  }, [serverErrors, setError, setFocus])
 
   useEffect(() => {
     if (preview) previewTitle.current?.focus()
@@ -58,10 +84,11 @@ export function ReviewForm({
       <form
         noValidate
         onSubmit={(event) => {
-          void submit(event)
+          if (busy || isSubmitting || (onSave && saveDisabled)) event.preventDefault()
+          else void save(event)
         }}
       >
-        <fieldset className="review-form__rating">
+        <fieldset className="review-form__rating" disabled={busy || saveDisabled}>
           <legend>Ваша оценка</legend>
           <p id={`${id}-rating-hint`} className="review-form__hint">
             От 1 до 5. Оценка обязательна.
@@ -93,6 +120,8 @@ export function ReviewForm({
           rows={5}
           hint="Необязательно. До 2000 символов; переводы строк сохраняются."
           error={errors.comment?.message}
+          disabled={busy}
+          readOnly={saveDisabled}
           aria-describedby={`${id}-count`}
           {...register('comment')}
         />
@@ -102,12 +131,29 @@ export function ReviewForm({
         >
           {length} / 2000 символов после удаления пробелов по краям
         </p>
+        {children}
         <div className="review-form__actions">
-          <Button type="submit" variant="secondary" loading={isSubmitting}>
+          {onSave && (
+            <Button type="submit" loading={busy || isSubmitting} disabled={saveDisabled}>
+              {saveLabel}
+            </Button>
+          )}
+          <Button
+            type={onSave ? 'button' : 'submit'}
+            variant="secondary"
+            disabled={busy || isSubmitting}
+            onClick={
+              onSave
+                ? () => {
+                    void submit()
+                  }
+                : undefined
+            }
+          >
             Предпросмотр
           </Button>
           {onCancel && (
-            <Button variant="ghost" onClick={onCancel}>
+            <Button variant="ghost" onClick={onCancel} disabled={busy || isSubmitting}>
               Отменить изменения
             </Button>
           )}
@@ -127,6 +173,7 @@ export function ReviewForm({
           )}
           <Button
             variant="ghost"
+            disabled={busy}
             onClick={() => {
               setPreview(null)
               setFocus('rating')

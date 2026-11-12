@@ -37,6 +37,20 @@
 .own-review > .ui-button {
   margin-top: var(--space-4);
 }
+.own-review > .review-form__actions,
+.review-delete-actions {
+  margin-top: var(--space-4);
+}
+.review-command-message,
+.review-command-current {
+  padding: var(--space-4);
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-surface-muted);
+  overflow-wrap: anywhere;
+}
+.review-command-current .review-card {
+  margin-top: var(--space-3);
+}
 .own-review__hidden {
   display: grid;
   gap: var(--space-3);

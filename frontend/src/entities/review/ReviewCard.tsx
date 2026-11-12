@@ -1,4 +1,5 @@
 import type { PublicReview } from './model'
+import { useId } from 'react'
 import './review-card.css'
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', {
@@ -8,7 +9,7 @@ const dateFormat = new Intl.DateTimeFormat('ru-RU', {
 })
 
 export function ReviewCard({ review }: { review: PublicReview }) {
-  const authorId = `review-${review.id}-author`
+  const authorId = useId()
   return (
     <article className="review-card" aria-labelledby={authorId}>
       <div className="review-card__header">

@@ -13,16 +13,7 @@ import { ApiError } from '../../shared/api/errors'
 import { Button, Dialog, Textarea } from '../../shared/ui'
 import { reviewModerationSchema } from './admin-model'
 import { requireReviewActor } from './session'
-
-function unknownResult(error: unknown) {
-  return (
-    (error instanceof ApiError &&
-      (error.code === 'NETWORK_ERROR' ||
-        error.code === 'INVALID_RESPONSE' ||
-        (error.status !== undefined && error.status >= 500))) ||
-    (error instanceof DOMException && error.name === 'AbortError')
-  )
-}
+import { hasUnknownReviewResult } from './write-errors'
 
 export function ReviewModerationDialog({
   review,
@@ -77,7 +68,7 @@ export function ReviewModerationDialog({
       await invalidateReviewQueries(client)
       onClose()
     } catch (error) {
-      if (dispatched.current && unknownResult(error)) {
+      if (dispatched.current && hasUnknownReviewResult(error)) {
         setNeedsRefresh(true)
         setMessage(
           'Не удалось подтвердить результат. Проверьте состояние отзыва перед повторным действием.',
