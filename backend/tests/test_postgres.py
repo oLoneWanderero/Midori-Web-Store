@@ -35,7 +35,7 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         command.upgrade(config, "head")
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0011_account_deletion"
+            == "0012_product_reviews"
         )
         assert set(inspect(connection).get_table_names()) == {
             "alembic_version",
@@ -56,6 +56,7 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
             "order_lookup_rate_limits",
             "stock_movements",
             "email_actions",
+            "product_reviews",
         }
         connection.rollback()
         command.check(config)
@@ -70,7 +71,7 @@ def test_migrations_upgrade_downgrade_and_upgrade_again(database: Database) -> N
         command.upgrade(config, "head")
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0011_account_deletion"
+            == "0012_product_reviews"
         )
 
 
@@ -175,11 +176,11 @@ def test_migration_command_uses_environment_and_exits_cleanly(
     url = database_settings.database_url.get_secret_value()
     environment["DATABASE_URL"] = url
     for arguments, expected_revision in (
-        (["upgrade", "head"], "0011_account_deletion"),
-        (["check"], "0011_account_deletion"),
-        (["current"], "0011_account_deletion"),
-        (["downgrade", "-1"], "0010_email_actions"),
-        (["upgrade", "head"], "0011_account_deletion"),
+        (["upgrade", "head"], "0012_product_reviews"),
+        (["check"], "0012_product_reviews"),
+        (["current"], "0012_product_reviews"),
+        (["downgrade", "-1"], "0011_account_deletion"),
+        (["upgrade", "head"], "0012_product_reviews"),
     ):
         result = subprocess.run(
             [sys.executable, "-m", "app.management.migrate", *arguments],

@@ -21,6 +21,7 @@ from app.models.order import OrderStatus as OrderStatus
 from app.models.order import OrderStatusHistory as OrderStatusHistory
 from app.models.order import PaymentStatus as PaymentStatus
 from app.models.order_lookup_rate_limit import OrderLookupRateLimit as OrderLookupRateLimit
+from app.models.product_review import ProductReview as ProductReview
 from app.models.stock_movement import StockMovement as StockMovement
 from app.models.stock_movement import StockMovementType as StockMovementType
 from app.models.user import User as User
