@@ -4,6 +4,7 @@ import { productDetailQuery, productSlugPattern } from '../entities/product/deta
 import { ProductGallery } from '../entities/product/ProductGallery'
 import { ProductPurchasePanel } from '../features/product/ProductPurchasePanel'
 import { ProductReviews } from '../features/reviews/ProductReviews'
+import { ReviewComposer } from '../features/reviews/ReviewComposer'
 import { ApiError } from '../shared/api'
 import { Breadcrumbs, EmptyState, ErrorState, LoadingState } from '../shared/ui'
 import './product.css'
@@ -156,7 +157,9 @@ export function ProductPage() {
           </dl>
         </section>
       </div>
-      <ProductReviews key={details.id} productId={details.id} />
+      <ProductReviews key={details.id} productId={details.id}>
+        <ReviewComposer />
+      </ProductReviews>
     </div>
   )
 }

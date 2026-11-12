@@ -30,6 +30,11 @@ describe('product page', () => {
         const url = new URL(input.toString())
         if (url.pathname.endsWith('/cart'))
           return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+        if (url.pathname.endsWith('/auth/me'))
+          return Response.json(
+            { error: { code: 'AUTH_REQUIRED', message: 'Требуется вход.' } },
+            { status: 401 },
+          )
         if (/\/products\/\d+\/reviews$/.test(url.pathname))
           return Response.json({
             items: [],

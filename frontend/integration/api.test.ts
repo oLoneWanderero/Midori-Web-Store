@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createQueryClient } from '../src/app/providers/query-client'
@@ -45,6 +45,8 @@ import { reviewApi } from '../src/entities/review/api'
 import { reviewQueries, reviewMutations } from '../src/entities/review/queries'
 import { productReviewsKey } from '../src/entities/review/queries'
 import { ProductReviews } from '../src/features/reviews/ProductReviews'
+import { ReviewComposer } from '../src/features/reviews/ReviewComposer'
+import { LoginPage } from '../src/pages/LoginPage'
 import { confirmEmail } from '../src/features/auth/email-actions'
 
 const nativeFetch = globalThis.fetch
@@ -75,23 +77,26 @@ beforeEach(() => {
     throw new Error('Run through backend/scripts/integration_review.py with a disposable database')
   activate(new Map())
   queryClient = createQueryClient()
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const headers = new Headers(init?.headers)
-    headers.set('Origin', origin)
-    if (browser.size)
-      headers.set('Cookie', [...browser].map(([key, value]) => `${key}=${value}`).join('; '))
-    const response = await nativeFetch(input, { ...init, headers })
-    for (const cookie of response.headers.getSetCookie()) {
-      const first = cookie.split(';')[0]!
-      const separator = first.indexOf('=')
-      const name = first.slice(0, separator)
-      const value = first.slice(separator + 1)
-      if (/max-age=0/i.test(cookie)) browser.delete(name)
-      else browser.set(name, value)
-    }
-    activate(browser)
-    return response
-  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers)
+      headers.set('Origin', origin)
+      if (browser.size)
+        headers.set('Cookie', [...browser].map(([key, value]) => `${key}=${value}`).join('; '))
+      const response = await nativeFetch(input, { ...init, headers })
+      for (const cookie of response.headers.getSetCookie()) {
+        const first = cookie.split(';')[0]!
+        const separator = first.indexOf('=')
+        const name = first.slice(0, separator)
+        const value = first.slice(separator + 1)
+        if (/max-age=0/i.test(cookie)) browser.delete(name)
+        else browser.set(name, value)
+      }
+      activate(browser)
+      return response
+    }),
+  )
 })
 
 afterEach(() => {
@@ -240,6 +245,53 @@ it('renders public reviews from the real API and respects administrator hiding/r
   await logout()
   await signIn('customer')
   await reviewApi.deleteReview(created.id, 3)
+})
+
+it('returns from real login to the product and previews a validated review without publishing it', async () => {
+  const product = await selectProduct()
+  const returnTo = `/products/${product.slug}?reviews_page=2#product-reviews-title`
+  const router = createMemoryRouter(
+    [
+      { path: '/products/:slug', element: createElement(ReviewComposer) },
+      { path: '/login', element: createElement(LoginPage) },
+    ],
+    { initialEntries: [returnTo] },
+  )
+  const view = render(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(RouterProvider, { router }),
+    ),
+  )
+  fireEvent.click(await screen.findByRole('link', { name: 'Войти для отзыва' }))
+  await screen.findByRole('heading', { level: 1, name: 'Вход' })
+  fireEvent.change(screen.getByLabelText('Электронная почта'), {
+    target: { value: 'customer@review.example.com' },
+  })
+  fireEvent.change(screen.getByLabelText('Пароль', { exact: true }), {
+    target: { value: password },
+  })
+  fireEvent.submit(screen.getByRole('button', { name: 'Войти' }).closest('form')!)
+  fireEvent.click(await screen.findByRole('radio', { name: '5 из 5' }))
+  expect(
+    `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
+  ).toBe(returnTo)
+  fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
+    target: { value: '  🍵\nОбычный текст  ' },
+  })
+  fireEvent.submit(screen.getByRole('button', { name: 'Предпросмотр' }).closest('form')!)
+  await screen.findByRole('heading', { name: 'Предпросмотр отзыва' })
+  expect(view.container.querySelector('.review-form__text')?.textContent).toBe('🍵\nОбычный текст')
+  expect(await reviewApi.getOwnReview(product.id)).toBeNull()
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.some(
+        ([url, init]) =>
+          String(url).endsWith(`/products/${product.id}/reviews`) && init?.method === 'POST',
+      ),
+  ).toBe(false)
 })
 
 async function order(ownerId: number | null) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation, useSearchParams } from 'react-router'
 import { reviewQueries } from '../../entities/review/queries'
@@ -9,7 +10,13 @@ import './product-reviews.css'
 
 const pageSize = 10
 
-export function ProductReviews({ productId }: { productId: number }) {
+export function ProductReviews({
+  productId,
+  children,
+}: {
+  productId: number
+  children?: ReactNode
+}) {
   const location = useLocation()
   const [search, setSearch] = useSearchParams()
   const values = search.getAll('reviews_page')
@@ -127,6 +134,7 @@ export function ProductReviews({ productId }: { productId: number }) {
           )}
         </>
       )}
+      {children && <div hidden={!reviews.isSuccess}>{children}</div>}
     </section>
   )
 }
