@@ -13,6 +13,7 @@ class AccountHeadersMiddleware:
         private = scope["type"] == "http" and (
             path == "/api/v1/me"
             or path.startswith(("/api/v1/me/", "/api/v1/staff/", "/api/v1/admin/"))
+            or (path.startswith("/api/v1/products/") and path.rstrip("/").endswith("/reviews/me"))
         )
 
         async def send_private(message: Message) -> None:
