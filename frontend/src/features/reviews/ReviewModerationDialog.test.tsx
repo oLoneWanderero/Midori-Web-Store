@@ -136,7 +136,7 @@ describe('administrator review commands', () => {
     vi.mocked(fetch).mockResolvedValue(Response.json({ ...reviewAdmin, id: 9 }))
     const { client } = setup()
     await reason()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Аккаунт или права изменились')
+    await waitFor(() => expect(client.getQueryData(currentUserQueryKey)).toMatchObject({ id: 9 }))
     expect(posts()).toHaveLength(0)
     expect(client.getQueryData(currentUserQueryKey)).toMatchObject({ id: 9 })
   })

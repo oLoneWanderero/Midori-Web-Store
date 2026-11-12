@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -13,6 +13,9 @@ import {
   writeAdminReviewParams,
 } from '../features/reviews/admin-model'
 import { AdminReviewList } from '../features/reviews/AdminReviewList'
+import { useSessionScope } from '../features/auth/useSessionScope'
+import { isReviewSessionFailure, synchronizeReviewSession } from '../features/reviews/session'
+import { ReviewSessionMessage } from '../features/reviews/ReviewSessionMessage'
 import {
   Breadcrumbs,
   Button,
@@ -84,8 +87,14 @@ export function AdminReviewsPage() {
   const title = useRef<HTMLHeadingElement>(null)
   const previousSearch = useRef(canonical)
   const current = useQuery(currentUserQuery)
-  const actor = current.data ?? null
+  const client = useQueryClient()
+  const scope = useSessionScope()
+  const actor = current.isError || scope.changing ? null : (current.data ?? null)
   const reviews = useQuery(reviewQueries.adminList(actor, filters))
+  useEffect(() => {
+    if (reviews.isError && isReviewSessionFailure(reviews.error))
+      void synchronizeReviewSession(client, reviews.error, scope)
+  }, [client, reviews.isError, reviews.error, scope])
   const page = filters.page ?? 1
   const pages = reviews.data ? Math.ceil(reviews.data.total / 10) : 0
   useEffect(() => {
@@ -95,12 +104,16 @@ export function AdminReviewsPage() {
     if (previousSearch.current !== canonical) title.current?.focus()
     previousSearch.current = canonical
   }, [canonical])
-  if (current.isPending)
+  if (scope.changing || current.isPending)
     return (
       <div className="container management-page">
         <LoadingState label="Проверяем доступ…" />
       </div>
     )
+  if (current.isError && isReviewSessionFailure(current.error))
+    return <ReviewSessionMessage error={current.error} />
+  if (reviews.isError && isReviewSessionFailure(reviews.error))
+    return <ReviewSessionMessage error={reviews.error} />
   if (!actor || actor.role !== 'ADMIN')
     return (
       <div className="container management-page">
@@ -167,7 +180,7 @@ export function AdminReviewsPage() {
             Найдено отзывов: {reviews.data.total}
           </p>
           <AdminReviewList
-            key={`${actor.id}:${actor.role}:${canonical}`}
+            key={`${actor.id}:${actor.role}:${scope.revision}:${canonical}`}
             items={reviews.data.items}
             actor={actor}
             fallbackFocusRef={title}

@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from 'react-router'
 import { productDetailQuery, productSlugPattern } from '../entities/product/detail'
+import type { ProductDetail } from '../entities/product/detail'
 import { ProductGallery } from '../entities/product/ProductGallery'
 import { ProductPurchasePanel } from '../features/product/ProductPurchasePanel'
 import { ProductReviews } from '../features/reviews/ProductReviews'
 import { ReviewComposer } from '../features/reviews/ReviewComposer'
 import { ApiError } from '../shared/api'
-import { Breadcrumbs, EmptyState, ErrorState, LoadingState } from '../shared/ui'
+import { Breadcrumbs, Button, EmptyState, ErrorState, LoadingState } from '../shared/ui'
 import './product.css'
 
 function catalogReturn(state: unknown): string | undefined {
@@ -29,10 +31,49 @@ export function ProductPage() {
   const product = useQuery({ ...productDetailQuery(productSlug || 'invalid'), enabled: validSlug })
   const returnUrl = catalogReturn(location.state)
   const missing = !validSlug || (product.error instanceof ApiError && product.error.status === 404)
+  const numericId =
+    /^[1-9]\d*$/.test(productSlug) && Number.isSafeInteger(Number(productSlug))
+      ? Number(productSlug)
+      : undefined
+  const reviewProductId = product.data?.id ?? numericId
+  return (
+    <div
+      className={`container product-page${missing && reviewProductId !== undefined ? ' product-page--review-access' : ''}`}
+    >
+      <ProductContent
+        product={product}
+        missing={missing}
+        validSlug={validSlug}
+        returnUrl={returnUrl}
+      />
+      {reviewProductId !== undefined &&
+        (product.isSuccess || product.data !== undefined || missing) && (
+          <ProductReviews
+            key={reviewProductId}
+            productId={reviewProductId}
+            productUnavailable={missing}
+          >
+            <ReviewComposer productId={reviewProductId} />
+          </ProductReviews>
+        )}
+    </div>
+  )
+}
 
+function ProductContent({
+  product,
+  missing,
+  validSlug,
+  returnUrl,
+}: {
+  product: UseQueryResult<ProductDetail, Error>
+  missing: boolean
+  validSlug: boolean
+  returnUrl: string | undefined
+}) {
   if (missing)
     return (
-      <div className="container product-page">
+      <>
         <Breadcrumbs
           items={[
             { label: 'Главная', to: '/' },
@@ -51,11 +92,22 @@ export function ProductPage() {
             }
           />
         </div>
-      </div>
+        {validSlug && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void product.refetch()
+            }}
+            loading={product.isFetching}
+          >
+            Проверить доступность товара
+          </Button>
+        )}
+      </>
     )
   if (product.isPending)
     return (
-      <div className="container product-page">
+      <>
         <Breadcrumbs
           items={[
             { label: 'Главная', to: '/' },
@@ -66,11 +118,11 @@ export function ProductPage() {
         <div className="product-page__state">
           <LoadingState label="Загружаем товар…" />
         </div>
-      </div>
+      </>
     )
   if (product.isError)
     return (
-      <div className="container product-page">
+      <>
         <Breadcrumbs
           items={[
             { label: 'Главная', to: '/' },
@@ -88,12 +140,12 @@ export function ProductPage() {
             retrying={product.isFetching}
           />
         </div>
-      </div>
+      </>
     )
 
   const details = product.data
   return (
-    <div className="container product-page">
+    <>
       <Breadcrumbs
         items={[
           { label: 'Главная', to: '/' },
@@ -157,9 +209,6 @@ export function ProductPage() {
           </dl>
         </section>
       </div>
-      <ProductReviews key={details.id} productId={details.id}>
-        <ReviewComposer productId={details.id} />
-      </ProductReviews>
-    </div>
+    </>
   )
 }

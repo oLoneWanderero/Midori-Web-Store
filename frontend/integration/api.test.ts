@@ -40,7 +40,11 @@ import {
   changeAdminUserBlock,
   changeAdminUserRole,
 } from '../src/entities/admin/users'
-import { saveStaffProduct, staffProductQuery } from '../src/entities/product/staff'
+import {
+  changeStaffProductStatus,
+  saveStaffProduct,
+  staffProductQuery,
+} from '../src/entities/product/staff'
 import { MutationObserver } from '@tanstack/react-query'
 import { reviewApi } from '../src/entities/review/api'
 import { reviewQueries, reviewMutations } from '../src/entities/review/queries'
@@ -475,6 +479,176 @@ it('publishes, reconciles a lost reply, edits a hidden review and deletes it thr
   expect(replacement.id).not.toBe(created.id)
   view.unmount()
   await reviewApi.deleteReview(replacement.id, replacement.version)
+})
+
+function mountReviewRoute(path: string) {
+  return render(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(RouterProvider, {
+        router: createMemoryRouter(routes, { initialEntries: [path] }),
+      }),
+    ),
+  )
+}
+
+it('keeps author review actions on a product archived by another browser and recovers after restoration', async () => {
+  const product = await selectProduct()
+  const customer = await signIn('customer')
+  applyAuthenticatedSession(queryClient, customer.user, customer.cart)
+  const created = await reviewApi.createReview(product.id, {
+    rating: 4,
+    comment: 'Отзыв об архивном товаре',
+  })
+  const view = mountReviewRoute(`/products/${product.slug}`)
+  await screen.findByRole('button', { name: 'Изменить отзыв' })
+  const customerCookies = browser
+  activate(new Map())
+  await signIn('admin')
+  await changeStaffProductStatus(product.id, 'archive')
+  const adminCookies = browser
+  activate(customerCookies)
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: productDetailQuery(product.slug).queryKey })
+  })
+  await screen.findByRole('heading', { name: 'Товар не найден' })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Изменить отзыв' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Изменить отзыв' }))
+  expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveValue(
+    'Отзыв об архивном товаре',
+  )
+  fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
+    target: { value: 'Правка после архивирования' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить изменения' }))
+  await screen.findByText('Отзыв сохранён.')
+  expect(await reviewApi.getOwnReview(product.id)).toMatchObject({
+    id: created.id,
+    version: 2,
+    comment: 'Правка после архивирования',
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить отзыв' }))
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Удалить отзыв?' })).getByRole('button', {
+      name: 'Удалить отзыв',
+    }),
+  )
+  await screen.findByText('Отзыв удалён.')
+  await expect(reviewApi.getOwnReview(product.id)).rejects.toMatchObject({
+    code: 'PRODUCT_NOT_FOUND',
+  })
+  expect(screen.queryByRole('button', { name: 'Опубликовать отзыв' })).toBeNull()
+  activate(adminCookies)
+  await changeStaffProductStatus(product.id, 'restore')
+  await changeStaffProductStatus(product.id, 'publish')
+  activate(customerCookies)
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить доступность товара' }))
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Товар не найден' })).toBeNull())
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Оставить отзыв' })).toBeEnabled())
+  expect(await reviewApi.getOwnReview(product.id)).toBeNull()
+  view.unmount()
+  // A direct numeric address can also resolve the private review after public detail returns 404.
+  const replacement = await reviewApi.createReview(product.id, { rating: 3 })
+  activate(adminCookies)
+  await changeStaffProductStatus(product.id, 'archive')
+  activate(customerCookies)
+  queryClient.clear()
+  const directView = mountReviewRoute(`/products/${product.id}`)
+  await screen.findByRole('heading', { name: 'Товар не найден' })
+  expect(await screen.findByRole('button', { name: 'Изменить отзыв' })).toBeEnabled()
+  directView.unmount()
+  await reviewApi.deleteReview(replacement.id, replacement.version)
+  activate(adminCookies)
+  await changeStaffProductStatus(product.id, 'restore')
+  await changeStaffProductStatus(product.id, 'publish')
+})
+
+it('clears review drafts after real blocking and removes moderation after a server role downgrade', async () => {
+  const product = await selectProduct()
+  const customer = await signIn('customer')
+  applyAuthenticatedSession(queryClient, customer.user, customer.cart)
+  const created = await reviewApi.createReview(product.id, {
+    rating: 4,
+    comment: 'Сохранённый отзыв',
+  })
+  let view = mountReviewRoute(`/products/${product.slug}`)
+  fireEvent.click(await screen.findByRole('button', { name: 'Изменить отзыв' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
+    target: { value: 'Черновик старого сеанса' },
+  })
+  const customerCookies = browser
+  activate(new Map())
+  await signIn('admin')
+  await changeAdminUserBlock(customer.user.id, 'block')
+  const adminCookies = browser
+  activate(customerCookies)
+  await act(async () => {
+    await queryClient.invalidateQueries({
+      queryKey: reviewQueries.own(product.id, customer.user).queryKey,
+    })
+  })
+  await screen.findByRole('link', { name: 'Войти для отзыва' })
+  expect(screen.queryByRole('textbox', { name: 'Комментарий' })).toBeNull()
+  expect(queryClient.getQueriesData({ queryKey: ['private', 'reviews'] })).toEqual([])
+  expect(
+    (await reviewApi.listProductReviews(product.id)).items.some(
+      (review) => review.id === created.id,
+    ),
+  ).toBe(true)
+  view.unmount()
+  activate(adminCookies)
+  await changeAdminUserBlock(customer.user.id, 'unblock')
+  activate(customerCookies)
+  expect(await getCurrentUser()).toBeNull()
+  const renewed = await signIn('customer')
+  applyAuthenticatedSession(queryClient, renewed.user, renewed.cart)
+  const renewedCookies = browser
+  view = mountReviewRoute(`/products/${product.slug}`)
+  fireEvent.click(await screen.findByRole('button', { name: 'Изменить отзыв' }))
+  expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveValue('Сохранённый отзыв')
+  view.unmount()
+
+  activate(adminCookies)
+  const staffUsers = await queryClient.fetchQuery(
+    adminUsersQuery(1, 'staff@review.example.com', 'STAFF', 'active'),
+  )
+  const staff = staffUsers.items.find((user) => user.email === 'staff@review.example.com')!
+  await changeAdminUserRole(staff.id, 'ADMIN')
+  activate(new Map())
+  const moderator = await signIn('staff')
+  applyAuthenticatedSession(queryClient, moderator.user, moderator.cart)
+  const moderatorCookies = browser
+  view = mountReviewRoute(`/admin/reviews?product_id=${product.id}`)
+  fireEvent.click(await screen.findByRole('button', { name: 'Скрыть отзыв' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Причина скрытия' }), {
+    target: { value: 'Несохранённая причина' },
+  })
+  activate(adminCookies)
+  await changeAdminUserRole(staff.id, 'STAFF')
+  activate(moderatorCookies)
+  await act(async () => {
+    await queryClient.fetchQuery({ ...currentUserQuery, staleTime: 0 })
+  })
+  await waitFor(() =>
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Недостаточно прав' }),
+    ).toBeInTheDocument(),
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(
+    queryClient
+      .getQueriesData({ queryKey: ['private', 'reviews'] })
+      .filter(([, data]) => data !== undefined),
+  ).toEqual([])
+  expect(
+    (await reviewApi.listProductReviews(product.id)).items.some(
+      (review) => review.id === created.id,
+    ),
+  ).toBe(true)
+  view.unmount()
+  activate(renewedCookies)
+  await reviewApi.deleteReview(created.id, created.version)
 })
 
 async function order(ownerId: number | null) {

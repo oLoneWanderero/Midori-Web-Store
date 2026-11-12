@@ -5,14 +5,18 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { reviewApi } from '../../entities/review/api'
 import type { AdminReview, ReviewActor } from '../../entities/review/model'
-import { invalidateReviewQueries } from '../../entities/review/queries'
+import {
+  invalidateReviewQueries,
+  privateReviewsKey,
+  productReviewsKey,
+} from '../../entities/review/queries'
 import { reviewHideReason } from '../../entities/review/validation'
-import { currentUserQueryKey } from '../../entities/user/model'
 import { ReviewCard } from '../../entities/review/ReviewCard'
 import { ApiError } from '../../shared/api/errors'
 import { Button, Dialog, Textarea } from '../../shared/ui'
 import { reviewModerationSchema } from './admin-model'
-import { requireReviewActor } from './session'
+import { isCurrentReviewActor, requireReviewActor, synchronizeReviewSession } from './session'
+import { getSessionScope, isCurrentSessionScope } from '../../shared/api/session-scope'
 import { hasUnknownReviewResult } from './write-errors'
 
 export function ReviewModerationDialog({
@@ -27,10 +31,12 @@ export function ReviewModerationDialog({
   fallbackFocusRef?: RefObject<HTMLElement | null>
 }) {
   const client = useQueryClient()
+  const [scope] = useState(() => getSessionScope(client))
   const [snapshot, setSnapshot] = useState(review)
   const [message, setMessage] = useState('')
   const [needsRefresh, setNeedsRefresh] = useState(false)
   const [checking, setChecking] = useState(false)
+  const [working, setWorking] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
   const submitted = useRef(false)
   const dispatched = useRef(false)
@@ -46,9 +52,10 @@ export function ReviewModerationDialog({
     defaultValues: { reason: '' },
   })
   const mutation = useMutation({
+    mutationKey: [...privateReviewsKey, actor.id, actor.role, 'moderate'],
     mutationFn: async (reason: string) => {
       dispatched.current = false
-      await requireReviewActor(client, actor)
+      await requireReviewActor(client, actor, scope)
       dispatched.current = true
       return action === 'hide'
         ? reviewApi.hideReview(snapshot.id, { version: snapshot.version, reason })
@@ -56,18 +63,24 @@ export function ReviewModerationDialog({
     },
     retry: false,
   })
-  const busy = mutation.isPending || isSubmitting || checking
+  const busy = mutation.isPending || isSubmitting || checking || working
 
   async function confirm() {
     if (submitted.current || needsRefresh || unavailable) return
     submitted.current = true
+    setWorking(true)
     setMessage('')
     try {
       const reason = action === 'hide' ? reviewHideReason(getValues('reason')) : ''
       await mutation.mutateAsync(reason)
+      if (!isCurrentReviewActor(client, actor, scope)) {
+        await client.invalidateQueries({ queryKey: productReviewsKey(review.product_id) })
+        return
+      }
       await invalidateReviewQueries(client)
-      onClose()
+      if (isCurrentReviewActor(client, actor, scope)) onClose()
     } catch (error) {
+      if (!isCurrentSessionScope(client, scope)) return
       if (dispatched.current && hasUnknownReviewResult(error)) {
         setNeedsRefresh(true)
         setMessage(
@@ -89,10 +102,11 @@ export function ReviewModerationDialog({
             : 'Не удалось выполнить действие. Проверьте вход и повторите попытку.',
         )
         if (error instanceof ApiError && (error.status === 401 || error.status === 403))
-          await client.invalidateQueries({ queryKey: currentUserQueryKey, exact: true })
+          await synchronizeReviewSession(client, error, scope)
       }
     } finally {
       submitted.current = false
+      setWorking(false)
     }
   }
 
@@ -100,10 +114,12 @@ export function ReviewModerationDialog({
     if (checking) return
     setChecking(true)
     try {
-      await requireReviewActor(client, actor)
+      await requireReviewActor(client, actor, scope)
       const latest = await reviewApi.getAdminReview(review.id)
+      if (!isCurrentReviewActor(client, actor, scope)) return
       setSnapshot(latest)
       await invalidateReviewQueries(client)
+      if (!isCurrentReviewActor(client, actor, scope)) return
       const goalReached =
         action === 'restore'
           ? !latest.is_hidden
@@ -115,6 +131,9 @@ export function ReviewModerationDialog({
       setNeedsRefresh(false)
       setMessage('Данные обновлены. Просмотрите отзыв и подтвердите действие заново.')
     } catch (error) {
+      if (!isCurrentSessionScope(client, scope)) return
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403))
+        await synchronizeReviewSession(client, error, scope)
       if (error instanceof ApiError && error.status === 404) {
         setUnavailable(true)
         await invalidateReviewQueries(client)

@@ -2,10 +2,14 @@ import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { reviewApi } from '../../entities/review/api'
 import type { OwnReview, ReviewActor, ReviewCreateInput } from '../../entities/review/model'
-import { invalidateReviewQueries, reviewQueries } from '../../entities/review/queries'
-import { currentUserQueryKey } from '../../entities/user/model'
+import {
+  invalidateReviewQueries,
+  productReviewsKey,
+  reviewQueries,
+} from '../../entities/review/queries'
 import { ApiError } from '../../shared/api/errors'
-import { isCurrentReviewActor, requireReviewActor } from './session'
+import { isCurrentReviewActor, requireReviewActor, synchronizeReviewSession } from './session'
+import { getSessionScope, isCurrentSessionScope } from '../../shared/api/session-scope'
 import { hasUnknownReviewResult, reviewFieldErrors } from './write-errors'
 import type { ReviewFieldErrors } from './write-errors'
 
@@ -29,13 +33,18 @@ export function useReviewCommand({
   actor,
   initialReview,
   onComplete,
+  canWrite = true,
+  canCreate = true,
 }: {
   productId: number
   actor: ReviewActor
   initialReview: OwnReview | null
   onComplete: (message: string) => void
+  canWrite?: boolean
+  canCreate?: boolean
 }) {
   const client = useQueryClient()
+  const [scope] = useState(() => getSessionScope(client))
   const [snapshot, setSnapshot] = useState(initialReview)
   const [message, setMessage] = useState('')
   const [needsCheck, setNeedsCheck] = useState(false)
@@ -49,10 +58,11 @@ export function useReviewCommand({
   const lastIntent = useRef<Intent | null>(null)
   const ownKey = reviewQueries.own(productId, actor).queryKey
   const mutation = useMutation({
+    mutationKey: [...ownKey, 'command'],
     retry: false,
     mutationFn: async (intent: Intent) => {
       dispatched.current = false
-      await requireReviewActor(client, actor)
+      await requireReviewActor(client, actor, scope)
       dispatched.current = true
       if (intent.kind === 'create') return reviewApi.createReview(productId, intent.input)
       if (intent.kind === 'update')
@@ -66,16 +76,26 @@ export function useReviewCommand({
   })
 
   async function complete(current: OwnReview | null, notice: string) {
-    if (!isCurrentReviewActor(client, actor)) return
+    if (!isCurrentReviewActor(client, actor, scope)) {
+      await client.invalidateQueries({ queryKey: productReviewsKey(productId) })
+      return
+    }
     await client.cancelQueries({ queryKey: ownKey, exact: true })
-    if (!isCurrentReviewActor(client, actor)) return
+    if (!isCurrentReviewActor(client, actor, scope)) return
     client.setQueryData(ownKey, current)
     await invalidateReviewQueries(client)
-    if (isCurrentReviewActor(client, actor)) onComplete(notice)
+    if (isCurrentReviewActor(client, actor, scope)) onComplete(notice)
   }
 
   async function perform(intent: Intent) {
-    if (running.current || needsCheck || unavailable) return
+    if (
+      running.current ||
+      needsCheck ||
+      unavailable ||
+      !canWrite ||
+      (intent.kind === 'create' && !canCreate)
+    )
+      return
     running.current = true
     setWorking(true)
     lastIntent.current = intent
@@ -85,6 +105,7 @@ export function useReviewCommand({
       const current = await mutation.mutateAsync(intent)
       await complete(current, intent.kind === 'delete' ? 'Отзыв удалён.' : 'Отзыв сохранён.')
     } catch (error) {
+      if (!isCurrentSessionScope(client, scope)) return
       if (dispatched.current && hasUnknownReviewResult(error)) {
         setNeedsCheck(true)
         setMessage(
@@ -97,6 +118,8 @@ export function useReviewCommand({
           error.status === 404)
       ) {
         setNeedsCheck(true)
+        if (error.code === 'PRODUCT_NOT_FOUND')
+          await client.invalidateQueries({ queryKey: productReviewsKey(productId) })
         setMessage(
           'Состояние отзыва изменилось. Загрузите актуальные данные перед новым подтверждением.',
         )
@@ -114,7 +137,7 @@ export function useReviewCommand({
             : 'Не удалось выполнить действие. Проверьте вход и повторите попытку.',
         )
         if (error instanceof ApiError && (error.status === 401 || error.status === 403))
-          await client.invalidateQueries({ queryKey: currentUserQueryKey, exact: true })
+          await synchronizeReviewSession(client, error, scope)
       }
     } finally {
       running.current = false
@@ -127,9 +150,9 @@ export function useReviewCommand({
     running.current = true
     setChecking(true)
     try {
-      await requireReviewActor(client, actor)
+      await requireReviewActor(client, actor, scope)
       const current = await reviewApi.getOwnReview(productId)
-      if (!isCurrentReviewActor(client, actor)) return
+      if (!isCurrentReviewActor(client, actor, scope)) return
       const intent = lastIntent.current
       if (reachedGoal(intent, current)) {
         await complete(
@@ -143,9 +166,10 @@ export function useReviewCommand({
         return
       }
       await client.cancelQueries({ queryKey: ownKey, exact: true })
-      if (!isCurrentReviewActor(client, actor)) return
+      if (!isCurrentReviewActor(client, actor, scope)) return
       client.setQueryData(ownKey, current)
       setSnapshot(current)
+      setUnavailable(false)
       setChecked(true)
       setNeedsCheck(false)
       setMessage(
@@ -156,15 +180,18 @@ export function useReviewCommand({
             : 'Отзыва больше нет. Ваш текст сохранён: при отправке будет опубликован новый отзыв.',
       )
     } catch (error) {
+      if (!isCurrentSessionScope(client, scope)) return
       if (error instanceof ApiError && error.status === 404) {
         setUnavailable(true)
+        if (error.code === 'PRODUCT_NOT_FOUND')
+          await client.invalidateQueries({ queryKey: productReviewsKey(productId) })
         setMessage('Товар недоступен, проверить отзыв не удалось. Введённый текст сохранён.')
       } else {
         setMessage(
           'Не удалось проверить состояние отзыва. Повторите проверку; запись не отправлена повторно.',
         )
         if (error instanceof ApiError && (error.status === 401 || error.status === 403))
-          await client.invalidateQueries({ queryKey: currentUserQueryKey, exact: true })
+          await synchronizeReviewSession(client, error, scope)
       }
     } finally {
       running.current = false

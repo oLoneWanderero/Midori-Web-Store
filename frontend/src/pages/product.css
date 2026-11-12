@@ -5,6 +5,10 @@
   min-height: 45svh;
   padding-block: var(--space-12);
 }
+.product-page--review-access .product-page__state {
+  min-height: 0;
+  padding-block: var(--space-6);
+}
 .product-page__back {
   display: inline-flex;
   min-height: var(--control-min-size);

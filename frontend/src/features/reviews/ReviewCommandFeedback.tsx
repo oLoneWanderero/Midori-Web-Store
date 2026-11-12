@@ -16,7 +16,7 @@ export function ReviewCommandFeedback({
           {command.message}
         </p>
       )}
-      {command.needsCheck && !command.unavailable && (
+      {command.needsCheck && (
         <Button
           variant="secondary"
           loading={command.busy}

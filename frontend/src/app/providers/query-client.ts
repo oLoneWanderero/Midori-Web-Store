@@ -9,7 +9,8 @@ export function createQueryClient() {
     key.length === currentUserQueryKey.length &&
     key.every((value, index) => value === currentUserQueryKey[index])
   const sessionFailure = (error: unknown) =>
-    error instanceof ApiError && (error.status === 401 || error.code === 'ACCOUNT_BLOCKED')
+    error instanceof ApiError &&
+    (error.status === 401 || error.code === 'ACCOUNT_BLOCKED' || error.code === 'USER_BLOCKED')
   const cache = new QueryCache({
     onError: (error, query) => {
       if (isCurrentUser(query.queryKey)) {

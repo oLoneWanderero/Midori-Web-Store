@@ -4,11 +4,20 @@ import { currentUserQuery } from '../../entities/user/model'
 import { Button, LoadingState } from '../../shared/ui'
 import type { LoginNavigationState } from '../auth/navigation'
 import { OwnReviewPanel } from './OwnReviewPanel'
+import { useSessionScope } from '../auth/useSessionScope'
+import { isReviewSessionFailure } from './session'
+import { ReviewSessionMessage } from './ReviewSessionMessage'
+import { useReviewUnavailable } from './availability'
 
 export function ReviewComposer({ productId }: { productId: number }) {
   const location = useLocation()
   const currentUser = useQuery(currentUserQuery)
-  if (currentUser.isPending) return <LoadingState label="Проверяем возможность оставить отзыв…" />
+  const scope = useSessionScope()
+  const productUnavailable = useReviewUnavailable()
+  if (scope.changing || currentUser.isPending)
+    return <LoadingState label="Проверяем возможность оставить отзыв…" />
+  if (currentUser.isError && isReviewSessionFailure(currentUser.error))
+    return <ReviewSessionMessage error={currentUser.error} />
   if (currentUser.isError)
     return (
       <div className="review-form" role="alert">
@@ -31,7 +40,11 @@ export function ReviewComposer({ productId }: { productId: number }) {
     }
     return (
       <div className="review-form review-form--guest">
-        <p>Войдите, чтобы поставить оценку и оставить отзыв.</p>
+        <p>
+          {productUnavailable
+            ? 'Войдите, чтобы открыть свой отзыв об этом товаре.'
+            : 'Войдите, чтобы поставить оценку и оставить отзыв.'}
+        </p>
         <Link className="ui-button ui-button--secondary" to="/login" state={navigation}>
           Войти для отзыва
         </Link>
@@ -41,7 +54,7 @@ export function ReviewComposer({ productId }: { productId: number }) {
   const user = currentUser.data
   return (
     <OwnReviewPanel
-      key={`${productId}:${user.id}:${user.role}`}
+      key={`${productId}:${user.id}:${user.role}:${scope.revision}`}
       productId={productId}
       user={user}
     />

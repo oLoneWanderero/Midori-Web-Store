@@ -1,21 +1,24 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useSearchParams } from 'react-router'
-import { reviewQueries } from '../../entities/review/queries'
+import { productReviewsKey, reviewQueries } from '../../entities/review/queries'
 import { ReviewCard } from '../../entities/review/ReviewCard'
 import { ApiError } from '../../shared/api/errors'
 import { Button, EmptyState, ErrorState, LoadingState } from '../../shared/ui'
 import './product-reviews.css'
+import { ReviewAvailability } from './availability'
 
 const pageSize = 10
 
 export function ProductReviews({
   productId,
   children,
+  productUnavailable = false,
 }: {
   productId: number
   children?: ReactNode
+  productUnavailable?: boolean
 }) {
   const location = useLocation()
   const [search, setSearch] = useSearchParams()
@@ -26,10 +29,20 @@ export function ProductReviews({
   const canonicalize = values.length > 0 && (!validPage || page === 1)
   const title = useRef<HTMLHeadingElement>(null)
   const previousPage = useRef(page)
-  const reviews = useQuery(reviewQueries.product(productId, { page, pageSize }))
+  const client = useQueryClient()
+  const reviews = useQuery({
+    ...reviewQueries.product(productId, { page, pageSize }),
+    enabled: !productUnavailable,
+  })
   const unavailable =
-    reviews.error instanceof ApiError && reviews.error.code === 'PRODUCT_NOT_FOUND'
+    productUnavailable ||
+    (reviews.error instanceof ApiError && reviews.error.code === 'PRODUCT_NOT_FOUND')
   const totalPages = reviews.data ? Math.ceil(reviews.data.total / pageSize) : 0
+  useEffect(() => {
+    if (!productUnavailable) return
+    void client.cancelQueries({ queryKey: productReviewsKey(productId) })
+    client.removeQueries({ queryKey: productReviewsKey(productId) })
+  }, [client, productId, productUnavailable])
 
   const goToPage = (nextPage: number) => {
     void setSearch(
@@ -68,9 +81,16 @@ export function ProductReviews({
         <h2 id="product-reviews-title" ref={title} tabIndex={-1}>
           Отзывы
         </h2>
-        {reviews.isSuccess && <p role="status">Всего отзывов: {reviews.data.total}</p>}
+        {reviews.isSuccess && !unavailable && (
+          <p role="status">Всего отзывов: {reviews.data.total}</p>
+        )}
       </div>
-      {reviews.isPending ? (
+      {productUnavailable ? (
+        <EmptyState
+          title="Отзывы недоступны"
+          description="Товар больше недоступен в каталоге. Своим отзывом можно управлять после входа."
+        />
+      ) : reviews.isPending ? (
         <LoadingState label="Загружаем отзывы…" />
       ) : reviews.isError ? (
         <ErrorState
@@ -134,7 +154,7 @@ export function ProductReviews({
           )}
         </>
       )}
-      {children}
+      <ReviewAvailability value={unavailable}>{children}</ReviewAvailability>
     </section>
   )
 }

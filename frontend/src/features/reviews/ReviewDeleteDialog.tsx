@@ -12,12 +12,14 @@ export function ReviewDeleteDialog({
   onClose,
   onComplete,
   fallbackFocusRef,
+  canWrite = true,
 }: {
   review: OwnReview
   actor: ReviewActor
   onClose: () => void
   onComplete: (message: string) => void
   fallbackFocusRef: RefObject<HTMLElement | null>
+  canWrite?: boolean
 }) {
   const cancel = useRef<HTMLButtonElement>(null)
   const command = useReviewCommand({
@@ -25,6 +27,7 @@ export function ReviewDeleteDialog({
     actor,
     initialReview: review,
     onComplete,
+    canWrite,
   })
   return (
     <Dialog
@@ -49,7 +52,7 @@ export function ReviewDeleteDialog({
         <Button
           variant="danger"
           loading={command.busy}
-          disabled={command.needsCheck || command.unavailable}
+          disabled={command.needsCheck || command.unavailable || !canWrite}
           onClick={() => {
             void command.remove()
           }}
