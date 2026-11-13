@@ -1,15 +1,5 @@
-import { ApiError } from '../../shared/api/errors'
 import type { ReviewFormValues } from './form-model'
-
-export function hasUnknownReviewResult(error: unknown) {
-  return (
-    (error instanceof ApiError &&
-      (error.code === 'NETWORK_ERROR' ||
-        error.code === 'INVALID_RESPONSE' ||
-        (error.status !== undefined && error.status >= 500))) ||
-    (error instanceof DOMException && error.name === 'AbortError')
-  )
-}
+export { hasUnknownReviewResult } from '../../entities/review/write-result'
 
 export type ReviewFieldErrors = Partial<Record<keyof ReviewFormValues, string>>
 

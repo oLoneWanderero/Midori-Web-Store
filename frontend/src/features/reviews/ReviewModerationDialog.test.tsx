@@ -6,6 +6,8 @@ import { currentUserQueryKey } from '../../entities/user/model'
 import { adminReviewFixture, reviewAdmin } from '../../test/reviews'
 import { ReviewModerationDialog } from './ReviewModerationDialog'
 import type { AdminReview } from '../../entities/review/model'
+import { parseProductDetail, productDetailQuery } from '../../entities/product/detail'
+import { fixtureProductDetail } from '../../shared/api/testing/products'
 
 const hidden = {
   ...adminReviewFixture,
@@ -68,9 +70,12 @@ describe('administrator review commands', () => {
     const refreshing = new Promise<void>((resolve) => {
       release = resolve
     })
-    const invalidate = vi.spyOn(client, 'invalidateQueries').mockReturnValueOnce(refreshing)
+    const invalidate = vi
+      .spyOn(client, 'invalidateQueries')
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(refreshing)
     await userEvent.click(screen.getByRole('button', { name: 'Восстановить' }))
-    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(2))
     expect(screen.getByRole('button', { name: 'Восстановить' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Отмена' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
@@ -147,14 +152,34 @@ describe('administrator review commands', () => {
     expect(JSON.parse(posts()[1]![1]!.body as string)).toEqual({ version: 3, reason: 'Причина' })
   })
   it('reconciles a lost response by GET and never repeats the successful hide', async () => {
+    let hiddenOnServer = false
     vi.mocked(fetch).mockImplementation(async (input, init) => {
-      if (init?.method === 'POST') throw new TypeError('Response lost after commit')
+      if (init?.method === 'POST') {
+        hiddenOnServer = true
+        throw new TypeError('Response lost after commit')
+      }
       return Response.json(String(input).endsWith('/admin/reviews/41') ? hidden : reviewAdmin)
     })
-    const { onClose } = setup()
+    const { client, onClose } = setup()
+    const detail = {
+      ...productDetailQuery('7'),
+      queryFn: async () =>
+        parseProductDetail({
+          ...fixtureProductDetail('7'),
+          rating_average: hiddenOnServer ? null : 5,
+          rating_count: hiddenOnServer ? 0 : 1,
+        }),
+    }
+    await client.fetchQuery(detail)
     await reason()
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось подтвердить результат')
     expect(posts()).toHaveLength(1)
+    await waitFor(() =>
+      expect(client.getQueryData(detail.queryKey)).toMatchObject({
+        rating_average: null,
+        rating_count: 0,
+      }),
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Проверить состояние отзыва' }))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(posts()).toHaveLength(1)

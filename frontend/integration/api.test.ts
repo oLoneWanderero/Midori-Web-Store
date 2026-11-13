@@ -45,7 +45,9 @@ import {
   saveStaffProduct,
   staffProductQuery,
 } from '../src/entities/product/staff'
-import { MutationObserver } from '@tanstack/react-query'
+import { MutationObserver, QueryObserver } from '@tanstack/react-query'
+import type { ProductDetail } from '../src/entities/product/detail'
+import type { ProductPage } from '../src/entities/product/catalog'
 import { reviewApi } from '../src/entities/review/api'
 import type { OwnReview } from '../src/entities/review/model'
 import { reviewQueries, reviewMutations } from '../src/entities/review/queries'
@@ -116,6 +118,12 @@ async function signIn(role: 'customer' | 'staff' | 'admin') {
   return login({ email: `${role}@review.example.com`, password })
 }
 
+async function checkReviewState(root: HTMLElement = document.body) {
+  const button = within(root).getByRole('button', { name: 'Проверить состояние отзыва' })
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
+}
+
 async function selectProduct() {
   const page = await queryClient.fetchQuery(productsQuery('page=1&page_size=12', 1, 12))
   const product = page.items.find((item) => item.available)
@@ -138,6 +146,73 @@ async function registrationToken(email: string) {
     throw new Error('Verification email has not arrived in the disposable mailbox')
   })
 }
+
+it('refreshes active details and inactive rating catalogs after all five review commands', async () => {
+  const page = await queryClient.fetchQuery(productsQuery('', 1, 12))
+  const [anchor, target] = [...page.items].sort((left, right) => left.id - right.id)
+  if (!anchor || !target) throw new Error('Two test products are required')
+  await signIn('customer')
+  const mutations = reviewMutations(queryClient)
+  const detail = productDetailQuery(String(target.id))
+  const filtered = productsQuery('rating_min=4.5&sort=rating_desc', 1, 12)
+  const ascending = productsQuery('sort=rating_asc', 1, 12)
+  let unsubscribe: () => void = () => undefined
+  const expectRating = (average: number | null, filteredIds: number[], first: number) => {
+    expect(queryClient.getQueryData<ProductDetail>(detail.queryKey)).toMatchObject({
+      rating_average: average,
+      rating_count: average === null ? 0 : 1,
+    })
+    const result = queryClient.getQueryData<ProductPage>(filtered.queryKey)!
+    expect(result.total).toBe(filteredIds.length)
+    expect(result.items.map((item) => item.id)).toEqual(filteredIds)
+    expect(queryClient.getQueryData<ProductPage>(ascending.queryKey)?.items[0]?.id).toBe(first)
+  }
+  try {
+    await reviewApi.createReview(anchor.id, { rating: 5 })
+    await Promise.all([
+      queryClient.fetchQuery({ ...detail, staleTime: Infinity }),
+      queryClient.fetchQuery({ ...filtered, staleTime: Infinity }),
+      queryClient.fetchQuery({ ...ascending, staleTime: Infinity }),
+    ])
+    const observer = new QueryObserver(queryClient, { ...detail, staleTime: Infinity })
+    unsubscribe = observer.subscribe(() => undefined)
+    expectRating(null, [anchor.id], anchor.id)
+    const created = await new MutationObserver(queryClient, mutations.create(target.id)).mutate({
+      rating: 4,
+    })
+    expectRating(4, [anchor.id], target.id)
+    const updated = await new MutationObserver(queryClient, mutations.update(created.id)).mutate({
+      rating: 5,
+      version: created.version,
+    })
+    expectRating(5, [anchor.id, target.id], anchor.id)
+    await new MutationObserver(queryClient, mutations.delete(updated.id)).mutate(updated.version)
+    expectRating(null, [anchor.id], anchor.id)
+    const replacement = await new MutationObserver(queryClient, mutations.create(target.id)).mutate(
+      { rating: 5 },
+    )
+    expectRating(5, [anchor.id, target.id], anchor.id)
+    await logout()
+    await signIn('admin')
+    const hidden = await new MutationObserver(queryClient, mutations.hide(replacement.id)).mutate({
+      version: replacement.version,
+      reason: 'Проверка обновления рейтинга',
+    })
+    expectRating(null, [anchor.id], anchor.id)
+    await new MutationObserver(queryClient, mutations.restore(hidden.id)).mutate({
+      version: hidden.version,
+    })
+    expectRating(5, [anchor.id, target.id], anchor.id)
+  } finally {
+    unsubscribe()
+    await logout()
+    await signIn('customer')
+    for (const product of [anchor, target]) {
+      const review = await reviewApi.getOwnReview(product.id)
+      if (review) await reviewApi.deleteReview(review.id, review.version)
+    }
+  }
+})
 
 it('restores rating URLs, paginated history and search with the real API', async () => {
   const pages = await Promise.all([
@@ -607,7 +682,7 @@ it('publishes, reconciles a lost reply, edits a hidden review and deletes it thr
   fireEvent.click(screen.getByRole('button', { name: 'Опубликовать отзыв' }))
   await screen.findByText(/Не удалось подтвердить результат/)
   expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveValue('  <b>Чай</b>\n🍵  ')
-  fireEvent.click(screen.getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await checkReviewState()
   await screen.findByText('Отзыв уже сохранён на сервере.')
   expect(
     vi
@@ -619,6 +694,9 @@ it('publishes, reconciles a lost reply, edits a hidden review and deletes it thr
   ).toHaveLength(1)
   const created = (await reviewApi.getOwnReview(product.id))!
   expect(created).toMatchObject({ rating: 5, comment: '<b>Чай</b>\n🍵', version: 1 })
+  expect(
+    await screen.findByRole('img', { name: 'Средняя оценка 5,0 из 5. 1 оценка.' }),
+  ).toBeVisible()
   const own = screen.getByRole('region', { name: 'Ваш сохранённый отзыв' })
   expect(own.querySelector('.review-card__comment')?.textContent).toBe('<b>Чай</b>\n🍵')
   expect(view.container.querySelector('.review-card b')).toBeNull()
@@ -664,11 +742,13 @@ it('publishes, reconciles a lost reply, edits a hidden review and deletes it thr
     hidden_reason: 'Проверка причины',
   })
   expect((await reviewApi.listProductReviews(product.id)).total).toBe(0)
+  expect(screen.getByText('Нет оценок')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Удалить отзыв' }))
   const dialog = await screen.findByRole('dialog', { name: 'Удалить отзыв?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить отзыв' }))
   await screen.findByText('Отзыв удалён.')
   expect(await reviewApi.getOwnReview(product.id)).toBeNull()
+  expect(screen.getByText('Нет оценок')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Оставить отзыв' }))
   fireEvent.click(screen.getByRole('radio', { name: '2 из 5' }))
   fireEvent.click(screen.getByRole('button', { name: 'Опубликовать отзыв' }))
@@ -733,7 +813,7 @@ it('resolves real author and administrator version conflicts without repeating s
   expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveValue(
     'Моя редакция <b>чай</b>\n🍵',
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await checkReviewState()
   await screen.findByRole('region', { name: 'Актуальный отзыв на сервере' })
   await screen.findByRole('heading', { name: 'Отзывов пока нет' })
   expect(view.container.querySelector('.own-review__hidden img')).toBeNull()
@@ -743,7 +823,7 @@ it('resolves real author and administrator version conflicts without repeating s
   )
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить мою редакцию' }))
   await screen.findByText(/Не удалось подтвердить результат/)
-  fireEvent.click(screen.getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await checkReviewState()
   await screen.findByText('Отзыв уже сохранён на сервере.')
   expect(await reviewApi.getOwnReview(product.id)).toMatchObject({
     id: created.id,
@@ -774,7 +854,7 @@ it('resolves real author and administrator version conflicts without repeating s
   activate(adminCookies)
   fireEvent.click(within(dialog).getByRole('button', { name: 'Восстановить' }))
   await within(dialog).findByText(/Отзыв изменился/)
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await checkReviewState(dialog)
   await within(dialog).findByText('Другая вкладка <script>чай</script>')
   expect(dialog.querySelector('script,img')).toBeNull()
   await waitFor(() =>
@@ -782,7 +862,7 @@ it('resolves real author and administrator version conflicts without repeating s
   )
   fireEvent.click(within(dialog).getByRole('button', { name: 'Восстановить' }))
   await within(dialog).findByText(/Не удалось подтвердить результат/)
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await checkReviewState(dialog)
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(
     vi
@@ -830,7 +910,7 @@ it('preserves a real replacement review after losing the reply to an old deletio
   const dialog = await screen.findByRole('dialog', { name: 'Удалить отзыв?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить отзыв' }))
   await within(dialog).findByText(/Не удалось подтвердить результат/)
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await checkReviewState(dialog)
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   await screen.findByText('Прежний отзыв удалён. Новый отзыв сохранён без изменений.')
   const currentReplacement = (await reviewApi.getOwnReview(product.id))!

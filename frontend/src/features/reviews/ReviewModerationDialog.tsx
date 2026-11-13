@@ -8,7 +8,7 @@ import type { AdminReview, ReviewActor } from '../../entities/review/model'
 import {
   invalidateReviewQueries,
   privateReviewsKey,
-  productReviewsKey,
+  invalidatePublicReviewQueries,
 } from '../../entities/review/queries'
 import { reviewHideReason } from '../../entities/review/validation'
 import { ReviewCard } from '../../entities/review/ReviewCard'
@@ -74,23 +74,28 @@ export function ReviewModerationDialog({
       const reason = action === 'hide' ? reviewHideReason(getValues('reason')) : ''
       await mutation.mutateAsync(reason)
       if (!isCurrentReviewActor(client, actor, scope)) {
-        await client.invalidateQueries({ queryKey: productReviewsKey(review.product_id) })
+        await invalidatePublicReviewQueries(client, review.product_id)
         return
       }
       await invalidateReviewQueries(client)
       if (isCurrentReviewActor(client, actor, scope)) onClose()
     } catch (error) {
-      if (!isCurrentSessionScope(client, scope)) return
+      if (!isCurrentSessionScope(client, scope)) {
+        if (dispatched.current) await invalidatePublicReviewQueries(client, review.product_id)
+        return
+      }
       if (dispatched.current && hasUnknownReviewResult(error)) {
         setNeedsRefresh(true)
         setMessage(
           'Не удалось подтвердить результат. Проверьте состояние отзыва перед повторным действием.',
         )
+        await invalidatePublicReviewQueries(client, review.product_id)
       } else if (error instanceof ApiError && error.code === 'REVIEW_VERSION_CONFLICT') {
         setNeedsRefresh(true)
         setMessage(
           'Отзыв изменился. Загрузите актуальные данные и проверьте их перед подтверждением.',
         )
+        await invalidatePublicReviewQueries(client, review.product_id)
       } else if (error instanceof ApiError && error.status === 404) {
         setUnavailable(true)
         setMessage('Отзыв больше недоступен.')

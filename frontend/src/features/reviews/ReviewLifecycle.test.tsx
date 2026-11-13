@@ -8,7 +8,7 @@ import type { CurrentUser } from '../../entities/user/model'
 import { currentUserQuery, currentUserQueryKey } from '../../entities/user/model'
 import type { OwnReview } from '../../entities/review/model'
 import { reviewQueries } from '../../entities/review/queries'
-import { productDetailQuery } from '../../entities/product/detail'
+import { parseProductDetail, productDetailQuery } from '../../entities/product/detail'
 import { fixtureProductDetail } from '../../shared/api/testing/products'
 import {
   applyAuthenticatedSession,
@@ -205,6 +205,17 @@ describe('review session and product lifecycle', () => {
   })
   it('ignores a late successful write from an earlier login to the same account', async () => {
     setup()
+    let publicRating: number | null = null
+    const detail = {
+      ...productDetailQuery('7'),
+      queryFn: async () =>
+        parseProductDetail({
+          ...fixtureProductDetail('7'),
+          rating_average: publicRating,
+          rating_count: publicRating === null ? 0 : 1,
+        }),
+    }
+    await client.fetchQuery(detail)
     await draft()
     const reply = deferred<Response>()
     vi.mocked(fetch).mockImplementation((input, init) =>
@@ -218,13 +229,20 @@ describe('review session and product lifecycle', () => {
     })
     await screen.findByRole('textbox')
     await act(async () => {
-      reply.resolve(Response.json({ ...ownReviewFixture, comment: 'Прежний сеанс' }))
+      publicRating = 5
+      reply.resolve(Response.json({ ...ownReviewFixture, rating: 5, comment: 'Прежний сеанс' }))
     })
     expect(screen.getByRole('textbox')).toHaveValue('')
     expect(client.getQueryData(reviewQueries.own(7, reviewCustomer).queryKey)).toBeNull()
     expect(screen.queryByText('Прежний сеанс')).toBeNull()
     expect(screen.queryByText('Отзыв сохранён.')).toBeNull()
     expect(client.getMutationCache().getAll()).toEqual([])
+    await waitFor(() =>
+      expect(client.getQueryData(detail.queryKey)).toMatchObject({
+        rating_average: 5,
+        rating_count: 1,
+      }),
+    )
   })
   it.each(['data', 'expired'] as const)(
     'does not attach a late own %s response after account changes away and back',

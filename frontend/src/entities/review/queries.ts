@@ -16,6 +16,7 @@ import type {
 import { reviewPagination } from './validation'
 import { getSessionScope, isCurrentSessionScope } from '../../shared/api/session-scope'
 import { currentUserQueryKey } from '../user/model'
+import { hasUnknownReviewResult } from './write-result'
 
 async function privateRead<T>(client: QueryClient, actor: ReviewActor, read: () => Promise<T>) {
   const scope = getSessionScope(client)
@@ -92,16 +93,43 @@ export function createReviewQueries(service: ReviewApi = reviewApi) {
 
 export const reviewQueries = createReviewQueries()
 
+export async function invalidateProductRatingQueries(client: QueryClient) {
+  const predicate = ({ queryKey }: { queryKey: readonly unknown[] }) =>
+    (queryKey[0] === 'catalog' && queryKey[1] === 'products') ||
+    (queryKey[0] === 'products' && queryKey[1] === 'detail')
+  await client.cancelQueries({ predicate })
+  await client.invalidateQueries({ predicate, refetchType: 'all' })
+}
+
+export function invalidatePublicReviewQueries(client: QueryClient, productId?: number) {
+  return Promise.all([
+    client.invalidateQueries({
+      queryKey: productId === undefined ? ['reviews'] : productReviewsKey(productId),
+    }),
+    invalidateProductRatingQueries(client),
+  ])
+}
+
 export function invalidateReviewQueries(client: QueryClient) {
-  return client.invalidateQueries({
-    predicate: ({ queryKey }) =>
-      queryKey[0] === 'reviews' ||
-      (queryKey[0] === privateReviewsKey[0] && queryKey[1] === 'reviews'),
-  })
+  return Promise.all([
+    client.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === 'reviews' ||
+        (queryKey[0] === privateReviewsKey[0] && queryKey[1] === 'reviews'),
+    }),
+    invalidateProductRatingQueries(client),
+  ])
 }
 
 export function reviewMutations(client: QueryClient, service: ReviewApi = reviewApi) {
   const onSuccess = () => invalidateReviewQueries(client)
+  const onError = (error: unknown) => {
+    if (
+      hasUnknownReviewResult(error) ||
+      (error instanceof ApiError && (error.status === 409 || error.status === 404))
+    )
+      return invalidatePublicReviewQueries(client)
+  }
   const mutationKey = [...privateReviewsKey, 'command']
   return {
     create: (productId: number) =>
@@ -110,6 +138,7 @@ export function reviewMutations(client: QueryClient, service: ReviewApi = review
         mutationFn: (input: ReviewCreateInput) => service.createReview(productId, input),
         retry: false,
         onSuccess,
+        onError,
       }),
     update: (reviewId: number) =>
       mutationOptions({
@@ -117,6 +146,7 @@ export function reviewMutations(client: QueryClient, service: ReviewApi = review
         mutationFn: (input: ReviewUpdateInput) => service.updateReview(reviewId, input),
         retry: false,
         onSuccess,
+        onError,
       }),
     delete: (reviewId: number) =>
       mutationOptions({
@@ -124,6 +154,7 @@ export function reviewMutations(client: QueryClient, service: ReviewApi = review
         mutationFn: (version: number) => service.deleteReview(reviewId, version),
         retry: false,
         onSuccess,
+        onError,
       }),
     hide: (reviewId: number) =>
       mutationOptions({
@@ -131,6 +162,7 @@ export function reviewMutations(client: QueryClient, service: ReviewApi = review
         mutationFn: (input: ReviewHideInput) => service.hideReview(reviewId, input),
         retry: false,
         onSuccess,
+        onError,
       }),
     restore: (reviewId: number) =>
       mutationOptions({
@@ -138,6 +170,7 @@ export function reviewMutations(client: QueryClient, service: ReviewApi = review
         mutationFn: (input: ReviewVersionInput) => service.restoreReview(reviewId, input),
         retry: false,
         onSuccess,
+        onError,
       }),
   }
 }

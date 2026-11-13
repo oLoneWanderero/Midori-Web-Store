@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OwnReview } from '../../entities/review/model'
 import { reviewQueries } from '../../entities/review/queries'
 import { currentUserQueryKey } from '../../entities/user/model'
+import { parseProductDetail, productDetailQuery } from '../../entities/product/detail'
+import { fixtureProductDetail } from '../../shared/api/testing/products'
 import { ownReviewFixture, reviewCustomer } from '../../test/reviews'
 import { ReviewComposer } from './ReviewComposer'
 
@@ -63,6 +65,20 @@ async function openDelete() {
   return screen.getByRole('dialog', { name: 'Удалить отзыв?' })
 }
 
+async function cachePublicRating() {
+  const query = {
+    ...productDetailQuery('7'),
+    queryFn: async () =>
+      parseProductDetail({
+        ...fixtureProductDetail('7'),
+        rating_average: current && !current.is_hidden ? current.rating : null,
+        rating_count: current && !current.is_hidden ? 1 : 0,
+      }),
+  }
+  await client.fetchQuery(query)
+  return () => client.getQueryData(query.queryKey)
+}
+
 describe('author review commands', () => {
   beforeEach(() => {
     document.cookie = 'csrf_token=token; Path=/'
@@ -75,6 +91,7 @@ describe('author review commands', () => {
   })
   it('publishes normalized data after a fresh actor check and refreshes all review scopes', async () => {
     setup()
+    const publicRating = await cachePublicRating()
     const publicKey = reviewQueries.product(7).queryKey
     const adminKey = reviewQueries.adminList({ id: 3, role: 'ADMIN' }).queryKey
     client.setQueryData(publicKey, { items: [], total: 0, page: 1, page_size: 10 })
@@ -94,6 +111,7 @@ describe('author review commands', () => {
     expect(client.getQueryState(publicKey)?.isInvalidated).toBe(true)
     expect(client.getQueryState(adminKey)?.isInvalidated).toBe(true)
     expect(screen.getByRole('heading', { name: 'Ваш отзыв' })).toHaveFocus()
+    expect(publicRating()).toMatchObject({ rating_average: 5, rating_count: 1 })
   })
   it('requires a rating before sending and accepts a rating without a comment', async () => {
     setup()
@@ -156,6 +174,7 @@ describe('author review commands', () => {
     'reconciles a %s lost creation response without another POST',
     async (kind) => {
       setup()
+      const publicRating = await cachePublicRating()
       vi.mocked(fetch).mockImplementation(async (url, init) => {
         if (init?.method !== 'POST') return transport(url, init)
         await transport(url, init)
@@ -173,6 +192,9 @@ describe('author review commands', () => {
       await userEvent.type(screen.getByRole('textbox'), 'Эти новые правки не должны потеряться')
       expect(screen.getByRole('textbox')).toHaveValue('Сохранено')
       expect(screen.getByRole('button', { name: 'Опубликовать отзыв' })).toBeDisabled()
+      await waitFor(() =>
+        expect(publicRating()).toMatchObject({ rating_average: 5, rating_count: 1 }),
+      )
       await userEvent.click(screen.getByRole('button', { name: 'Проверить состояние отзыва' }))
       expect(await screen.findByText('Отзыв уже сохранён на сервере.')).toBeVisible()
       expect(writes()).toHaveLength(1)
@@ -268,6 +290,7 @@ describe('author review commands', () => {
   })
   it('confirms a lost update response by reading the same immutable review id', async () => {
     setup(ownReviewFixture)
+    const publicRating = await cachePublicRating()
     vi.mocked(fetch).mockImplementation(async (url, init) => {
       if (init?.method === 'PUT') {
         await transport(url, init)
@@ -280,6 +303,7 @@ describe('author review commands', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Проверить состояние отзыва' }))
     expect(await screen.findByText('Отзыв уже сохранён на сервере.')).toBeVisible()
     expect(writes()).toHaveLength(1)
+    expect(publicRating()).toMatchObject({ rating_average: 5, rating_count: 1 })
   })
   it('preserves a removed review draft and requires explicit publication of a new record', async () => {
     setup(ownReviewFixture)
@@ -302,6 +326,7 @@ describe('author review commands', () => {
   })
   it('requires deletion confirmation, supports cancel and refreshes after 204', async () => {
     setup(ownReviewFixture)
+    const publicRating = await cachePublicRating()
     let dialog = await openDelete()
     expect(within(dialog).getByRole('button', { name: 'Отмена' })).toHaveFocus()
     expect(writes()).toHaveLength(0)
@@ -316,6 +341,7 @@ describe('author review commands', () => {
     expect(new URL(String(url)).pathname).toBe('/api/v1/reviews/41')
     expect(new URL(String(url)).search).toBe('?version=1')
     expect(init?.method).toBe('DELETE')
+    expect(publicRating()).toMatchObject({ rating_average: null, rating_count: 0 })
   })
   it.each([null, { ...ownReviewFixture, id: 42, version: 1, comment: 'Новый отзыв' }])(
     'never deletes a replacement after an uncertain old DELETE (%j)',

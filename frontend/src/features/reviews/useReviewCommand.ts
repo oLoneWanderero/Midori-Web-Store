@@ -4,7 +4,7 @@ import { reviewApi } from '../../entities/review/api'
 import type { OwnReview, ReviewActor, ReviewCreateInput } from '../../entities/review/model'
 import {
   invalidateReviewQueries,
-  productReviewsKey,
+  invalidatePublicReviewQueries,
   reviewQueries,
 } from '../../entities/review/queries'
 import { ApiError } from '../../shared/api/errors'
@@ -77,11 +77,14 @@ export function useReviewCommand({
 
   async function complete(current: OwnReview | null, notice: string) {
     if (!isCurrentReviewActor(client, actor, scope)) {
-      await client.invalidateQueries({ queryKey: productReviewsKey(productId) })
+      await invalidatePublicReviewQueries(client, productId)
       return
     }
     await client.cancelQueries({ queryKey: ownKey, exact: true })
-    if (!isCurrentReviewActor(client, actor, scope)) return
+    if (!isCurrentReviewActor(client, actor, scope)) {
+      await invalidatePublicReviewQueries(client, productId)
+      return
+    }
     client.setQueryData(ownKey, current)
     await invalidateReviewQueries(client)
     if (isCurrentReviewActor(client, actor, scope)) onComplete(notice)
@@ -105,12 +108,16 @@ export function useReviewCommand({
       const current = await mutation.mutateAsync(intent)
       await complete(current, intent.kind === 'delete' ? 'Отзыв удалён.' : 'Отзыв сохранён.')
     } catch (error) {
-      if (!isCurrentSessionScope(client, scope)) return
+      if (!isCurrentSessionScope(client, scope)) {
+        if (dispatched.current) await invalidatePublicReviewQueries(client, productId)
+        return
+      }
       if (dispatched.current && hasUnknownReviewResult(error)) {
         setNeedsCheck(true)
         setMessage(
           'Не удалось подтвердить результат. Проверьте состояние отзыва перед повторной отправкой.',
         )
+        await invalidatePublicReviewQueries(client, productId)
       } else if (
         error instanceof ApiError &&
         (error.code === 'REVIEW_VERSION_CONFLICT' ||
@@ -118,11 +125,10 @@ export function useReviewCommand({
           error.status === 404)
       ) {
         setNeedsCheck(true)
-        if (error.code === 'PRODUCT_NOT_FOUND')
-          await client.invalidateQueries({ queryKey: productReviewsKey(productId) })
         setMessage(
           'Состояние отзыва изменилось. Загрузите актуальные данные перед новым подтверждением.',
         )
+        await invalidatePublicReviewQueries(client, productId)
       } else if (error instanceof ApiError && error.status === 422) {
         setFieldErrors(reviewFieldErrors(error.details))
         setMessage(
@@ -185,7 +191,7 @@ export function useReviewCommand({
       if (error instanceof ApiError && error.status === 404) {
         setUnavailable(true)
         if (error.code === 'PRODUCT_NOT_FOUND')
-          await client.invalidateQueries({ queryKey: productReviewsKey(productId) })
+          await invalidatePublicReviewQueries(client, productId)
         setMessage('Товар недоступен, проверить отзыв не удалось. Введённый текст сохранён.')
       } else {
         setMessage(
