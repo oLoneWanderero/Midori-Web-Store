@@ -62,4 +62,48 @@ describe('catalog URL parameters', () => {
       expect(writeCatalogParams(params).has('rating_min')).toBe(false)
     },
   )
+
+  it('round-trips every allowed tenth and preserves rating conditions on category changes', () => {
+    for (let tenths = 10; tenths <= 50; tenths += 1) {
+      const value = String(tenths / 10)
+      const search = new URLSearchParams({
+        q: 'Пенка',
+        brand: 'aki',
+        country: 'JP',
+        price_min: '100.00',
+        price_max: '200.00',
+        rating_min: tenths % 10 === 0 ? `${value}.0` : value,
+        in_stock: 'true',
+        sort: 'rating_asc',
+        page: '2',
+      })
+      const params = readCatalogParams(search)
+      expect(params.rating_min).toBe(value)
+      expect(readCatalogParams(writeCatalogParams(params))).toEqual(params)
+      const category = new URLSearchParams(categorySearch(search).slice(1))
+      expect(category.get('rating_min')).toBe(value)
+      expect(category.get('sort')).toBe('rating_asc')
+      expect(category.get('q')).toBe('Пенка')
+      expect(category.get('in_stock')).toBe('true')
+      expect(category.has('page')).toBe(false)
+    }
+  })
+
+  it.each([
+    'rating_min=4.5&rating_min=1',
+    'rating_min=4.5&rating_min=4.5',
+    'sort=rating_desc&sort=rating_asc',
+    'sort=rating_desc&sort=rating_desc',
+  ])('removes ambiguous repeated rating parameters: %s', (query) => {
+    const params = readCatalogParams(new URLSearchParams(`${query}&q=Пенка&country=JP&page=2`))
+    expect(params).toMatchObject({
+      rating_min: '',
+      sort: 'name_asc',
+      q: 'Пенка',
+      country: 'JP',
+      page: 2,
+    })
+    expect(writeCatalogParams(params).getAll('rating_min')).toEqual([])
+    expect(writeCatalogParams(params).getAll('sort')).toEqual([])
+  })
 })

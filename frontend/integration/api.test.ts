@@ -139,6 +139,92 @@ async function registrationToken(email: string) {
   })
 }
 
+it('restores rating URLs, paginated history and search with the real API', async () => {
+  const pages = await Promise.all([
+    queryClient.fetchQuery(productsQuery('', 1, 12)),
+    queryClient.fetchQuery(productsQuery('', 2, 12)),
+  ])
+  const rated = pages.flatMap((page) => page.items).slice(0, 14)
+  expect(rated).toHaveLength(14)
+  const ordered = [...rated].sort((a, b) => a.id - b.id)
+  await signIn('customer')
+  const created: OwnReview[] = []
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  const mount = (path: string) => {
+    const router = createMemoryRouter(routes, { initialEntries: [path] })
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(RouterProvider, { router }),
+      ),
+    )
+    return router
+  }
+  const shown = async (ids: number[]) => {
+    await screen.findByLabelText('Минимальный рейтинг')
+    await waitFor(() => {
+      const links = within(screen.getByRole('list', { name: 'Результаты поиска' })).getAllByRole(
+        'link',
+      )
+      expect(links.map((link) => Number(link.getAttribute('href')!.split('/').at(-1)))).toEqual(ids)
+    })
+  }
+  try {
+    for (const product of rated)
+      created.push(await reviewApi.createReview(product.id, { rating: 4 }))
+    queryClient.clear()
+    let router = mount('/catalog?rating_min=4.0&sort=rating_desc&page=2')
+    const second = ordered.slice(12).map((item) => item.id)
+    const first = ordered.slice(0, 12).map((item) => item.id)
+    await shown(second)
+    await waitFor(() =>
+      expect(router.state.location.search).toBe('?rating_min=4&sort=rating_desc&page=2'),
+    )
+    expect(screen.getByText('Найдено: 14')).toBeVisible()
+    expect(screen.getByLabelText('Минимальный рейтинг')).toHaveValue('4')
+    const saved = router.state.location.pathname + router.state.location.search
+    cleanup()
+    queryClient.clear()
+    router = mount(saved)
+    await shown(second)
+    fireEvent.click(screen.getByRole('link', { name: 'Предыдущая страница' }))
+    await shown(first)
+    expect(new URLSearchParams(router.state.location.search).has('page')).toBe(false)
+    await act(async () => {
+      await router.navigate(-1)
+    })
+    await shown(second)
+    fireEvent.change(screen.getByLabelText('Минимальный рейтинг'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Применить' }))
+    await screen.findByRole('heading', { name: 'Ничего не найдено' })
+    expect(router.state.location.search).toBe('?rating_min=5&sort=rating_desc')
+    await act(async () => {
+      await router.navigate(-1)
+    })
+    await shown(second)
+    fireEvent.change(screen.getByLabelText('Сортировка'), { target: { value: 'rating_asc' } })
+    await shown(first)
+    expect(router.state.location.search).toBe('?rating_min=4&sort=rating_asc')
+    await act(async () => {
+      await router.navigate(-1)
+    })
+    await shown(second)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: rated[0]!.name } })
+    fireEvent.submit(screen.getByRole('search', { name: 'Поиск по товарам' }))
+    await screen.findByText('Найдено: 1')
+    const search = new URLSearchParams(router.state.location.search)
+    expect(search.get('q')).toBe(rated[0]!.name)
+    expect(search.get('rating_min')).toBe('4')
+    expect(search.get('sort')).toBe('rating_desc')
+    expect(search.has('page')).toBe(false)
+  } finally {
+    cleanup()
+    scroll.mockRestore()
+    for (const review of created) await reviewApi.deleteReview(review.id, review.version)
+  }
+})
+
 it('filters and sorts the real catalog through the new rating controls', async () => {
   const page = await queryClient.fetchQuery(productsQuery('page=1&page_size=12', 1, 12))
   const lower = page.items[0]!

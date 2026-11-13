@@ -39,6 +39,11 @@ export function priceValue(value: string): string | undefined {
   return Number(text).toFixed(2)
 }
 
+function singleValue(search: URLSearchParams, name: string): string | undefined {
+  const values = search.getAll(name)
+  return values.length === 1 ? values[0] : undefined
+}
+
 export function readCatalogParams(search: URLSearchParams): CatalogParams {
   let min = priceValue(search.get('price_min') ?? '') ?? ''
   let max = priceValue(search.get('price_max') ?? '') ?? ''
@@ -47,7 +52,7 @@ export function readCatalogParams(search: URLSearchParams): CatalogParams {
     max = ''
   }
   const sort =
-    sortOptions.find((option) => option.value === search.get('sort'))?.value ?? 'name_asc'
+    sortOptions.find((option) => option.value === singleValue(search, 'sort'))?.value ?? 'name_asc'
   const page = Number(search.get('page') ?? 1)
   const brand = search.get('brand') ?? ''
   const country = search.get('country') ?? ''
@@ -57,7 +62,7 @@ export function readCatalogParams(search: URLSearchParams): CatalogParams {
     country: /^[A-Z]{2}$/.test(country) ? country : '',
     price_min: min,
     price_max: max,
-    rating_min: ratingValue(search.get('rating_min') ?? ''),
+    rating_min: ratingValue(singleValue(search, 'rating_min') ?? ''),
     in_stock: search.get('in_stock') === 'true',
     sort,
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,

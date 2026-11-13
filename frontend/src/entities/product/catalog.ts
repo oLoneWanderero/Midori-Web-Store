@@ -137,13 +137,19 @@ export const filtersQuery = () =>
     queryFn: async ({ signal }) => parseFilters(await api.request('/products/filters', { signal })),
   })
 
-export const productsQuery = (query: string, page: number, size: number) =>
-  queryOptions({
-    queryKey: ['catalog', 'products', query],
+export const productsQuery = (query: string, page: number, size: number) => {
+  const search = new URLSearchParams(query)
+  search.set('page', String(page))
+  search.set('page_size', String(size))
+  search.sort()
+  const canonical = search.toString()
+  return queryOptions({
+    queryKey: ['catalog', 'products', canonical],
     queryFn: async ({ signal }) =>
       parseProductPage(
-        await api.request('/products', { query: new URLSearchParams(query), signal }),
+        await api.request('/products', { query: new URLSearchParams(canonical), signal }),
         page,
         size,
       ),
   })
+}
