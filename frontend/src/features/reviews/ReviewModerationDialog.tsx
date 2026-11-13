@@ -204,7 +204,7 @@ export function ReviewModerationDialog({
           </Button>
           <Button
             type="submit"
-            loading={mutation.isPending || isSubmitting}
+            loading={mutation.isPending || isSubmitting || working}
             disabled={checking || needsRefresh || unavailable}
           >
             {action === 'hide' ? 'Скрыть' : 'Восстановить'}

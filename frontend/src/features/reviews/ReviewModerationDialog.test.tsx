@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,6 +35,52 @@ async function reason(value = 'Причина') {
 }
 
 describe('administrator review commands', () => {
+  it('counts reason length by Unicode code points and focuses an error without losing text', async () => {
+    vi.mocked(fetch).mockImplementation(async (_input, init) =>
+      Response.json(
+        init?.method === 'POST' ? { ...hidden, hidden_reason: '🍵'.repeat(500) } : reviewAdmin,
+      ),
+    )
+    const { onClose } = setup()
+    const input = screen.getByRole('textbox', { name: 'Причина скрытия' })
+    expect(input).not.toHaveAttribute('maxlength')
+    fireEvent.change(input, { target: { value: '🍵'.repeat(501) } })
+    await userEvent.click(screen.getByRole('button', { name: 'Скрыть' }))
+    const error = await screen.findByText('Укажите причину длиной от 3 до 500 символов.')
+    expect(input).toHaveValue('🍵'.repeat(501))
+    expect(input).toHaveFocus()
+    expect(input.getAttribute('aria-describedby')).toContain(error.id)
+    expect(posts()).toHaveLength(0)
+    fireEvent.change(input, { target: { value: '🍵'.repeat(500) } })
+    await userEvent.click(screen.getByRole('button', { name: 'Скрыть' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(posts()[0]![1]!.body as string)).toEqual({
+      version: 1,
+      reason: '🍵'.repeat(500),
+    })
+  })
+  it('blocks restore, closing and repeated clicks until the refreshed data is ready', async () => {
+    vi.mocked(fetch).mockImplementation(async (_input, init) =>
+      Response.json(init?.method === 'POST' ? adminReviewFixture : reviewAdmin),
+    )
+    const { client, onClose } = setup(hidden)
+    let release!: () => void
+    const refreshing = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const invalidate = vi.spyOn(client, 'invalidateQueries').mockReturnValueOnce(refreshing)
+    await userEvent.click(screen.getByRole('button', { name: 'Восстановить' }))
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('button', { name: 'Восстановить' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Отмена' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Восстановить' }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(posts()).toHaveLength(1)
+    await act(async () => release())
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
   beforeEach(() => {
     document.cookie = 'csrf_token=token; Path=/'
     vi.stubGlobal(

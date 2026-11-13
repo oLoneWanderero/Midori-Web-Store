@@ -179,6 +179,7 @@ export function useReviewCommand({
             ? 'Ниже показан актуальный отзыв. Проверьте его перед подтверждением; ваш текст сохранён.'
             : 'Отзыва больше нет. Ваш текст сохранён: при отправке будет опубликован новый отзыв.',
       )
+      await invalidateReviewQueries(client)
     } catch (error) {
       if (!isCurrentSessionScope(client, scope)) return
       if (error instanceof ApiError && error.status === 404) {

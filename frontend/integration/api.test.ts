@@ -47,6 +47,7 @@ import {
 } from '../src/entities/product/staff'
 import { MutationObserver } from '@tanstack/react-query'
 import { reviewApi } from '../src/entities/review/api'
+import type { OwnReview } from '../src/entities/review/model'
 import { reviewQueries, reviewMutations } from '../src/entities/review/queries'
 import { productReviewsKey } from '../src/entities/review/queries'
 import { ProductReviews } from '../src/features/reviews/ProductReviews'
@@ -479,6 +480,174 @@ it('publishes, reconciles a lost reply, edits a hidden review and deletes it thr
   expect(replacement.id).not.toBe(created.id)
   view.unmount()
   await reviewApi.deleteReview(replacement.id, replacement.version)
+})
+
+it('resolves real author and administrator version conflicts without repeating successful writes', async () => {
+  const product = await selectProduct()
+  const customer = await signIn('customer')
+  applyAuthenticatedSession(queryClient, customer.user, customer.cart)
+  const created = await reviewApi.createReview(product.id, {
+    rating: 4,
+    comment: 'Исходная версия',
+  })
+  const customerCookies = browser
+  let view = mountReviewRoute(`/products/${product.slug}`)
+  fireEvent.click(await screen.findByRole('button', { name: 'Изменить отзыв' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
+    target: { value: 'Моя редакция <b>чай</b>\n🍵' },
+  })
+  activate(new Map())
+  const admin = await signIn('admin')
+  const literalReason = '<img src=x onerror=alert(1)> Проверка причины'
+  await reviewApi.hideReview(created.id, { version: 1, reason: literalReason })
+  const adminCookies = browser
+  activate(customerCookies)
+  const liveFetch = fetch
+  let loseUpdate = true
+  let loseRestore = true
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await liveFetch(input, init)
+      if (
+        response.ok &&
+        loseUpdate &&
+        init?.method === 'PUT' &&
+        String(input).endsWith(`/reviews/${created.id}`)
+      ) {
+        loseUpdate = false
+        throw new TypeError('Lost successful update reply')
+      }
+      if (
+        response.ok &&
+        loseRestore &&
+        init?.method === 'POST' &&
+        String(input).endsWith(`/admin/reviews/${created.id}/restore`)
+      ) {
+        loseRestore = false
+        throw new TypeError('Lost successful restore reply')
+      }
+      return response
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить изменения' }))
+  await screen.findByText(/Состояние отзыва изменилось/)
+  expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveValue(
+    'Моя редакция <b>чай</b>\n🍵',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await screen.findByRole('region', { name: 'Актуальный отзыв на сервере' })
+  await screen.findByRole('heading', { name: 'Отзывов пока нет' })
+  expect(view.container.querySelector('.own-review__hidden img')).toBeNull()
+  expect(screen.getByText(literalReason)).toBeInTheDocument()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Сохранить мою редакцию' })).toBeEnabled(),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить мою редакцию' }))
+  await screen.findByText(/Не удалось подтвердить результат/)
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await screen.findByText('Отзыв уже сохранён на сервере.')
+  expect(await reviewApi.getOwnReview(product.id)).toMatchObject({
+    id: created.id,
+    version: 3,
+    comment: 'Моя редакция <b>чай</b>\n🍵',
+    is_hidden: true,
+  })
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(
+        ([url, init]) => init?.method === 'PUT' && String(url).endsWith(`/reviews/${created.id}`),
+      ),
+  ).toHaveLength(2)
+  view.unmount()
+
+  activate(adminCookies)
+  applyAuthenticatedSession(queryClient, admin.user, admin.cart)
+  view = mountReviewRoute(`/admin/reviews?product_id=${product.id}&is_hidden=true`)
+  fireEvent.click(await screen.findByRole('button', { name: 'Восстановить отзыв' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Восстановить отзыв?' })
+  activate(customerCookies)
+  await reviewApi.updateReview(created.id, {
+    version: 3,
+    rating: 3,
+    comment: 'Другая вкладка <script>чай</script>',
+  })
+  activate(adminCookies)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Восстановить' }))
+  await within(dialog).findByText(/Отзыв изменился/)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await within(dialog).findByText('Другая вкладка <script>чай</script>')
+  expect(dialog.querySelector('script,img')).toBeNull()
+  await waitFor(() =>
+    expect(within(dialog).getByRole('button', { name: 'Восстановить' })).toBeEnabled(),
+  )
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Восстановить' }))
+  await within(dialog).findByText(/Не удалось подтвердить результат/)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(
+        ([url, init]) =>
+          init?.method === 'POST' && String(url).endsWith(`/admin/reviews/${created.id}/restore`),
+      ),
+  ).toHaveLength(2)
+  expect((await reviewApi.listProductReviews(product.id)).items[0]).toMatchObject({
+    comment: 'Другая вкладка <script>чай</script>',
+  })
+  view.unmount()
+  activate(customerCookies)
+  await reviewApi.deleteReview(created.id, 5)
+})
+
+it('preserves a real replacement review after losing the reply to an old deletion', async () => {
+  const product = await selectProduct()
+  const customer = await signIn('customer')
+  applyAuthenticatedSession(queryClient, customer.user, customer.cart)
+  const created = await reviewApi.createReview(product.id, { rating: 5, comment: 'Прежний отзыв' })
+  const view = mountReviewRoute(`/products/${product.slug}`)
+  const liveFetch = fetch
+  let replacement: OwnReview | null = null
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await liveFetch(input, init)
+      if (
+        response.ok &&
+        init?.method === 'DELETE' &&
+        new URL(String(input)).pathname.endsWith(`/reviews/${created.id}`)
+      ) {
+        replacement = await reviewApi.createReview(product.id, {
+          rating: 2,
+          comment: 'Новый отзыв после удаления',
+        })
+        throw new TypeError('Old DELETE committed; reply lost after replacement creation')
+      }
+      return response
+    }),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Удалить отзыв' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Удалить отзыв?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить отзыв' }))
+  await within(dialog).findByText(/Не удалось подтвердить результат/)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Проверить состояние отзыва' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await screen.findByText('Прежний отзыв удалён. Новый отзыв сохранён без изменений.')
+  const currentReplacement = (await reviewApi.getOwnReview(product.id))!
+  expect(currentReplacement).toEqual(replacement)
+  expect(currentReplacement.id).not.toBe(created.id)
+  expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(
+    1,
+  )
+  expect(
+    within(screen.getByRole('region', { name: 'Ваш сохранённый отзыв' })).getByText(
+      'Новый отзыв после удаления',
+    ),
+  ).toBeInTheDocument()
+  view.unmount()
+  await reviewApi.deleteReview(currentReplacement.id, currentReplacement.version)
 })
 
 function mountReviewRoute(path: string) {

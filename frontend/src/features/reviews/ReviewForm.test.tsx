@@ -1,9 +1,19 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ReviewForm } from './ReviewForm'
 
 describe('review draft form', () => {
+  it.each([1, 2, 3, 4, 5] as const)(
+    'submits the selected rating %i without requiring a comment',
+    async (rating) => {
+      const onSave = vi.fn().mockResolvedValue(undefined)
+      render(<ReviewForm authorName="Анна" onSave={onSave} />)
+      await userEvent.click(screen.getByRole('radio', { name: `${rating} из 5` }))
+      await userEvent.click(screen.getByRole('button', { name: 'Опубликовать отзыв' }))
+      expect(onSave).toHaveBeenCalledExactlyOnceWith({ rating, comment: null })
+    },
+  )
   it('requires a rating, links its error and focuses the first radio', async () => {
     render(<ReviewForm authorName="Анна" />)
     expect(screen.getByText(/Вместе с отзывом будет видно имя/)).toHaveTextContent('Анна')
