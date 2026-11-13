@@ -24,7 +24,7 @@
   align-items: center;
   gap: var(--space-3);
   min-height: var(--control-min-size);
-  grid-column: 1 / -1;
+  align-self: end;
 }
 .catalog-stock input {
   width: 20px;

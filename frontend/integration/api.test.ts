@@ -139,6 +139,58 @@ async function registrationToken(email: string) {
   })
 }
 
+it('filters and sorts the real catalog through the new rating controls', async () => {
+  const page = await queryClient.fetchQuery(productsQuery('page=1&page_size=12', 1, 12))
+  const lower = page.items[0]!
+  const higher = page.items[1]!
+  await signIn('customer')
+  const created: OwnReview[] = []
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  try {
+    created.push(await reviewApi.createReview(lower.id, { rating: 4 }))
+    created.push(await reviewApi.createReview(higher.id, { rating: 5 }))
+    queryClient.clear()
+    const router = createMemoryRouter(routes, { initialEntries: ['/catalog'] })
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(RouterProvider, { router }),
+      ),
+    )
+    const minimum = await screen.findByRole('combobox', { name: 'Минимальный рейтинг' })
+    fireEvent.change(minimum, { target: { value: '4.5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Применить' }))
+    await screen.findByText('Найдено: 1')
+    expect(
+      within(screen.getByRole('list', { name: 'Результаты поиска' })).getAllByRole('link'),
+    ).toHaveLength(1)
+    expect(screen.getByRole('link', { name: `Открыть товар «${higher.name}»` })).toBeVisible()
+    expect(
+      screen.queryByRole('link', { name: `Открыть товар «${lower.name}»` }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
+    await screen.findByText(`Найдено: ${page.total}`)
+    for (const [sort, first, second] of [
+      ['rating_desc', higher, lower],
+      ['rating_asc', lower, higher],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText('Сортировка'), { target: { value: sort } })
+      await vi.waitFor(() => {
+        const links = within(screen.getByRole('list', { name: 'Результаты поиска' })).getAllByRole(
+          'link',
+        )
+        expect(links[0]).toHaveAccessibleName(`Открыть товар «${first.name}»`)
+        expect(links[1]).toHaveAccessibleName(`Открыть товар «${second.name}»`)
+      })
+    }
+  } finally {
+    cleanup()
+    scroll.mockRestore()
+    for (const review of created) await reviewApi.deleteReview(review.id, review.version)
+  }
+})
+
 it('shows the real server rating on a catalog link and the product page', async () => {
   const product = await selectProduct()
   await signIn('customer')

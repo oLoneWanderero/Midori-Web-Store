@@ -64,3 +64,45 @@ describe('catalog price slider', () => {
     },
   )
 })
+
+describe('catalog minimum rating', () => {
+  it.each(['1', '2', '3', '4', '4.5', '5'])(
+    'keeps %s as a draft until applying the form',
+    async (value) => {
+      const apply = setup(null, 'q=Чай&sort=price_desc&page=2')
+      const rating = screen.getByRole('combobox', { name: 'Минимальный рейтинг' })
+      expect(rating).toBeEnabled()
+      expect(rating).toHaveValue('')
+      await userEvent.selectOptions(rating, value)
+      expect(apply).not.toHaveBeenCalled()
+      await userEvent.click(screen.getByRole('button', { name: 'Применить' }))
+      expect(apply).toHaveBeenLastCalledWith(
+        expect.objectContaining({ rating_min: value, q: 'Чай', sort: 'price_desc', page: 1 }),
+      )
+    },
+  )
+
+  it('retains a valid server threshold between the offered presets', async () => {
+    const apply = setup(null, 'rating_min=4.2')
+    const rating = screen.getByRole('combobox', { name: 'Минимальный рейтинг' })
+    expect(rating).toHaveValue('4.2')
+    expect(screen.getByRole('option', { name: 'От 4,2 из 5' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Применить' }))
+    expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({ rating_min: '4.2' }))
+  })
+
+  it('removes the threshold with other filters while retaining the search and sorting', async () => {
+    const apply = setup(null, 'q=Чай&brand=aki&country=JP&rating_min=4.5&sort=rating_desc&page=2')
+    await userEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
+    expect(apply).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        rating_min: '',
+        brand: '',
+        country: '',
+        q: 'Чай',
+        sort: 'rating_desc',
+        page: 1,
+      }),
+    )
+  })
+})

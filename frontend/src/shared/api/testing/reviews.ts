@@ -310,13 +310,21 @@ export function createReviewFixture({ product, storage, empty }: Options) {
     )
     persist()
   }
-  function rating(productId: number): ProductRating {
+  function ratingTotals(productId: number) {
     const visible = reviews.filter((item) => item.product_id === productId && !item.is_hidden)
     const sum = visible.reduce((total, item) => total + item.rating, 0)
+    return { sum, count: visible.length }
+  }
+  function rawAverage(productId: number): number | null {
+    const { sum, count } = ratingTotals(productId)
+    return count ? sum / count : null
+  }
+  function rating(productId: number): ProductRating {
+    const { sum, count } = ratingTotals(productId)
     return {
-      rating_average: visible.length ? Math.round((sum * 10) / visible.length) / 10 : null,
-      rating_count: visible.length,
+      rating_average: count ? Math.round((sum * 10) / count) / 10 : null,
+      rating_count: count,
     }
   }
-  return { handle, renameAuthor, rating }
+  return { handle, renameAuthor, rating, rawAverage }
 }

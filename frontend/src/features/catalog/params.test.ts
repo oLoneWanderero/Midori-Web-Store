@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { categorySearch, priceValue, readCatalogParams, writeCatalogParams } from './params'
+import {
+  categorySearch,
+  priceValue,
+  ratingValue,
+  readCatalogParams,
+  writeCatalogParams,
+} from './params'
 
 describe('catalog URL parameters', () => {
   it('normalizes prices within the PostgreSQL numeric range', () => {
@@ -29,4 +35,31 @@ describe('catalog URL parameters', () => {
     expect(priceValue('1.001')).toBeUndefined()
     expect(priceValue('0')).toBe('0.00')
   })
+
+  it.each(['1', '2', '3', '4', '4.5', '5', '4.2'])(
+    'retains a valid minimum rating: %s',
+    (value) => {
+      const params = readCatalogParams(new URLSearchParams(`rating_min=${value}&sort=rating_desc`))
+      expect(params).toMatchObject({ rating_min: value, sort: 'rating_desc' })
+      expect(readCatalogParams(writeCatalogParams(params))).toEqual(params)
+    },
+  )
+
+  it('normalizes whole decimal thresholds and retains both new sort values', () => {
+    expect(ratingValue('4.0')).toBe('4')
+    expect(ratingValue('5.0')).toBe('5')
+    for (const sort of ['rating_asc', 'rating_desc']) {
+      const params = readCatalogParams(new URLSearchParams(`rating_min=4.0&sort=${sort}`))
+      expect(writeCatalogParams(params).toString()).toBe(`rating_min=4&sort=${sort}`)
+    }
+  })
+
+  it.each(['', '0', '5.1', '4.25', ' 4', '4,5', '4e0', 'NaN', '04'])(
+    'does not send an invalid threshold: %j',
+    (value) => {
+      const params = readCatalogParams(new URLSearchParams({ rating_min: value }))
+      expect(params.rating_min).toBe('')
+      expect(writeCatalogParams(params).has('rating_min')).toBe(false)
+    },
+  )
 })

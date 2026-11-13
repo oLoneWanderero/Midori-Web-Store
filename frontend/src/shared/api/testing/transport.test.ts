@@ -78,6 +78,17 @@ describe('catalog fixture transport', () => {
     )
     expect(created.status).toBe(201)
     await rating(1, 4.7, 13)
+    const roundedMinimum = await settle(
+      transport(new URL('http://localhost/api/v1/products?rating_min=4.7')),
+    )
+    expect(await roundedMinimum.json()).toMatchObject({ total: 0, items: [] })
+    const lowerMinimum = await settle(
+      transport(new URL('http://localhost/api/v1/products?rating_min=4.6&sort=rating_desc')),
+    )
+    expect(await lowerMinimum.json()).toMatchObject({
+      total: 1,
+      items: [{ id: 1, rating_average: 4.7 }],
+    })
     const reviews = await settle(
       transport(new URL('http://localhost/api/v1/products/1/reviews?page_size=1')),
     )

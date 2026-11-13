@@ -1336,6 +1336,7 @@ export function createFixtureTransport(
         staffProductFixture.publicProducts(staffInventoryFixture.available),
         catalogManagementFixture.publicCategories().items,
         reviewFixture.rating,
+        reviewFixture.rawAverage,
       ),
     )
   }

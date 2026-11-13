@@ -96,12 +96,14 @@ describe('administrator review route', () => {
     'rejects role %s without requesting administrative review data',
     async (role) => {
       setup('/admin/reviews', role === null ? null : { ...reviewAdmin, role })
-      expect(
-        await screen.findByRole('heading', {
-          level: 1,
-          name: role === null ? 'Вход' : 'Недостаточно прав',
-        }),
-      ).toBeVisible()
+      await waitFor(() => {
+        expect(
+          screen.getByRole('heading', {
+            level: 1,
+            name: role === null ? 'Вход' : 'Недостаточно прав',
+          }),
+        ).toBeVisible()
+      })
       expect(
         vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes('/admin/reviews')),
       ).toBe(false)

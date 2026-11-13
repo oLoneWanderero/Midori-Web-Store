@@ -166,6 +166,47 @@ describe('catalog search and filters', () => {
     expect(router.state.location.search).toBe('?brand=aki')
   })
 
+  it('applies a minimum rating on submit and clears it through the existing reset action', async () => {
+    const router = setup('/catalog?page=2')
+    const rating = await screen.findByRole('combobox', { name: 'Минимальный рейтинг' })
+    await userEvent.selectOptions(rating, '4.5')
+    expect(router.state.location.search).toBe('?page=2')
+    await userEvent.click(screen.getByRole('button', { name: 'Применить' }))
+    await screen.findByRole('heading', { name: 'Ничего не найдено' })
+    expect(router.state.location.search).toBe('?rating_min=4.5')
+    const requests = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => new URL(input.toString()))
+      .filter((url) => url.pathname.endsWith('/products'))
+    expect(requests.at(-1)?.searchParams.get('rating_min')).toBe('4.5')
+    expect(requests.at(-1)?.searchParams.get('page')).toBe('1')
+    expect(screen.getByLabelText('Минимальный рейтинг')).toHaveValue('4.5')
+    await userEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
+    await results()
+    expect(screen.getByLabelText('Минимальный рейтинг')).toHaveValue('')
+    expect(router.state.location.search).toBe('')
+  })
+
+  it.each(['rating_desc', 'rating_asc'])(
+    'sends the selected rating sort through the current catalog request: %s',
+    async (sort) => {
+      const router = setup('/catalog?country=JP&page=2')
+      await screen.findByLabelText('Минимальный рейтинг')
+      await userEvent.selectOptions(screen.getByLabelText('Минимальный рейтинг'), '4.5')
+      await userEvent.selectOptions(screen.getByLabelText('Сортировка'), sort)
+      await results()
+      expect(screen.getByLabelText('Сортировка')).toHaveValue(sort)
+      expect(screen.getByLabelText('Минимальный рейтинг')).toHaveValue('')
+      expect(router.state.location.search).toBe(`?country=JP&sort=${sort}`)
+      const requests = vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => new URL(input.toString()))
+        .filter((url) => url.pathname.endsWith('/products'))
+      expect(requests.at(-1)?.searchParams.get('sort')).toBe(sort)
+      expect(requests.at(-1)?.searchParams.get('country')).toBe('JP')
+    },
+  )
+
   it('retries a failed product request without losing parameters', async () => {
     let fail = true
     vi.mocked(fetch).mockImplementation(async (input) =>
