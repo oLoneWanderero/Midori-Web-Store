@@ -53,8 +53,8 @@ import type { OwnReview } from '../src/entities/review/model'
 import { reviewQueries, reviewMutations } from '../src/entities/review/queries'
 import { productReviewsKey } from '../src/entities/review/queries'
 import { ProductReviews } from '../src/features/reviews/ProductReviews'
-import { ReviewComposer } from '../src/features/reviews/ReviewComposer'
 import { LoginPage } from '../src/pages/LoginPage'
+import { ProductPage as ProductDetailPage } from '../src/pages/ProductPage'
 import { confirmEmail } from '../src/features/auth/email-actions'
 import { routes } from '../src/app/router/routes'
 
@@ -211,6 +211,65 @@ it('refreshes active details and inactive rating catalogs after all five review 
       const review = await reviewApi.getOwnReview(product.id)
       if (review) await reviewApi.deleteReview(review.id, review.version)
     }
+  }
+})
+
+it('recovers from a last catalog page emptied by deleting a qualifying rating', async () => {
+  const pages = await Promise.all([
+    queryClient.fetchQuery(productsQuery('', 1, 12)),
+    queryClient.fetchQuery(productsQuery('', 2, 12)),
+  ])
+  const products = pages
+    .flatMap((page) => page.items)
+    .slice(0, 13)
+    .sort((left, right) => left.id - right.id)
+  expect(products).toHaveLength(13)
+  const customer = await signIn('customer')
+  applyAuthenticatedSession(queryClient, customer.user, customer.cart)
+  const created: OwnReview[] = []
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  let removedId: number | undefined
+  try {
+    for (const product of products)
+      created.push(await reviewApi.createReview(product.id, { rating: 4 }))
+    const router = createMemoryRouter(routes, {
+      initialEntries: ['/catalog?rating_min=4&sort=rating_desc&page=2'],
+    })
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(RouterProvider, { router }),
+      ),
+    )
+    await screen.findByText('Найдено: 13')
+    const last = products.at(-1)!
+    expect(await screen.findByRole('link', { name: `Открыть товар «${last.name}»` })).toBeVisible()
+    const review = created.at(-1)!
+    await act(async () => {
+      await new MutationObserver(
+        queryClient,
+        reviewMutations(queryClient).delete(review.id),
+      ).mutate(review.version)
+      removedId = review.id
+    })
+    expect(await screen.findByRole('heading', { name: 'Такой страницы нет' })).toBeVisible()
+    expect(screen.getByText('Найдено: 12')).toBeVisible()
+    expect(screen.queryByRole('list', { name: 'Результаты поиска' })).not.toBeInTheDocument()
+    expect(router.state.location.search).toContain('page=2')
+    fireEvent.click(screen.getByRole('link', { name: 'На первую страницу' }))
+    await screen.findByRole('list', { name: 'Результаты поиска' })
+    expect(
+      within(screen.getByRole('list', { name: 'Результаты поиска' })).getAllByRole('link'),
+    ).toHaveLength(12)
+    expect(router.state.location.search).toBe('?rating_min=4&sort=rating_desc')
+    expect(screen.getByLabelText('Минимальный рейтинг')).toHaveValue('4')
+    expect(screen.getByLabelText('Сортировка')).toHaveValue('rating_desc')
+  } finally {
+    cleanup()
+    scroll.mockRestore()
+    for (const review of created)
+      if (review.id !== removedId) await reviewApi.deleteReview(review.id, review.version)
   }
 })
 
@@ -530,15 +589,25 @@ it('renders public reviews from the real API and respects administrator hiding/r
 it('returns from real login to the product and previews a validated review without publishing it', async () => {
   const product = await selectProduct()
   const returnTo = `/products/${product.slug}?reviews_page=2#product-reviews-title`
+  const catalogUrl = '/catalog?rating_min=4.5&sort=rating_desc&page=2'
   const router = createMemoryRouter(
     [
       {
-        path: '/products/:slug',
-        element: createElement(ReviewComposer, { productId: product.id }),
+        path: '/products/:productSlug',
+        element: createElement(ProductDetailPage),
       },
       { path: '/login', element: createElement(LoginPage) },
     ],
-    { initialEntries: [returnTo] },
+    {
+      initialEntries: [
+        {
+          pathname: `/products/${product.slug}`,
+          search: '?reviews_page=2',
+          hash: '#product-reviews-title',
+          state: { catalogUrl },
+        },
+      ],
+    },
   )
   const view = render(
     createElement(
@@ -560,6 +629,7 @@ it('returns from real login to the product and previews a validated review witho
   expect(
     `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
   ).toBe(returnTo)
+  expect(screen.getByRole('link', { name: '← К результатам' })).toHaveAttribute('href', catalogUrl)
   fireEvent.change(screen.getByRole('textbox', { name: 'Комментарий' }), {
     target: { value: '  🍵\nОбычный текст  ' },
   })

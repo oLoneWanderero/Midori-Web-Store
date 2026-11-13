@@ -51,7 +51,13 @@ export function LoginPage() {
       applyAuthenticatedSession(queryClient, result.user, result.cart)
       navigate(navigation.returnTo, {
         replace: true,
-        state: result.cartMerge ? { cartMerge: result.cartMerge } : null,
+        state:
+          navigation.catalogUrl || result.cartMerge
+            ? {
+                ...(navigation.catalogUrl ? { catalogUrl: navigation.catalogUrl } : {}),
+                ...(result.cartMerge ? { cartMerge: result.cartMerge } : {}),
+              }
+            : null,
       })
     } catch (error) {
       resumeSessionQueries(queryClient)
@@ -79,7 +85,13 @@ export function LoginPage() {
     navigation.reason !== 'signed-out' &&
     !submittedLogin
   )
-    return <Navigate to={navigation.returnTo} replace />
+    return (
+      <Navigate
+        to={navigation.returnTo}
+        replace
+        state={navigation.catalogUrl ? { catalogUrl: navigation.catalogUrl } : null}
+      />
+    )
 
   return (
     <div className="container auth-page">

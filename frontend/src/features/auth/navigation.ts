@@ -2,6 +2,7 @@ export type LoginReason = 'required' | 'expired' | 'signed-out'
 
 export type LoginNavigationState = {
   returnTo: string
+  catalogUrl?: string
   reason?: LoginReason
   guestCartUnavailable?: true
   accountDeleted?: true
@@ -35,8 +36,13 @@ export function readLoginNavigationState(
       : undefined
   const guestCartUnavailable =
     reason === 'signed-out' && value.guestCartUnavailable === true ? true : undefined
+  const returnTo = safeReturnTo(value.returnTo, fallback)
+  const catalogUrl = safeReturnTo(value.catalogUrl, '')
   return {
-    returnTo: safeReturnTo(value.returnTo, fallback),
+    returnTo,
+    ...(/^\/products\/[^/?#]+(?:[?#]|$)/.test(returnTo) && /^\/catalog(?:[/?#]|$)/.test(catalogUrl)
+      ? { catalogUrl }
+      : {}),
     ...(reason ? { reason } : {}),
     ...(guestCartUnavailable ? { guestCartUnavailable } : {}),
     ...(reason === 'signed-out' && value.accountDeleted === true ? { accountDeleted: true } : {}),

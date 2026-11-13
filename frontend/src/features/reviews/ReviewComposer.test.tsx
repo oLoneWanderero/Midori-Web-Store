@@ -25,7 +25,16 @@ function setup(user: CurrentUser | null | undefined, withList = false) {
       },
       { path: '/login', element: <p>Вход</p> },
     ],
-    { initialEntries: ['/products/tea?reviews_page=2#product-reviews-title'] },
+    {
+      initialEntries: [
+        {
+          pathname: '/products/tea',
+          search: '?reviews_page=2',
+          hash: '#product-reviews-title',
+          state: { catalogUrl: '/catalog?rating_min=4.5&sort=rating_desc&page=2' },
+        },
+      ],
+    },
   )
   render(
     <QueryClientProvider client={client}>
@@ -52,6 +61,7 @@ describe('review author access', () => {
     expect(router.state.location.state).toEqual({
       reason: 'required',
       returnTo: '/products/tea?reviews_page=2#product-reviews-title',
+      catalogUrl: '/catalog?rating_min=4.5&sort=rating_desc&page=2',
     })
   })
   it.each(['CUSTOMER', 'STAFF', 'ADMIN'] as const)(

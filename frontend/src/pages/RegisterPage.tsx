@@ -51,7 +51,14 @@ export function RegisterPage() {
         <LoadingState label="Проверяем сеанс…" />
       </div>
     )
-  if (currentUser.data && !currentUser.isError) return <Navigate to={navigation.returnTo} replace />
+  if (currentUser.data && !currentUser.isError)
+    return (
+      <Navigate
+        to={navigation.returnTo}
+        replace
+        state={navigation.catalogUrl ? { catalogUrl: navigation.catalogUrl } : null}
+      />
+    )
 
   if (mutation.isSuccess) {
     return (

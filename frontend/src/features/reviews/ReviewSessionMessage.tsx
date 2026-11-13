@@ -1,15 +1,16 @@
 import { Link, useLocation } from 'react-router'
 import { ApiError } from '../../shared/api/errors'
-import type { LoginNavigationState } from '../auth/navigation'
+import { readLoginNavigationState } from '../auth/navigation'
 
 export function ReviewSessionMessage({ error }: { error: unknown }) {
   const location = useLocation()
   const blocked =
     error instanceof ApiError && (error.code === 'ACCOUNT_BLOCKED' || error.code === 'USER_BLOCKED')
-  const state: LoginNavigationState = {
+  const state = readLoginNavigationState({
     returnTo: `${location.pathname}${location.search}${location.hash}`,
     reason: 'expired',
-  }
+    catalogUrl: location.state?.catalogUrl,
+  })
   return (
     <div className="review-form" role="alert">
       <p>

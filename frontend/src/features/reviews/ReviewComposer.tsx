@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router'
 import { currentUserQuery } from '../../entities/user/model'
 import { Button, LoadingState } from '../../shared/ui'
-import type { LoginNavigationState } from '../auth/navigation'
+import { readLoginNavigationState } from '../auth/navigation'
 import { OwnReviewPanel } from './OwnReviewPanel'
 import { useSessionScope } from '../auth/useSessionScope'
 import { isReviewSessionFailure } from './session'
@@ -34,10 +34,11 @@ export function ReviewComposer({ productId }: { productId: number }) {
       </div>
     )
   if (!currentUser.data) {
-    const navigation: LoginNavigationState = {
+    const navigation = readLoginNavigationState({
       returnTo: `${location.pathname}${location.search}${location.hash}`,
       reason: 'required',
-    }
+      catalogUrl: location.state?.catalogUrl,
+    })
     return (
       <div className="review-form review-form--guest">
         <p>
