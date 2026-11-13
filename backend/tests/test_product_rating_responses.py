@@ -182,12 +182,13 @@ def test_invalid_aggregates_fail_safely_instead_of_returning_partial_products(
 ) -> None:
     ctx = review_context
 
-    def invalid_ratings() -> Select[int, Decimal | None, int]:
-        return select(
+    def invalid_ratings(product_ids: Select[int] | None = None) -> Select[int, Decimal | None, int]:
+        query = select(
             Product.id.label("product_id"),
             literal(average).label("rating_average"),
             literal(count).label("rating_count"),
         )
+        return query.where(Product.id.in_(product_ids)) if product_ids is not None else query
 
     monkeypatch.setattr(products, "product_ratings_query", invalid_ratings)
     path = "/api/v1/products" if endpoint == "list" else f"/api/v1/products/{ctx.product_id}"

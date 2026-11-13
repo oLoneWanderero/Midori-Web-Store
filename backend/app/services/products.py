@@ -235,7 +235,8 @@ def product_detail_query(
         identity = Product.id == product_id if 0 < product_id <= 2**53 - 1 else false()
     else:
         identity = Product.slug == slug
-    ratings = product_ratings_query().subquery("product_ratings")
+    # A legacy slug also needs a bounded review scan, not aggregates for the whole catalog.
+    ratings = product_ratings_query(select(Product.id).where(identity)).subquery("product_ratings")
     return (
         public_product_query()
         .outerjoin(ratings, ratings.c.product_id == Product.id)

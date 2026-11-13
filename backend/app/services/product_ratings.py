@@ -7,9 +7,9 @@ from sqlalchemy import Select, func, select
 from app.models import ProductReview, User
 
 
-def product_ratings_query() -> Select[int, Decimal, int]:
+def product_ratings_query(product_ids: Select[int] | None = None) -> Select[int, Decimal, int]:
     """Return one row per rated product; an outer join preserves unrated products."""
-    return (
+    query = (
         select(
             ProductReview.product_id,
             func.avg(ProductReview.rating).label("rating_average"),
@@ -19,6 +19,9 @@ def product_ratings_query() -> Select[int, Decimal, int]:
         .where(ProductReview.is_hidden.is_(False), User.deleted_at.is_(None))
         .group_by(ProductReview.product_id)
     )
+    if product_ids is not None:
+        query = query.where(ProductReview.product_id.in_(product_ids))
+    return query
 
 
 def round_rating_average(average: Decimal | None) -> Decimal | None:

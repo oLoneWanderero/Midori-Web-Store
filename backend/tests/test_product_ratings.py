@@ -270,3 +270,24 @@ def test_product_visibility_does_not_erase_or_change_its_scores(
         session.get_one(Category, ctx.catalog.category.id).is_active = True
     assert ratings(ctx)[ctx.product_id] == (Decimal("4"), 1)
     assert ctx.public()["total"] == 1
+
+
+@pytest.mark.postgres
+def test_product_scope_limits_aggregates_without_changing_the_shared_eligibility_rules(
+    review_context: ReviewContext,
+) -> None:
+    ctx = review_context
+    second = add_published_product(ctx, "scoped-rating")
+    publish_review(ctx, ctx.author, second, rating=1)
+    publish_review(ctx, ctx.other, ctx.product_id, rating=2)
+    ctx.sign_in(ctx.admin)
+    assert ctx.command("hide", reason="Скрыть исходную оценку").status_code == 200
+    with ctx.database.sessions() as session:
+        slug = session.get_one(Product, ctx.product_id).slug
+        target = select(Product.id).where(Product.slug == slug)
+        assert session.execute(product_ratings_query(target)).all() == [
+            (ctx.product_id, Decimal("2"), 1)
+        ]
+        missing = select(Product.id).where(Product.slug == "unknown-rating-scope")
+        assert session.execute(product_ratings_query(missing)).all() == []
+    assert ratings(ctx) == {ctx.product_id: (Decimal("2"), 1), second: (Decimal("1"), 1)}

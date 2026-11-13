@@ -197,3 +197,36 @@ def test_filtered_total_page_and_ratings_share_a_snapshot_during_a_concurrent_sc
     current = page(ctx.catalog, rating_min="4.5", sort="rating_desc")
     assert current["total"] == 2
     assert [item["id"] for item in current["items"]] == [ctx.product_id, second]
+
+
+@pytest.mark.parametrize("sort", ["rating_asc", "rating_desc"])
+@pytest.mark.parametrize("minimum", [None, "4"])
+def test_equal_raw_ratings_and_unrated_tail_keep_id_order_across_page_boundaries(
+    staff_catalog: CatalogContext, sort: str, minimum: str | None
+) -> None:
+    ctx = staff_catalog
+    patterns: tuple[list[int], ...] = ([], [4], [3, 5])
+    scores = [patterns[index % 3] for index in range(39)]
+    ids = seed_products(ctx, scores)
+    with ctx.database.sessions.begin() as session:
+        for index, product_id in enumerate(ids):
+            # Name, review count and publication time must not become rating tie-breakers.
+            product = session.get_one(Product, product_id)
+            product.name = f"Название {(index * 17) % 39:02d}"
+            product.published_at = datetime(2026, 1, 1, 0, 0, (index * 11) % 39, tzinfo=UTC)
+    rated = [product_id for product_id, values in zip(ids, scores, strict=True) if values]
+    unrated = [product_id for product_id, values in zip(ids, scores, strict=True) if not values]
+    expected = rated if minimum is not None else rated + unrated
+    params = {"sort": sort}
+    if minimum is not None:
+        params["rating_min"] = minimum
+    for _ in range(2):
+        received: list[int] = []
+        for number in range(1, (len(expected) + 11) // 12 + 1):
+            result = page(ctx, **params, page=str(number))
+            assert result["total"] == len(expected)
+            assert result["page"] == number
+            batch = [item["id"] for item in result["items"]]
+            assert batch == expected[(number - 1) * 12 : number * 12]
+            received.extend(batch)
+        assert received == expected and len(set(received)) == len(expected)
