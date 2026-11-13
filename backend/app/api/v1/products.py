@@ -30,6 +30,9 @@ router = APIRouter(prefix="/products", tags=["Catalog"])
         "Empty or out-of-range pages retain total and the requested page number. "
         "Ratings include non-hidden reviews by non-deleted authors, including textless ones. "
         "The average is rounded half up to one decimal; unrated products return null and 0. "
+        "rating_min accepts 1 through 5 in steps of 0.1 and compares the raw average inclusively. "
+        "Rating filters run before total and pagination and exclude unrated products. "
+        "Both rating sorts use raw averages, put unrated products last and break ties by id. "
         "No authentication or CSRF token is required."
     ),
 )

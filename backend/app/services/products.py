@@ -53,6 +53,8 @@ def product_order(source: CTE, sort: ProductSort) -> tuple[ColumnElement[Any], .
         ProductSort.PRICE_ASC: source.c.price.asc(),
         ProductSort.PRICE_DESC: source.c.price.desc(),
         ProductSort.NEWEST: source.c.published_at.desc(),
+        ProductSort.RATING_DESC: source.c.rating_average.desc().nulls_last(),
+        ProductSort.RATING_ASC: source.c.rating_average.asc().nulls_last(),
     }
     return sorts[sort], source.c.id.asc()
 
@@ -120,6 +122,8 @@ def product_page_query(filters: ProductQuery) -> Select[Any]:
         matching = matching.where(Sku.price >= Decimal(filters.price_min))
     if filters.price_max is not None:
         matching = matching.where(Sku.price <= Decimal(filters.price_max))
+    if filters.rating_min is not None:
+        matching = matching.where(ratings.c.rating_average >= Decimal(filters.rating_min))
     if filters.in_stock:
         matching = matching.where(available)
 

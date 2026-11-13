@@ -16,6 +16,15 @@ ReferenceSlug = Annotated[
     BeforeValidator(trim_text),
 ]
 PriceFilter = Annotated[str, Field(max_length=13, pattern=r"^[0-9]{1,10}(\.[0-9]{1,2})?$")]
+RatingFilter = Annotated[
+    str,
+    Field(
+        max_length=3,
+        pattern=r"^(?:[1-4](?:\.[0-9])?|5(?:\.0)?)$",
+        description="Inclusive minimum raw rating, from 1 to 5 in steps of 0.1.",
+        examples=["1", "4.5", "5.0"],
+    ),
+]
 
 
 class ProductSort(StrEnum):
@@ -23,6 +32,8 @@ class ProductSort(StrEnum):
     PRICE_ASC = "price_asc"
     PRICE_DESC = "price_desc"
     NEWEST = "newest"
+    RATING_DESC = "rating_desc"
+    RATING_ASC = "rating_asc"
 
 
 class ProductQuery(BaseModel):
@@ -34,6 +45,7 @@ class ProductQuery(BaseModel):
     country: Annotated[str, Field(pattern=r"^[A-Z]{2}$")] | None = None
     price_min: PriceFilter | None = None
     price_max: PriceFilter | None = None
+    rating_min: RatingFilter | None = None
     in_stock: bool = False
     sort: ProductSort = ProductSort.NAME_ASC
     page: Annotated[int, Field(ge=1, le=2**53 - 1)] = 1
