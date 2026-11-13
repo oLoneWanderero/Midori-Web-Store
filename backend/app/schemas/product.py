@@ -50,7 +50,40 @@ class ProductQuery(BaseModel):
         return self
 
 
-class ProductSummaryResponse(BaseModel):
+class ProductRatingResponse(BaseModel):
+    rating_average: Annotated[
+        float | None,
+        Field(
+            strict=True,
+            ge=1,
+            le=5,
+            multiple_of=0.1,
+            allow_inf_nan=False,
+            description="Mean rating rounded half up to one decimal; null when unrated.",
+            examples=[4.3, None],
+        ),
+    ]
+    rating_count: Annotated[
+        int,
+        Field(
+            strict=True,
+            ge=0,
+            le=2**53 - 1,
+            description="Count of eligible non-hidden ratings, including those without text.",
+            examples=[0, 4],
+        ),
+    ]
+
+    @model_validator(mode="after")
+    def consistent_rating(self) -> Self:
+        if self.rating_count == 0 and self.rating_average is not None:
+            raise ValueError("An unrated product must have a null average")
+        if self.rating_count > 0 and self.rating_average is None:
+            raise ValueError("A rated product must have an average")
+        return self
+
+
+class ProductSummaryResponse(ProductRatingResponse):
     id: Annotated[int, Field(strict=True, gt=0, le=2**53 - 1)]
     slug: Annotated[str, Field(max_length=200, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
     name: Annotated[str, Field(min_length=1, max_length=200)]
@@ -131,7 +164,7 @@ class ProductCharacteristicResponse(BaseModel):
     value: Annotated[str, Field(min_length=1, max_length=200)]
 
 
-class ProductDetailResponse(BaseModel):
+class ProductDetailResponse(ProductRatingResponse):
     id: Annotated[int, Field(strict=True, gt=0, le=2**53 - 1)]
     slug: Annotated[str, Field(max_length=200, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
     name: Annotated[str, Field(min_length=1, max_length=200)]

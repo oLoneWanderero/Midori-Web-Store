@@ -28,6 +28,8 @@ router = APIRouter(prefix="/products", tags=["Catalog"])
         "Availability accounts for reserved stock; exact stock quantities are never returned. "
         "Sorts are stabilized by id; newest uses published_at. Page size is fixed at 12. "
         "Empty or out-of-range pages retain total and the requested page number. "
+        "Ratings include non-hidden reviews by non-deleted authors, including textless ones. "
+        "The average is rounded half up to one decimal; unrated products return null and 0. "
         "No authentication or CSRF token is required."
     ),
 )
@@ -68,6 +70,7 @@ def get_filters(session: DatabaseSession) -> ProductFiltersResponse:
         "reserved stock; max_quantity is the available purchase limit, capped at 99. "
         "Physical stock, reserved quantities and barcode are never returned. "
         "Images are ordered by primary flag, position and id; no images means an empty list. "
+        "Rating aggregates follow catalog summary rules, including null/0 when unrated. "
         "No authentication or CSRF token is required."
     ),
 )
