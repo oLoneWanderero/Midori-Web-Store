@@ -82,6 +82,38 @@ describe('product page', () => {
     expect(screen.queryByRole('button', { name: /Показать изображение/ })).not.toBeInTheDocument()
   })
 
+  it('shows the server aggregate independently of the loaded review page', async () => {
+    const source = productFixtures[1]!
+    const originalFetch = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (new URL(input.toString()).pathname.endsWith(`/products/${source.slug}`))
+        return Promise.resolve(
+          Response.json({
+            ...fixtureProductDetail(source.slug),
+            rating_average: 4.3,
+            rating_count: 25,
+          }),
+        )
+      return originalFetch(input, init)
+    })
+    setup(source.slug)
+    const summary = await screen.findByRole('region', { name: source.name })
+    expect(
+      within(summary).getByRole('img', { name: 'Средняя оценка 4,3 из 5. 25 оценок.' }),
+    ).toBeVisible()
+    expect(await screen.findByText('Всего отзывов: 0')).toBeVisible()
+    expect(within(summary).getByText('25 оценок')).toBeVisible()
+  })
+
+  it('shows no rating as an empty state rather than a zero score', async () => {
+    const source = productFixtures[1]!
+    setup(source.slug)
+    const summary = await screen.findByRole('region', { name: source.name })
+    expect(within(summary).getByText('Нет оценок')).toBeVisible()
+    expect(within(summary).queryByRole('img')).not.toBeInTheDocument()
+    expect(within(summary).queryByText(/0,0/)).not.toBeInTheDocument()
+  })
+
   it('shows one sale unit with its price, article, availability, and quantity', async () => {
     const source = productFixtures[1]!
     const detail = fixtureProductDetail(source.slug)!

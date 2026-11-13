@@ -2,8 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ProductCard } from './ProductCard'
+import type { ProductSummary } from './catalog'
 
-const product = {
+const product: ProductSummary = {
   id: 1,
   slug: 'facial-cleansing-foam-aki-1',
   name: 'Пенка для умывания Aki',
@@ -31,12 +32,24 @@ describe('ProductCard', () => {
     expect(image).toHaveAttribute('loading', 'lazy')
     expect(screen.getByLabelText(/Цена 480,00/)).toBeVisible()
     expect(screen.getByText('В наличии')).toBeVisible()
+    expect(screen.getByText('Нет оценок')).toBeVisible()
+    expect(screen.getByRole('link')).toHaveAccessibleDescription('Нет оценок')
     expect(screen.queryByText(/\d+\s*(шт|ед)/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: `Открыть товар «${product.name}»` })).toHaveAttribute(
       'href',
       `/products/${product.id}`,
     )
+  })
+
+  it('shows the server rating and describes it on the existing product link', () => {
+    render(view({ ...product, rating_average: 4.3, rating_count: 25 }))
+    const description = 'Средняя оценка 4,3 из 5. 25 оценок.'
+    expect(screen.getByRole('img', { name: description })).toBeVisible()
+    expect(screen.getByRole('link')).toHaveAccessibleDescription(description)
+    expect(screen.getByRole('link')).toHaveAccessibleName(`Открыть товар «${product.name}»`)
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('shows the unavailable state and replaces a failed image', () => {

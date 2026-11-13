@@ -139,6 +139,35 @@ async function registrationToken(email: string) {
   })
 }
 
+it('shows the real server rating on a catalog link and the product page', async () => {
+  const product = await selectProduct()
+  await signIn('customer')
+  const review = await reviewApi.createReview(product.id, { rating: 4 })
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  try {
+    queryClient.clear()
+    const router = createMemoryRouter(routes, { initialEntries: ['/catalog'] })
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(RouterProvider, { router }),
+      ),
+    )
+    const link = await screen.findByRole('link', { name: `Открыть товар «${product.name}»` })
+    expect(link).toHaveAccessibleDescription('Средняя оценка 4,0 из 5. 1 оценка.')
+    fireEvent.click(link)
+    const summary = await screen.findByRole('region', { name: product.name })
+    expect(
+      within(summary).getByRole('img', { name: 'Средняя оценка 4,0 из 5. 1 оценка.' }),
+    ).toBeVisible()
+  } finally {
+    cleanup()
+    scroll.mockRestore()
+    await reviewApi.deleteReview(review.id, review.version)
+  }
+})
+
 it('parses the real catalog and detail ratings as numbers and retains the unrated pair', async () => {
   const product = await selectProduct()
   async function readRating(average: number | null, count: number) {

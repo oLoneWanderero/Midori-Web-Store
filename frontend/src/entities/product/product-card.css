@@ -56,6 +56,9 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+.product-card__body > .product-rating {
+  margin-top: var(--space-3);
+}
 .product-card__purchase {
   display: flex;
   align-items: end;

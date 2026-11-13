@@ -76,6 +76,9 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-lead);
 }
+.product-summary > .product-rating {
+  margin-top: var(--space-4);
+}
 .product-purchase {
   margin-top: var(--space-8);
   padding-top: var(--space-6);

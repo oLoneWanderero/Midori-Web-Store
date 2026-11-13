@@ -4,6 +4,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { productDetailQuery, productSlugPattern } from '../entities/product/detail'
 import type { ProductDetail } from '../entities/product/detail'
 import { ProductGallery } from '../entities/product/ProductGallery'
+import { ProductRatingSummary } from '../entities/product/ProductRatingSummary'
 import { ProductPurchasePanel } from '../features/product/ProductPurchasePanel'
 import { ProductReviews } from '../features/reviews/ProductReviews'
 import { ReviewComposer } from '../features/reviews/ReviewComposer'
@@ -167,6 +168,7 @@ function ProductContent({
           <p className="product-summary__meta">
             {details.brand} · {details.country}
           </p>
+          <ProductRatingSummary rating={details} />
           <ProductPurchasePanel key={details.sku.id} sku={details.sku} />
         </section>
       </div>
