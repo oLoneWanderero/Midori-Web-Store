@@ -1,4 +1,7 @@
 import { categoryFixture } from './categories'
+import type { ProductRating } from '../../../entities/product/rating'
+
+const unrated = (): ProductRating => ({ rating_average: null, rating_count: 0 })
 
 const filterReferences = {
   brands: [
@@ -185,6 +188,7 @@ export function fixtureProductPage(
   empty = false,
   source: readonly FixtureProduct[] = productFixtures,
   categorySource: FixtureCategorySource = categoryFixture.items,
+  ratingForProduct: (productId: number) => ProductRating = unrated,
 ) {
   const category = params.get('category')
   const categories = new Set<string>()
@@ -236,6 +240,7 @@ export function fixtureProductPage(
         price,
         image_url,
         available,
+        ...ratingForProduct(id),
       })),
     total: items.length,
     page,
@@ -248,6 +253,7 @@ export function fixtureProductDetail(
   source: readonly FixtureProduct[] = productFixtures,
   categorySource: FixtureCategorySource = categoryFixture.items,
   quantityLimit?: (skuId: number) => number,
+  ratingForProduct: (productId: number) => ProductRating = unrated,
 ) {
   const product = source.find((item) =>
     /^\d+$/.test(slug) ? String(item.id) === slug : item.slug === slug,
@@ -261,6 +267,7 @@ export function fixtureProductDetail(
     name: product.name,
     brand: product.brand,
     country: product.country,
+    ...ratingForProduct(product.id),
     manufacturer: `${product.brand} Goods`,
     description: product.template.description,
     ingredients: product.template.ingredients,

@@ -181,6 +181,29 @@ describe('catalog search and filters', () => {
     expect(router.state.location.search).toBe('?country=JP')
   })
 
+  it('shows a load error for an invalid rating and retries without losing filters', async () => {
+    let malformed = true
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = new URL(input.toString())
+      if (!url.pathname.endsWith('/products')) return fixtureResponse(input)
+      const page = fixtureProductPage(url.searchParams)
+      return Response.json({
+        ...page,
+        items: page.items.map((item) =>
+          malformed ? { ...item, rating_average: 'private-invalid-rating', rating_count: 1 } : item,
+        ),
+      })
+    })
+    const router = setup('/catalog?country=JP')
+    await screen.findByRole('heading', { name: 'Не удалось загрузить товары' })
+    expect(screen.queryByRole('list', { name: 'Результаты поиска' })).not.toBeInTheDocument()
+    expect(screen.queryByText('private-invalid-rating')).not.toBeInTheDocument()
+    malformed = false
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    await results()
+    expect(router.state.location.search).toBe('?country=JP')
+  })
+
   it('keeps products available while filter options fail and retries them independently', async () => {
     let failFilters = true
     vi.mocked(fetch).mockImplementation(async (input) => {

@@ -1320,6 +1320,7 @@ export function createFixtureTransport(
                   staffInventoryFixture.quantityLimit(skuId),
                   fixtureQuantityLimit(Math.floor(skuId / 10)),
                 ),
+              reviewFixture.rating,
             )
       return detail
         ? Response.json(detail)
@@ -1334,6 +1335,7 @@ export function createFixtureTransport(
         scenario === 'empty',
         staffProductFixture.publicProducts(staffInventoryFixture.available),
         catalogManagementFixture.publicCategories().items,
+        reviewFixture.rating,
       ),
     )
   }

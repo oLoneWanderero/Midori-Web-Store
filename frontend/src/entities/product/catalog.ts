@@ -1,13 +1,14 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 import { countryName } from '../../shared/lib/countries'
+import { parseProductRating, type ProductRating } from './rating'
 export type FilterOption = { value: string; label: string }
 export type CatalogFilters = {
   brands: FilterOption[]
   countries: FilterOption[]
   price_range: { min: string; max: string } | null
 }
-export type ProductSummary = {
+export type ProductSummary = ProductRating & {
   id: number
   slug: string
   name: string
@@ -124,6 +125,7 @@ export function parseProductPage(value: unknown, requestedPage: number, size: nu
       price: item.price,
       image_url: productImageUrl(item.image_url),
       available: item.available,
+      ...parseProductRating(item),
     }
   })
   return { items, total: value.total, page: requestedPage, page_size: size }

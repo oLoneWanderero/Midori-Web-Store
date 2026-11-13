@@ -139,6 +139,37 @@ async function registrationToken(email: string) {
   })
 }
 
+it('parses the real catalog and detail ratings as numbers and retains the unrated pair', async () => {
+  const product = await selectProduct()
+  async function readRating(average: number | null, count: number) {
+    const detail = await queryClient.fetchQuery({
+      ...productDetailQuery(String(product.id)),
+      staleTime: 0,
+    })
+    const page = await queryClient.fetchQuery({
+      ...productsQuery('page=1&page_size=12', 1, 12),
+      staleTime: 0,
+    })
+    const expected = { rating_average: average, rating_count: count }
+    expect(detail).toMatchObject(expected)
+    expect(page.items.find((item) => item.id === product.id)).toMatchObject(expected)
+    expect(typeof detail.sku.price).toBe('string')
+  }
+  await readRating(null, 0)
+  await signIn('customer')
+  const created = await reviewApi.createReview(product.id, { rating: 4 })
+  try {
+    await readRating(4, 1)
+    const updated = await reviewApi.updateReview(created.id, { version: 1, rating: 5 })
+    expect(updated.version).toBe(2)
+    await readRating(5, 1)
+  } finally {
+    const own = await reviewApi.getOwnReview(product.id)
+    if (own) await reviewApi.deleteReview(own.id, own.version)
+  }
+  await readRating(null, 0)
+})
+
 it('uses the manual review client and query options with real versioned CRUD and moderation', async () => {
   const product = await selectProduct()
   const original = await queryClient.fetchQuery(reviewQueries.product(product.id))

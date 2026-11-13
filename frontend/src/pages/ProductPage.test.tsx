@@ -259,6 +259,24 @@ describe('product page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: source.name })).toBeVisible()
   })
 
+  it('rejects a missing rating and recovers through the existing retry action', async () => {
+    const source = productFixtures[1]!
+    let malformed = true
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (new URL(input.toString()).pathname.endsWith('/cart'))
+        return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+      const detail: Record<string, unknown> = { ...fixtureProductDetail(source.slug) }
+      if (malformed) delete detail.rating_count
+      return Response.json(detail)
+    })
+    setup(source.slug)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить товар')
+    expect(screen.queryByRole('button', { name: 'Добавить в корзину' })).not.toBeInTheDocument()
+    malformed = false
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByRole('heading', { level: 1, name: source.name })).toBeVisible()
+  })
+
   it('aborts an obsolete product request and ignores its late response', async () => {
     const oldProduct = productFixtures[1]!
     const currentProduct = productFixtures[2]!

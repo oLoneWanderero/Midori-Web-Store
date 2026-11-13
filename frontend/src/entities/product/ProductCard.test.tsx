@@ -12,6 +12,8 @@ const product = {
   price: '480.00',
   image_url: '/images/products/care.jpg',
   available: true,
+  rating_average: null,
+  rating_count: 0,
 }
 const view = (value = product) => (
   <MemoryRouter>

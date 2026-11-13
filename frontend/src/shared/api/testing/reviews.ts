@@ -8,6 +8,7 @@ import {
   requireReviewId,
 } from '../../../entities/review/validation'
 import { ApiError } from '../errors'
+import type { ProductRating } from '../../../entities/product/rating'
 
 type Actor = { id: number; name: string; role: 'CUSTOMER' | 'STAFF' | 'ADMIN' }
 type Product = { id: number; name: string; slug: string; visible: boolean }
@@ -309,5 +310,13 @@ export function createReviewFixture({ product, storage, empty }: Options) {
     )
     persist()
   }
-  return { handle, renameAuthor }
+  function rating(productId: number): ProductRating {
+    const visible = reviews.filter((item) => item.product_id === productId && !item.is_hidden)
+    const sum = visible.reduce((total, item) => total + item.rating, 0)
+    return {
+      rating_average: visible.length ? Math.round((sum * 10) / visible.length) / 10 : null,
+      rating_count: visible.length,
+    }
+  }
+  return { handle, renameAuthor, rating }
 }
