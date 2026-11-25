@@ -59,14 +59,24 @@ describe('application routes', () => {
       }),
     ).toHaveAttribute('aria-current', 'page')
   })
-  it('opens the home page', async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ['/'] })
+  it('opens the full catalog from the home page while API requests are pending', async () => {
+    vi.mocked(fetch).mockImplementation(() => new Promise<Response>(() => undefined))
+    const router = createMemoryRouter(routes, { initialEntries: ['/?rating_min=4&page=2'] })
     render(
       <AppProviders>
         <RouterProvider router={router} />
       </AppProviders>,
     )
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Ближе к Азии.')
+    const main = within(screen.getByRole('main'))
+    expect(main.getByRole('heading', { level: 1 })).toHaveTextContent('Ближе к Азии.')
+    const link = main.getByRole('link', { name: 'Перейти в каталог' })
+    expect(link).toBeVisible()
+    expect(link).toHaveAttribute('href', '/catalog')
+
+    link.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(router.state.location).toMatchObject({ pathname: '/catalog', search: '' })
+    expect(await main.findByRole('heading', { level: 1, name: 'Каталог' })).toBeVisible()
   })
 
   it('shows 404 and returns home through client navigation', async () => {

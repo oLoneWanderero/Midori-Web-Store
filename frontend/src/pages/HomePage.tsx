@@ -1,3 +1,5 @@
+import { Link } from 'react-router'
+
 export function HomePage() {
   return (
     <div className="container welcome">
@@ -9,6 +11,9 @@ export function HomePage() {
           Маленькие открытия.
         </h1>
         <p className="intro">Знакомые и необычные товары из Азии для повседневной жизни.</p>
+        <Link className="action-link" to="/catalog">
+          Перейти в каталог
+        </Link>
       </div>
     </div>
   )
