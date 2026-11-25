@@ -147,6 +147,101 @@ async function registrationToken(email: string) {
   })
 }
 
+it('matches the home selection to the ranked catalog and replaces fourth place after a review edit', async () => {
+  const [first, second] = await Promise.all([
+    queryClient.fetchQuery(productsQuery('sort=name_asc', 1, 12)),
+    queryClient.fetchQuery(productsQuery('sort=name_asc', 2, 12)),
+  ])
+  expect(first.items).toHaveLength(12)
+  const outsideFirstPage = second.items[0]
+  const [fourth, fifth] = first.items.slice(2, 4).sort((a, b) => a.id - b.id)
+  if (!outsideFirstPage || !fourth || !fifth) throw new Error('Two catalog pages are required')
+  expect(first.items.map((item) => item.id)).not.toContain(outsideFirstPage.id)
+  const leaders = [outsideFirstPage, ...first.items.slice(0, 2)].sort((a, b) => a.id - b.id)
+  const initialOrder = [...leaders, fourth, fifth]
+  const initialPaths = initialOrder.map((item) => `/products/${item.id}`)
+  const linksIn = (scope: HTMLElement) =>
+    within(scope)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'))
+  const homeSection = () => screen.getByRole('region', { name: 'Товары с высоким рейтингом' })
+
+  const customer = await signIn('customer')
+  applyAuthenticatedSession(queryClient, customer.user, customer.cart)
+  const ranked = productsQuery('sort=rating_desc', 1, 12)
+  // An ordinary remount must not mask a missing refresh after saving the review.
+  queryClient.setQueryDefaults(ranked.queryKey, { staleTime: Infinity })
+  const created: number[] = []
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+  try {
+    const router = createMemoryRouter(routes, { initialEntries: ['/'] })
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(RouterProvider, { router }),
+      ),
+    )
+    await waitFor(() => {
+      expect(queryClient.getQueryState(ranked.queryKey)?.status).toBe('success')
+      expect(
+        screen.queryByRole('heading', { name: 'Товары с высоким рейтингом' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('region', { name: 'Товары с высоким рейтингом' }),
+      ).not.toBeInTheDocument()
+    })
+    for (const [index, item] of initialOrder.entries()) {
+      await act(async () => {
+        const create = reviewMutations(queryClient).create(item.id)
+        await new MutationObserver(queryClient, create).mutate({
+          rating: index < leaders.length ? 5 : 3,
+        })
+        created.push(item.id)
+      })
+      await waitFor(() =>
+        expect(linksIn(homeSection())).toEqual(initialPaths.slice(0, Math.min(index + 1, 4))),
+      )
+    }
+
+    const homePaths = linksIn(homeSection())
+    fireEvent.click(screen.getByRole('link', { name: 'Перейти в каталог' }))
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Сортировка' }), {
+      target: { value: 'rating_desc' },
+    })
+    const catalogList = () => screen.getByRole('list', { name: 'Результаты поиска' })
+    await waitFor(() => {
+      const catalogPaths = linksIn(catalogList())
+      expect(catalogPaths.slice(0, 4)).toEqual(homePaths)
+      expect(catalogPaths[4]).toBe(`/products/${fifth.id}`)
+    })
+    fireEvent.click(
+      within(catalogList()).getByRole('link', { name: `Открыть товар «${fifth.name}»` }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Изменить отзыв' }))
+    fireEvent.click(screen.getByRole('radio', { name: '4 из 5' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить изменения' }))
+    await screen.findByText('Отзыв сохранён.')
+    expect(await reviewApi.getOwnReview(fifth.id)).toMatchObject({ rating: 4, version: 2 })
+
+    fireEvent.click(screen.getByRole('link', { name: 'Midori — на главную' }))
+    await waitFor(() =>
+      expect(linksIn(homeSection())).toEqual([
+        ...initialPaths.slice(0, 3),
+        `/products/${fifth.id}`,
+      ]),
+    )
+    expect(router.state.location.pathname).toBe('/')
+  } finally {
+    cleanup()
+    scroll.mockRestore()
+    for (const id of created) {
+      const review = await reviewApi.getOwnReview(id)
+      if (review) await reviewApi.deleteReview(review.id, review.version)
+    }
+  }
+})
+
 it('refreshes active details and inactive rating catalogs after all five review commands', async () => {
   const page = await queryClient.fetchQuery(productsQuery('', 1, 12))
   const [anchor, target] = [...page.items].sort((left, right) => left.id - right.id)

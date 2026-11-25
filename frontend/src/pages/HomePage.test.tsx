@@ -86,19 +86,34 @@ it.each([
   expect(screen.getByRole('link', { name: 'Перейти в каталог' })).toBeVisible()
 })
 
-it('isolates first-load errors and retries without hiding the catalog link', async () => {
-  const response = page([product(1, 5)])
+it('keeps the introduction and catalog link available through a delayed failure and retry', async () => {
+  let rejectRequest!: (error: Error) => void
   vi.spyOn(api, 'request')
-    .mockRejectedValueOnce(new Error('Unavailable'))
-    .mockResolvedValueOnce(response)
+    .mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectRequest = reject
+        }),
+    )
+    .mockResolvedValueOnce(page([product(1, 5)]))
   renderHome()
 
   const section = within(screen.getByRole('region', { name: title }))
+  const intro = screen.getByRole('heading', { level: 1 })
   const catalogLink = screen.getByRole('link', { name: 'Перейти в каталог' })
   expect(section.getByRole('status')).toHaveTextContent('Загружаем товары')
-  expect(catalogLink).toBeVisible()
-  expect(await section.findByRole('alert')).toHaveTextContent('Не удалось загрузить товары')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(intro).toBeVisible()
   expect(catalogLink).toHaveAttribute('href', '/catalog')
+  expect(catalogLink).toBeVisible()
+
+  rejectRequest(new Error('Unavailable'))
+  const error = await section.findByRole('alert')
+  expect(error).toHaveTextContent('Не удалось загрузить товары')
+  expect(screen.getAllByRole('alert')).toEqual([error])
+  expect(intro).toBeVisible()
+  expect(catalogLink).toBeVisible()
   await userEvent.click(section.getByRole('button', { name: 'Повторить' }))
   expect(await section.findByRole('article')).toBeVisible()
+  expect(section.queryByRole('alert')).not.toBeInTheDocument()
 })
