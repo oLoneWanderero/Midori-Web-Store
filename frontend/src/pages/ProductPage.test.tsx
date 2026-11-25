@@ -247,7 +247,7 @@ describe('product page', () => {
 
   it('announces loading and cancels the request when leaving the product', async () => {
     const source = productFixtures[1]!
-    let signal: AbortSignal | null | undefined
+    let detailSignal: AbortSignal | null | undefined
     vi.mocked(fetch).mockImplementation((input, init) => {
       const path = new URL(input.toString()).pathname
       if (path.endsWith('/cart'))
@@ -256,18 +256,20 @@ describe('product page', () => {
         )
       if (path.endsWith('/auth/me'))
         return Promise.resolve(Response.json({ error: { code: 'AUTH_REQUIRED' } }, { status: 401 }))
-      signal = init?.signal
+      if (path.endsWith(`/products/${source.slug}`)) detailSignal = init?.signal
       return new Promise((_resolve, reject) =>
-        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))),
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        ),
       )
     })
     const router = setup(source.slug)
     expect(screen.getByRole('status')).toHaveTextContent('Загружаем товар')
-    await waitFor(() => expect(signal).toBeDefined())
+    await waitFor(() => expect(detailSignal).toBeDefined())
     await act(async () => {
       await router.navigate('/')
     })
-    expect(signal?.aborted).toBe(true)
+    expect(detailSignal?.aborted).toBe(true)
   })
 
   it('shows a safe error and retries the same product', async () => {

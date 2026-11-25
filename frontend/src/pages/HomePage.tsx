@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { TopRatedProducts } from '../features/catalog/TopRatedProducts'
 
 export function HomePage() {
   return (
@@ -15,6 +16,7 @@ export function HomePage() {
           Перейти в каталог
         </Link>
       </div>
+      <TopRatedProducts />
     </div>
   )
 }

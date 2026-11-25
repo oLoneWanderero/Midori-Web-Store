@@ -59,6 +59,15 @@
 .catalog-product-grid > li {
   min-width: 0;
 }
+.top-rated-products {
+  display: grid;
+  gap: var(--space-5);
+}
+@media (min-width: 64rem) {
+  .top-rated-products .catalog-product-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .catalog-pagination,
 .catalog-pagination__item {
   display: flex;

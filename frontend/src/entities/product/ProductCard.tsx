@@ -16,7 +16,7 @@ export function ProductCard({
   catalogUrl,
 }: {
   product: ProductSummary
-  catalogUrl: string
+  catalogUrl?: string
 }) {
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null)
   const imageFailed = failedImageUrl === product.image_url
@@ -27,7 +27,7 @@ export function ProductCard({
       <Link
         className="product-card__link"
         to={`/products/${product.id}`}
-        state={{ catalogUrl }}
+        state={catalogUrl ? { catalogUrl } : null}
         aria-label={`Открыть товар «${product.name}»`}
         aria-describedby={ratingId}
       >
