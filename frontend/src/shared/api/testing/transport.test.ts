@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFixtureTransport } from './transport'
+import { parseProductDetail } from '../../../entities/product/detail'
+import { parseProductPage } from '../../../entities/product/catalog'
 
 async function json(response: Response) {
   return response.json() as Promise<Record<string, unknown>>
@@ -42,6 +44,55 @@ describe('catalog fixture transport', () => {
     const detail = await detailRequest
     expect(await json(products)).toMatchObject({ items: [], total: 0, page: 1, page_size: 12 })
     expect(detail.status).toBe(404)
+  })
+
+  it('returns current public ratings in catalog and detail, including textless scores', async () => {
+    vi.useFakeTimers()
+    const transport = createFixtureTransport()
+    const settle = async (request: Promise<Response>) => {
+      await vi.runAllTimersAsync()
+      return request
+    }
+    const rating = async (id: number, average: number | null, count: number) => {
+      const response = await settle(transport(new URL(`http://localhost/api/v1/products/${id}`)))
+      expect(response.status).toBe(200)
+      expect(parseProductDetail(await response.json())).toMatchObject({
+        rating_average: average,
+        rating_count: count,
+      })
+      const page = await settle(transport(new URL('http://localhost/api/v1/products?page_size=48')))
+      expect(
+        parseProductPage(await page.json(), 1, 48).items.find((item) => item.id === id),
+      ).toMatchObject({ rating_average: average, rating_count: count })
+    }
+    await rating(1, 5, 12)
+    await rating(2, null, 0)
+    await settle(transport(new URL('http://localhost/api/v1/auth/csrf')))
+    document.cookie = 'fixture_session=customer; Path=/; SameSite=Lax'
+    const created = await settle(
+      transport(new URL('http://localhost/api/v1/products/1/reviews'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'fixture-csrf-token' },
+        body: JSON.stringify({ rating: 1 }),
+      }),
+    )
+    expect(created.status).toBe(201)
+    await rating(1, 4.7, 13)
+    const roundedMinimum = await settle(
+      transport(new URL('http://localhost/api/v1/products?rating_min=4.7')),
+    )
+    expect(await roundedMinimum.json()).toMatchObject({ total: 0, items: [] })
+    const lowerMinimum = await settle(
+      transport(new URL('http://localhost/api/v1/products?rating_min=4.6&sort=rating_desc')),
+    )
+    expect(await lowerMinimum.json()).toMatchObject({
+      total: 1,
+      items: [{ id: 1, rating_average: 4.7 }],
+    })
+    const reviews = await settle(
+      transport(new URL('http://localhost/api/v1/products/1/reviews?page_size=1')),
+    )
+    expect(await reviews.json()).toMatchObject({ total: 13, items: [expect.any(Object)] })
   })
 
   it('aborts a slow request without waiting for its timer', async () => {

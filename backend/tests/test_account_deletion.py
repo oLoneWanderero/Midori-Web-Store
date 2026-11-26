@@ -28,6 +28,7 @@ from app.models import (
     Inventory,
     Order,
     OrderStatusHistory,
+    ProductReview,
     Sku,
     StockMovement,
     StockMovementType,
@@ -146,6 +147,7 @@ def test_order_and_stock_snapshots_survive_and_new_registration_cannot_inherit_t
             reason="Поставка",
         )
         session.add(movement)
+        session.add(ProductReview(product_id=product["id"], user_id=account.user.id, rating=4))
     order = saved_order(migrated_database, account.user.id, [sku])
     response = client.request("DELETE", PATH, headers=headers(client), json={"password": PASSWORD})
     assert response.status_code == 204
@@ -162,6 +164,10 @@ def test_order_and_stock_snapshots_survive_and_new_registration_cannot_inherit_t
         saved_movement = session.get(StockMovement, movement.id)
         assert saved_movement is not None and saved_movement.actor_name == "Сотрудник"
         assert session.scalar(select(CartItem.cart_id)) is None
+        assert (
+            session.scalar(select(ProductReview.id).where(ProductReview.user_id == account.user.id))
+            is None
+        )
         message = email_actions.request_registration(
             session,
             application.state.settings,
@@ -175,6 +181,10 @@ def test_order_and_stock_snapshots_survive_and_new_registration_cannot_inherit_t
         replacement = session.scalar(select(User).where(User.email == account.user.email))
         assert replacement is not None and replacement.id != account.user.id
         assert session.scalar(select(Order.id).where(Order.user_id == replacement.id)) is None
+        assert (
+            session.scalar(select(ProductReview.id).where(ProductReview.user_id == replacement.id))
+            is None
+        )
 
 
 @pytest.mark.parametrize("password", ["wrong-password", " test-password-123 "])

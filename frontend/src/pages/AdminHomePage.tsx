@@ -10,7 +10,7 @@ export function AdminHomePage() {
         <div>
           <p className="eyebrow">АДМИНИСТРИРОВАНИЕ</p>
           <h1>Управление магазином</h1>
-          <p>Категории каталога, пользователи, системные роли и доступ к аккаунтам.</p>
+          <p>Категории каталога, пользователи, роли и модерация отзывов.</p>
         </div>
       </header>
       <section className="management-dashboard" aria-label="Разделы администрирования">
@@ -28,6 +28,14 @@ export function AdminHomePage() {
           <p>Роли сотрудников и покупателей, блокировка и разблокировка.</p>
           <Link className="ui-button ui-button--primary" to="/admin/users">
             Открыть пользователей
+          </Link>
+        </article>
+        <article>
+          <p className="eyebrow">ОТЗЫВЫ</p>
+          <h2>Модерация отзывов</h2>
+          <p>Просмотр отзывов, скрытие с причиной и восстановление.</p>
+          <Link className="ui-button ui-button--primary" to="/admin/reviews">
+            Открыть отзывы
           </Link>
         </article>
       </section>

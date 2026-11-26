@@ -24,6 +24,7 @@ from app.schemas.product import (
     ProductSummaryResponse,
 )
 from app.services.categories import public_category_ids
+from app.services.product_ratings import product_ratings_query, round_rating_average
 
 COUNTRY_NAMES = {"JP": "Япония", "KR": "Южная Корея", "CN": "Китай", "TH": "Таиланд"}
 PRODUCT_PLACEHOLDER = "/images/product-placeholder.svg"
@@ -52,6 +53,8 @@ def product_order(source: CTE, sort: ProductSort) -> tuple[ColumnElement[Any], .
         ProductSort.PRICE_ASC: source.c.price.asc(),
         ProductSort.PRICE_DESC: source.c.price.desc(),
         ProductSort.NEWEST: source.c.published_at.desc(),
+        ProductSort.RATING_DESC: source.c.rating_average.desc().nulls_last(),
+        ProductSort.RATING_ASC: source.c.rating_average.asc().nulls_last(),
     }
     return sorts[sort], source.c.id.asc()
 
@@ -87,15 +90,22 @@ def public_product_query(
 def product_page_query(filters: ProductQuery) -> Select[Any]:
     """Build the actual API statement, also used for EXPLAIN checks."""
     available = Inventory.on_hand > Inventory.reserved
-    matching = public_product_query(filters.category).with_only_columns(
-        Product.id,
-        Product.slug,
-        Product.name,
-        Brand.name.label("brand"),
-        Product.country_of_origin.label("country"),
-        Sku.price,
-        available.label("available"),
-        Product.published_at,
+    ratings = product_ratings_query().subquery("product_ratings")
+    matching = (
+        public_product_query(filters.category)
+        .outerjoin(ratings, ratings.c.product_id == Product.id)
+        .with_only_columns(
+            Product.id,
+            Product.slug,
+            Product.name,
+            Brand.name.label("brand"),
+            Product.country_of_origin.label("country"),
+            Sku.price,
+            available.label("available"),
+            Product.published_at,
+            ratings.c.rating_average,
+            func.coalesce(ratings.c.rating_count, 0).label("rating_count"),
+        )
     )
     if filters.q:
         matching = matching.where(
@@ -112,6 +122,8 @@ def product_page_query(filters: ProductQuery) -> Select[Any]:
         matching = matching.where(Sku.price >= Decimal(filters.price_min))
     if filters.price_max is not None:
         matching = matching.where(Sku.price <= Decimal(filters.price_max))
+    if filters.rating_min is not None:
+        matching = matching.where(ratings.c.rating_average >= Decimal(filters.rating_min))
     if filters.in_stock:
         matching = matching.where(available)
 
@@ -141,6 +153,8 @@ def product_page_query(filters: ProductQuery) -> Select[Any]:
             page.c.country,
             page.c.price,
             page.c.available,
+            page.c.rating_average,
+            page.c.rating_count,
             func.coalesce(image, PRODUCT_PLACEHOLDER).label("image_url"),
             total.c.total,
         )
@@ -162,6 +176,8 @@ def list_public_products(session: Session, filters: ProductQuery) -> ProductPage
                 price=format(row.price, ".2f"),
                 image_url=row.image_url,
                 available=row.available,
+                rating_average=round_rating_average(row.rating_average),
+                rating_count=row.rating_count,
             )
             for row in rows
             if row.id is not None
@@ -213,19 +229,24 @@ def list_product_filters(session: Session) -> ProductFiltersResponse:
 
 def product_detail_query(
     slug: str,
-) -> Select[Product, Brand, Category, Sku, bool, int, ProductImage]:
+) -> Select[Product, Brand, Category, Sku, bool, int, ProductImage, Decimal | None, int]:
     if slug.isdecimal():
         product_id = int(slug) if len(slug) <= 16 and not slug.startswith("0") else 0
         identity = Product.id == product_id if 0 < product_id <= 2**53 - 1 else false()
     else:
         identity = Product.slug == slug
+    # A legacy slug also needs a bounded review scan, not aggregates for the whole catalog.
+    ratings = product_ratings_query(select(Product.id).where(identity)).subquery("product_ratings")
     return (
         public_product_query()
+        .outerjoin(ratings, ratings.c.product_id == Product.id)
         .add_columns(
             func.least(99, func.greatest(0, Inventory.on_hand - Inventory.reserved)).label(
                 "max_quantity"
             ),
             ProductImage,
+            ratings.c.rating_average,
+            func.coalesce(ratings.c.rating_count, 0).label("rating_count"),
         )
         .outerjoin(ProductImage, ProductImage.product_id == Product.id)
         .where(identity)
@@ -237,7 +258,7 @@ def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
     rows = session.execute(product_detail_query(slug)).all()
     if not rows:
         raise ApiError(404, "NOT_FOUND", "Товар не найден.")
-    product, brand, category, sku, available, max_quantity, _ = rows[0]
+    product, brand, category, sku, available, max_quantity, _, average, count = rows[0]
     return ProductDetailResponse(
         id=product.id,
         slug=product.slug,
@@ -247,10 +268,12 @@ def get_public_product(session: Session, slug: str) -> ProductDetailResponse:
         manufacturer=product.manufacturer,
         description=product.description,
         ingredients=product.ingredients,
+        rating_average=round_rating_average(average),
+        rating_count=count,
         category=ProductCategoryResponse(slug=category.slug, name=category.name),
         images=[
             ProductImageResponse.model_validate(image)
-            for _, _, _, _, _, _, image in rows
+            for _, _, _, _, _, _, image, _, _ in rows
             if image is not None
         ],
         sku=ProductSkuResponse(

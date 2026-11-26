@@ -139,6 +139,8 @@ def test_summary_is_anonymous_and_does_not_expose_or_change_private_fields(
                 "price": "480.15",
                 "image_url": "/images/product-placeholder.svg",
                 "available": True,
+                "rating_average": None,
+                "rating_count": 0,
             }
         ],
         "total": 1,
@@ -468,6 +470,8 @@ def test_product_detail_has_exact_sale_unit_metadata_and_ordered_images(
             {"label": "Объем", "value": "150 мл"},
             {"label": "Форма", "value": "Пенка"},
         ],
+        "rating_average": None,
+        "rating_count": 0,
     }
     assert "private-" not in response.text
 

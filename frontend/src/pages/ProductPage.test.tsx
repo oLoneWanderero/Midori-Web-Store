@@ -30,6 +30,18 @@ describe('product page', () => {
         const url = new URL(input.toString())
         if (url.pathname.endsWith('/cart'))
           return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+        if (url.pathname.endsWith('/auth/me'))
+          return Response.json(
+            { error: { code: 'AUTH_REQUIRED', message: 'Требуется вход.' } },
+            { status: 401 },
+          )
+        if (/\/products\/\d+\/reviews$/.test(url.pathname))
+          return Response.json({
+            items: [],
+            total: 0,
+            page: Number(url.searchParams.get('page')),
+            page_size: 10,
+          })
         const slug = url.pathname.split('/').at(-1)!
         const detail = fixtureProductDetail(slug)
         return detail
@@ -70,6 +82,38 @@ describe('product page', () => {
     expect(screen.queryByRole('button', { name: /Показать изображение/ })).not.toBeInTheDocument()
   })
 
+  it('shows the server aggregate independently of the loaded review page', async () => {
+    const source = productFixtures[1]!
+    const originalFetch = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (new URL(input.toString()).pathname.endsWith(`/products/${source.slug}`))
+        return Promise.resolve(
+          Response.json({
+            ...fixtureProductDetail(source.slug),
+            rating_average: 4.3,
+            rating_count: 25,
+          }),
+        )
+      return originalFetch(input, init)
+    })
+    setup(source.slug)
+    const summary = await screen.findByRole('region', { name: source.name })
+    expect(
+      within(summary).getByRole('img', { name: 'Средняя оценка 4,3 из 5. 25 оценок.' }),
+    ).toBeVisible()
+    expect(await screen.findByText('Всего отзывов: 0')).toBeVisible()
+    expect(within(summary).getByText('25 оценок')).toBeVisible()
+  })
+
+  it('shows no rating as an empty state rather than a zero score', async () => {
+    const source = productFixtures[1]!
+    setup(source.slug)
+    const summary = await screen.findByRole('region', { name: source.name })
+    expect(within(summary).getByText('Нет оценок')).toBeVisible()
+    expect(within(summary).queryByRole('img')).not.toBeInTheDocument()
+    expect(within(summary).queryByText(/0,0/)).not.toBeInTheDocument()
+  })
+
   it('shows one sale unit with its price, article, availability, and quantity', async () => {
     const source = productFixtures[1]!
     const detail = fixtureProductDetail(source.slug)!
@@ -89,6 +133,23 @@ describe('product page', () => {
     expect(screen.getByText('В наличии')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Аллергены' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Добавить в корзину' })).toBeEnabled()
+    expect(await screen.findByRole('heading', { name: 'Отзывов пока нет' })).toBeVisible()
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([input]) =>
+            new URL(input.toString()).pathname === `/api/v1/products/${detail.id}/reviews`,
+        ),
+    ).toBe(true)
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([input]) =>
+            new URL(input.toString()).pathname === `/api/v1/products/${detail.sku.id}/reviews`,
+        ),
+    ).toBe(false)
   })
 
   it('shows a placeholder and omits empty optional information from a valid server card', async () => {
@@ -186,7 +247,7 @@ describe('product page', () => {
 
   it('announces loading and cancels the request when leaving the product', async () => {
     const source = productFixtures[1]!
-    let signal: AbortSignal | null | undefined
+    let detailSignal: AbortSignal | null | undefined
     vi.mocked(fetch).mockImplementation((input, init) => {
       const path = new URL(input.toString()).pathname
       if (path.endsWith('/cart'))
@@ -195,18 +256,20 @@ describe('product page', () => {
         )
       if (path.endsWith('/auth/me'))
         return Promise.resolve(Response.json({ error: { code: 'AUTH_REQUIRED' } }, { status: 401 }))
-      signal = init?.signal
+      if (path.endsWith(`/products/${source.slug}`)) detailSignal = init?.signal
       return new Promise((_resolve, reject) =>
-        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))),
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        ),
       )
     })
     const router = setup(source.slug)
     expect(screen.getByRole('status')).toHaveTextContent('Загружаем товар')
-    await waitFor(() => expect(signal).toBeDefined())
+    await waitFor(() => expect(detailSignal).toBeDefined())
     await act(async () => {
       await router.navigate('/')
     })
-    expect(signal?.aborted).toBe(true)
+    expect(detailSignal?.aborted).toBe(true)
   })
 
   it('shows a safe error and retries the same product', async () => {
@@ -226,6 +289,24 @@ describe('product page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить товар')
     expect(screen.queryByText('private server detail')).not.toBeInTheDocument()
     fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByRole('heading', { level: 1, name: source.name })).toBeVisible()
+  })
+
+  it('rejects a missing rating and recovers through the existing retry action', async () => {
+    const source = productFixtures[1]!
+    let malformed = true
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (new URL(input.toString()).pathname.endsWith('/cart'))
+        return Response.json({ items: [], total_quantity: 0, total: '0.00', currency: 'RUB' })
+      const detail: Record<string, unknown> = { ...fixtureProductDetail(source.slug) }
+      if (malformed) delete detail.rating_count
+      return Response.json(detail)
+    })
+    setup(source.slug)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить товар')
+    expect(screen.queryByRole('button', { name: 'Добавить в корзину' })).not.toBeInTheDocument()
+    malformed = false
     await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
     expect(await screen.findByRole('heading', { level: 1, name: source.name })).toBeVisible()
   })

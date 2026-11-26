@@ -116,8 +116,7 @@ Midori-Web-Store/
 ├── docs/
 │   ├── architecture.md
 │   ├── roadmap.md
-│   ├── frontend-epics.md
-│   ├── backend-epics.md
+│   ├── epics.md
 │   └── repository-structure.md
 ├── .env.example
 ├── .gitignore

@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api, ApiError } from '../../shared/api'
 import { countryName } from '../../shared/lib/countries'
+import { parseProductRating, type ProductRating } from './rating'
 export const productSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export type NetUnit = 'G' | 'KG' | 'ML' | 'L' | 'PCS'
 export type ProductImage = { id: number; url: string; alt: string; is_primary: boolean }
@@ -14,7 +15,7 @@ export type ProductSku = {
   max_quantity: number
   is_active: boolean
 }
-export type ProductDetail = {
+export type ProductDetail = ProductRating & {
   id: number
   slug: string
   name: string
@@ -145,6 +146,7 @@ export function parseProductDetail(value: unknown): ProductDetail {
     images,
     sku,
     characteristics,
+    ...parseProductRating(value),
   }
 }
 

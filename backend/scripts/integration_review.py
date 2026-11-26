@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 from contextlib import ExitStack
+from email.message import EmailMessage
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
@@ -26,6 +27,7 @@ from app.db.session import Database
 from app.main import create_app
 from app.models import User, UserRole
 from app.services.catalog_seed import seed_catalog
+from app.services.email_delivery import get_mail_sender
 from scripts.check_postgres import run_process
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -33,9 +35,26 @@ FRONTEND = BACKEND.parent / "frontend"
 REVIEW_PASSWORD = "ReviewPass123!"
 
 
+class ReviewMailSender:
+    """Record test mail only inside the disposable runner's temporary directory."""
+
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+
+    def send(self, message: EmailMessage) -> None:
+        payload = {"to": str(message["To"]), "text": message.get_content()}
+        destination = self.directory / f"{secrets.token_hex(16)}.json"
+        destination.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+
 def review_app() -> FastAPI:
     # The review server must never fall back to the developer's .env.
-    return create_app(Settings(_env_file=None))
+    app = create_app(Settings(_env_file=None))
+    mailbox = os.environ.get("MIDORI_INTEGRATION_MAILBOX")
+    if mailbox:
+        sender = ReviewMailSender(Path(mailbox))
+        app.dependency_overrides[get_mail_sender] = lambda: sender
+    return app
 
 
 def free_port() -> int:
@@ -172,6 +191,9 @@ def main() -> int:
             session_cookie_name=f"{cookie_prefix}_session",
             guest_session_cookie_name=f"{cookie_prefix}_guest",
             csrf_cookie_name=f"{cookie_prefix}_csrf",
+            # The suite reuses these accounts across scenarios within one login window.
+            login_account_limit=100,
+            login_ip_limit=1000,
         )
         seed(settings)
         environment = os.environ | {
@@ -184,6 +206,8 @@ def main() -> int:
             "SESSION_COOKIE_NAME": settings.session_cookie_name,
             "GUEST_SESSION_COOKIE_NAME": settings.guest_session_cookie_name,
             "CSRF_COOKIE_NAME": settings.csrf_cookie_name,
+            "LOGIN_ACCOUNT_LIMIT": str(settings.login_account_limit),
+            "LOGIN_IP_LIMIT": str(settings.login_ip_limit),
             "VITE_API_BASE_URL": api_url + "/api/v1",
             "VITE_USE_MOCK_API": "false",
             "VITE_CSRF_COOKIE_NAME": settings.csrf_cookie_name,
@@ -192,6 +216,9 @@ def main() -> int:
             "VITE_INTEGRATION_GUEST_COOKIE_NAME": settings.guest_session_cookie_name,
             "VITE_INTEGRATION_SESSION_COOKIE_NAME": settings.session_cookie_name,
         }
+        mailbox = directory / "mailbox"
+        mailbox.mkdir()
+        environment["MIDORI_INTEGRATION_MAILBOX"] = str(mailbox)
         log = stack.enter_context((directory / "services.log").open("wb"))
         flags = 0
         if sys.platform == "win32":

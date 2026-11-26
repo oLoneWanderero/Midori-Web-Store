@@ -1,4 +1,7 @@
 import { categoryFixture } from './categories'
+import type { ProductRating } from '../../../entities/product/rating'
+
+const unrated = (): ProductRating => ({ rating_average: null, rating_count: 0 })
 
 const filterReferences = {
   brands: [
@@ -185,6 +188,9 @@ export function fixtureProductPage(
   empty = false,
   source: readonly FixtureProduct[] = productFixtures,
   categorySource: FixtureCategorySource = categoryFixture.items,
+  ratingForProduct: (productId: number) => ProductRating = unrated,
+  rawAverageForProduct: (productId: number) => number | null = (id) =>
+    ratingForProduct(id).rating_average,
 ) {
   const category = params.get('category')
   const categories = new Set<string>()
@@ -201,6 +207,12 @@ export function fixtureProductPage(
   const country = params.get('country')
   const min = params.get('price_min')
   const max = params.get('price_max')
+  const minimumRating = params.get('rating_min')
+  const matchesRating = (id: number) => {
+    if (minimumRating === null) return true
+    const average = rawAverageForProduct(id)
+    return average !== null && average >= Number(minimumRating)
+  }
   const items = (empty ? [] : [...source]).filter(
     (item) =>
       (!category || categories.has(item.category)) &&
@@ -209,19 +221,28 @@ export function fixtureProductPage(
       (!country || item.country_code === country) &&
       (!min || Number(item.price) >= Number(min)) &&
       (!max || Number(item.price) <= Number(max)) &&
+      matchesRating(item.id) &&
       (params.get('in_stock') !== 'true' || item.available),
   )
   const sort = params.get('sort')
-  items.sort(
-    (a, b) =>
+  items.sort((a, b) => {
+    if (sort === 'rating_asc' || sort === 'rating_desc') {
+      const left = rawAverageForProduct(a.id)
+      const right = rawAverageForProduct(b.id)
+      if (left === null) return right === null ? a.id - b.id : 1
+      if (right === null) return -1
+      return (sort === 'rating_asc' ? left - right : right - left) || a.id - b.id
+    }
+    return (
       (sort === 'price_asc'
         ? Number(a.price) - Number(b.price)
         : sort === 'price_desc'
           ? Number(b.price) - Number(a.price)
           : sort === 'newest'
             ? b.id - a.id
-            : a.name.localeCompare(b.name, 'ru-RU')) || a.id - b.id,
-  )
+            : a.name.localeCompare(b.name, 'ru-RU')) || a.id - b.id
+    )
+  })
   const page = Number(params.get('page') ?? 1)
   const pageSize = Number(params.get('page_size') ?? 12)
   return {
@@ -236,6 +257,7 @@ export function fixtureProductPage(
         price,
         image_url,
         available,
+        ...ratingForProduct(id),
       })),
     total: items.length,
     page,
@@ -248,6 +270,7 @@ export function fixtureProductDetail(
   source: readonly FixtureProduct[] = productFixtures,
   categorySource: FixtureCategorySource = categoryFixture.items,
   quantityLimit?: (skuId: number) => number,
+  ratingForProduct: (productId: number) => ProductRating = unrated,
 ) {
   const product = source.find((item) =>
     /^\d+$/.test(slug) ? String(item.id) === slug : item.slug === slug,
@@ -261,6 +284,7 @@ export function fixtureProductDetail(
     name: product.name,
     brand: product.brand,
     country: product.country,
+    ...ratingForProduct(product.id),
     manufacturer: `${product.brand} Goods`,
     description: product.template.description,
     ingredients: product.template.ingredients,

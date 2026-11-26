@@ -10,6 +10,7 @@ import { createStaffProductFixture } from './staff-products'
 import { createStaffInventoryFixture } from './staff-inventory'
 import { createCatalogManagementFixture } from './catalog-management'
 import { createAdminUsersFixture } from './admin-users'
+import { createReviewFixture, isReviewEndpoint } from './reviews'
 
 export type CatalogScenario = 'success' | 'empty' | 'error' | 'slow'
 type FixtureCartStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -403,6 +404,38 @@ export function createFixtureTransport(
   const staffInventoryFixture = createStaffInventoryFixture(staffProductFixture.inventoryProducts)
   deletionGuard.current = staffInventoryFixture.deletionIssue
   const adminUsersFixture = createAdminUsersFixture()
+  const reviewFixture = createReviewFixture({
+    storage,
+    empty: scenario === 'empty',
+    product: (id) => {
+      const stored = staffProductFixture.inventoryProducts().find((item) => item.id === id)
+      if (!stored) return undefined
+      const published = staffProductFixture.publicProducts().find((item) => item.id === id)
+      const categories = catalogManagementFixture.categories()
+      let category = categories.find((item) => item.slug === published?.category)
+      let categoryVisible = !!category
+      const visited = new Set<number>()
+      while (category) {
+        if (!category.is_active || visited.has(category.id)) {
+          categoryVisible = false
+          break
+        }
+        visited.add(category.id)
+        if (category.parent_id === null) break
+        const parentId = category.parent_id
+        category = categories.find((item) => item.id === parentId)
+        if (!category) categoryVisible = false
+      }
+      const visible =
+        !!published &&
+        stored.sku.is_active &&
+        categoryVisible &&
+        catalogManagementFixture
+          .brands()
+          .some((brand) => brand.slug === published.brand_slug && brand.is_active)
+      return { id: stored.id, name: stored.name, slug: stored.slug, visible }
+    },
+  })
   const guestCart = storedCart(storage, fixtureGuestCartStorageKey)
   const accountCart = storedCart(storage, fixtureAccountCartStorageKey)
   const createdOrders = new Map<string, FixtureCreatedOrder>()
@@ -582,6 +615,7 @@ export function createFixtureTransport(
     const referenceManagementEndpoint =
       url.pathname.includes('/staff/brands') || url.pathname.includes('/admin/categories')
     const adminUsersEndpoint = url.pathname.includes('/admin/users')
+    const reviewEndpoint = isReviewEndpoint(url.pathname)
     if (
       !categories &&
       !filters &&
@@ -604,6 +638,7 @@ export function createFixtureTransport(
       !staffInventoryEndpoint &&
       !referenceManagementEndpoint &&
       !adminUsersEndpoint &&
+      !reviewEndpoint &&
       !checkoutPreview &&
       !orders &&
       !publicOrderMatch &&
@@ -637,6 +672,24 @@ export function createFixtureTransport(
       if (method !== 'GET') return error('METHOD_NOT_ALLOWED', 'Метод не поддерживается.', 405)
       ensureCsrfCookie()
       return new Response(null, { status: 204 })
+    }
+    if (reviewEndpoint) {
+      const response = reviewFixture.handle(
+        url,
+        init,
+        sessionProfile(),
+        new Headers(init?.headers).get('X-CSRF-Token') === currentCsrfToken(),
+        scenario === 'error',
+      )
+      if (
+        method !== 'GET' ||
+        !url.pathname.endsWith('/reviews') ||
+        url.pathname.includes('/admin/')
+      ) {
+        response.headers.set('Cache-Control', 'no-store')
+        response.headers.set('Vary', 'Cookie')
+      }
+      return response
     }
     if (staffProductEndpoint) {
       const staffProductResponse = await staffProductFixture.handle(
@@ -711,12 +764,14 @@ export function createFixtureTransport(
       if (session === 'customer') {
         currentProfile = { ...currentProfile, name, email }
         adminUsersFixture.updateIdentity(currentProfile.id, name, email)
+        reviewFixture.renameAuthor(currentProfile.id, name)
         persistProfile()
         return Response.json(currentProfile)
       }
       if (session === 'staff' || session === 'admin') {
         roleProfiles[session] = { ...roleProfiles[session], name, email }
         adminUsersFixture.updateIdentity(roleProfiles[session].id, name, email)
+        reviewFixture.renameAuthor(roleProfiles[session].id, name)
         return Response.json(roleProfiles[session])
       }
       return error('AUTH_REQUIRED', 'Требуется вход.', 401)
@@ -1265,6 +1320,7 @@ export function createFixtureTransport(
                   staffInventoryFixture.quantityLimit(skuId),
                   fixtureQuantityLimit(Math.floor(skuId / 10)),
                 ),
+              reviewFixture.rating,
             )
       return detail
         ? Response.json(detail)
@@ -1279,6 +1335,8 @@ export function createFixtureTransport(
         scenario === 'empty',
         staffProductFixture.publicProducts(staffInventoryFixture.available),
         catalogManagementFixture.publicCategories().items,
+        reviewFixture.rating,
+        reviewFixture.rawAverage,
       ),
     )
   }

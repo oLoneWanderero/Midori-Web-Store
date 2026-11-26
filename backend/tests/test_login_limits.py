@@ -4,6 +4,7 @@ import hashlib
 import logging
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from threading import Barrier, Lock
 
@@ -485,17 +486,23 @@ def test_concurrent_api_attempts_do_not_verify_passwords_after_the_account_quota
 
     monkeypatch.setattr(auth, "verify_password", verify)
 
-    def sign_in() -> int:
-        with TestClient(create_app(settings), client=(IP, 50000)) as browser:
-            headers(browser)
-            barrier.wait(timeout=10)
-            response = login(browser)
-            assert "Set-Cookie" not in response.headers
-            return response.status_code
+    def sign_in(browser: TestClient) -> int:
+        barrier.wait(timeout=10)
+        response = login(browser)
+        assert "Set-Cookie" not in response.headers
+        return response.status_code
 
-    with ThreadPoolExecutor(max_workers=6) as executor:
-        futures = [executor.submit(sign_in) for _ in range(6)]
-        results = [future.result(timeout=20) for future in futures]
+    with ExitStack() as stack:
+        browsers = []
+        for _ in range(6):
+            browser = stack.enter_context(TestClient(create_app(settings), client=(IP, 50000)))
+            # Initialize lazy route schemas before racing the login quota reservations.
+            headers(browser)
+            browsers.append(browser)
+
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            futures = [executor.submit(sign_in, browser) for browser in browsers]
+            results = [future.result(timeout=20) for future in futures]
     assert results.count(401) == results.count(429) == 3
     assert len(calls) == 3
 

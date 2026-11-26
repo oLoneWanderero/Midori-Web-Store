@@ -37,7 +37,7 @@ def main() -> int:
     parser.add_argument(
         "--catalog-plans",
         action="store_true",
-        help="Measure catalog queries on 10,000 fixtures instead of running the test suite",
+        help="Measure catalog and rating queries on dedicated fixtures instead of running tests",
     )
     args = parser.parse_args()
     executable_suffix = ".exe" if os.name == "nt" else ""

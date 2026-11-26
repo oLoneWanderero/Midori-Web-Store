@@ -33,6 +33,8 @@ function mockPageRequests(orderResponse: PublicOrderResponse) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const path = new URL(input.toString()).pathname
     if (path.endsWith('/cart')) return Response.json(emptyCart)
+    if (path.endsWith('/products'))
+      return Response.json({ items: [], total: 0, page: 1, page_size: 12 })
     if (path.endsWith('/auth/me')) {
       return Response.json(
         { error: { code: 'AUTH_REQUIRED', message: 'Authentication required' } },

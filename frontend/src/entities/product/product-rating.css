@@ -1,0 +1,26 @@
+.product-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+.product-rating__score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--color-brand);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+.product-rating__star {
+  align-self: center;
+  line-height: 1;
+}
+.product-rating__count {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

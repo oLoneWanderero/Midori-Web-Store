@@ -5,6 +5,10 @@
   min-height: 45svh;
   padding-block: var(--space-12);
 }
+.product-page--review-access .product-page__state {
+  min-height: 0;
+  padding-block: var(--space-6);
+}
 .product-page__back {
   display: inline-flex;
   min-height: var(--control-min-size);
@@ -71,6 +75,9 @@
 .product-summary__meta {
   color: var(--color-text-muted);
   font-size: var(--font-size-lead);
+}
+.product-summary > .product-rating {
+  margin-top: var(--space-4);
 }
 .product-purchase {
   margin-top: var(--space-8);

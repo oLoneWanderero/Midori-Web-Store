@@ -183,7 +183,7 @@ describe('catalog navigation', () => {
   })
 
   it('announces loading and cancels the request when leaving the catalog', async () => {
-    let signal: AbortSignal | null | undefined
+    let categorySignal: AbortSignal | null | undefined
     vi.mocked(fetch).mockImplementation((input, init) => {
       const path = new URL(input.toString()).pathname
       if (path.endsWith('/cart'))
@@ -192,9 +192,11 @@ describe('catalog navigation', () => {
         )
       if (path.endsWith('/auth/me'))
         return Promise.resolve(Response.json({ error: { code: 'AUTH_REQUIRED' } }, { status: 401 }))
-      signal = init?.signal
+      if (path.endsWith('/categories')) categorySignal = init?.signal
       return new Promise((_resolve, reject) =>
-        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))),
+        init?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        ),
       )
     })
     const router = renderCatalog()
@@ -202,6 +204,6 @@ describe('catalog navigation', () => {
     await act(async () => {
       await router.navigate('/')
     })
-    expect(signal?.aborted).toBe(true)
+    expect(categorySignal?.aborted).toBe(true)
   })
 })
