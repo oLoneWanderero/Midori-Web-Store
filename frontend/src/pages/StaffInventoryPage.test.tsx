@@ -54,6 +54,35 @@ describe('staff inventory', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Найти' }))
     expect(router.state.location.search).toBe('?q=MID-006')
     expect(await screen.findByRole('heading', { level: 2, name: 'Витамин C Sora' })).toBeVisible()
+    const pagination = within(screen.getByRole('navigation', { name: 'Страницы склада' }))
+    expect(pagination.getByText('Страница 1')).toHaveAttribute('aria-current', 'page')
+    expect(pagination.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('keeps the warehouse search as both pagination links appear and disappear', async () => {
+    const { router } = setup('/staff/inventory?q=MID')
+    const user = userEvent.setup()
+    const pagination = () => within(screen.getByRole('navigation', { name: 'Страницы склада' }))
+
+    await screen.findByText('Страница 1')
+    expect(pagination().queryByRole('link', { name: 'Предыдущая' })).not.toBeInTheDocument()
+    await user.click(pagination().getByRole('link', { name: 'Следующая' }))
+
+    await screen.findByText('Страница 2')
+    expect(router.state.location.search).toBe('?q=MID&page=2')
+    expect(pagination().getByRole('link', { name: 'Предыдущая' })).toHaveAttribute(
+      'href',
+      '/staff/inventory?q=MID',
+    )
+    await user.click(pagination().getByRole('link', { name: 'Следующая' }))
+
+    await screen.findByText('Страница 3')
+    expect(router.state.location.search).toBe('?q=MID&page=3')
+    expect(pagination().queryByRole('link', { name: 'Следующая' })).not.toBeInTheDocument()
+    await user.click(pagination().getByRole('link', { name: 'Предыдущая' }))
+
+    expect(await screen.findByText('Страница 2')).toBeVisible()
+    expect(router.state.location.search).toBe('?q=MID&page=2')
   })
 
   it('records a receipt and refreshes balances and movement history', async () => {

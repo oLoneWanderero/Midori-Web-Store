@@ -6,7 +6,15 @@ import type { StaffProductStatus } from '../entities/product/staff'
 import { formatOrderDateTime, formatOrderMoney } from '../entities/order/presentation'
 import { productPlaceholderUrl } from '../entities/product/image'
 import { ProductLifecycleActions } from '../features/staff/ProductLifecycleActions'
-import { Breadcrumbs, EmptyState, ErrorState, Input, LoadingState, Select } from '../shared/ui'
+import {
+  Breadcrumbs,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  PaginationLinks,
+  Select,
+} from '../shared/ui'
 import './staff-products.css'
 import '../features/staff/product-status.css'
 
@@ -150,7 +158,7 @@ export function StaffProductsPage() {
         <>
           <section className="staff-product-list" aria-label="Товары магазина">
             {products.data.items.map((product) => (
-              <article className="staff-product-row" key={product.id}>
+              <article className="ui-list-row staff-product-row" key={product.id}>
                 <img
                   src={product.image_url ?? productPlaceholderUrl}
                   alt=""
@@ -205,29 +213,12 @@ export function StaffProductsPage() {
               </article>
             ))}
           </section>
-          <nav className="staff-products-pagination" aria-label="Страницы ассортимента">
-            {page > 1 ? (
-              <Link
-                className="ui-button ui-button--secondary"
-                to={searchValue(page - 1, status, query)}
-              >
-                Предыдущая
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>Страница {page}</span>
-            {page * pageSize < products.data.total ? (
-              <Link
-                className="ui-button ui-button--secondary"
-                to={searchValue(page + 1, status, query)}
-              >
-                Следующая
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
+          <PaginationLinks
+            label="Страницы ассортимента"
+            page={page}
+            totalPages={Math.ceil(products.data.total / pageSize)}
+            pageUrl={(nextPage) => searchValue(nextPage, status, query)}
+          />
         </>
       )}
     </div>

@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import {
   changeStaffBrandState,
   deleteStaffBrand,
@@ -15,7 +15,15 @@ import { brandFormSchema, managementError } from '../features/admin/management-f
 import type { BrandFormValues } from '../features/admin/management-forms'
 import { ReferenceActionDialog } from '../features/admin/ReferenceActionDialog'
 import type { ReferenceCommand } from '../features/admin/ReferenceActionDialog'
-import { Breadcrumbs, Button, EmptyState, ErrorState, Input, LoadingState } from '../shared/ui'
+import {
+  Breadcrumbs,
+  Button,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  PaginationLinks,
+} from '../shared/ui'
 import './management.css'
 
 const pageSize = 10
@@ -209,7 +217,7 @@ export function StaffBrandsPage() {
         <>
           <section className="management-list" aria-label="Бренды магазина">
             {brands.data.items.map((item) => (
-              <article className="management-row" key={item.id}>
+              <article className="ui-list-row management-row" key={item.id}>
                 <div>
                   <p className="eyebrow">{item.slug}</p>
                   <h2>{item.name}</h2>
@@ -257,23 +265,12 @@ export function StaffBrandsPage() {
               </article>
             ))}
           </section>
-          <nav className="management-pagination" aria-label="Страницы брендов">
-            {page > 1 ? (
-              <Link className="ui-button ui-button--secondary" to={brandsUrl(page - 1, query)}>
-                Предыдущая
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>Страница {page}</span>
-            {page * pageSize < brands.data.total ? (
-              <Link className="ui-button ui-button--secondary" to={brandsUrl(page + 1, query)}>
-                Следующая
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
+          <PaginationLinks
+            label="Страницы брендов"
+            page={page}
+            totalPages={Math.ceil(brands.data.total / pageSize)}
+            pageUrl={(nextPage) => brandsUrl(nextPage, query)}
+          />
         </>
       )}
       <ReferenceActionDialog

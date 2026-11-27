@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import {
   adminUserRoles,
   adminUsersKey,
@@ -21,6 +21,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  PaginationLinks,
   Select,
 } from '../shared/ui'
 import './management.css'
@@ -69,7 +70,7 @@ function UserRow({
   })
   const own = ownId === user.id
   return (
-    <article className="management-user-row">
+    <article className="ui-list-row management-user-row">
       <div className="management-user-row__identity">
         <h2>{user.name}</h2>
         <p>{user.email}</p>
@@ -254,29 +255,12 @@ export function AdminUsersPage() {
               />
             ))}
           </section>
-          <nav className="management-pagination" aria-label="Страницы пользователей">
-            {page > 1 ? (
-              <Link
-                className="ui-button ui-button--secondary"
-                to={usersUrl(page - 1, query, role, status)}
-              >
-                Предыдущая
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>Страница {page}</span>
-            {page * pageSize < users.data.total ? (
-              <Link
-                className="ui-button ui-button--secondary"
-                to={usersUrl(page + 1, query, role, status)}
-              >
-                Следующая
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
+          <PaginationLinks
+            label="Страницы пользователей"
+            page={page}
+            totalPages={Math.ceil(users.data.total / pageSize)}
+            pageUrl={(nextPage) => usersUrl(nextPage, query, role, status)}
+          />
         </>
       )}
       <Dialog

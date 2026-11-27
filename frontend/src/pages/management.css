@@ -107,14 +107,7 @@
   gap: var(--space-4);
 }
 .management-row {
-  display: grid;
   grid-template-columns: minmax(14rem, 1fr) minmax(10rem, 0.5fr) auto auto;
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-5);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
 }
 .management-category-row {
   margin-left: calc(var(--category-depth) * var(--space-8));
@@ -124,7 +117,6 @@
   font-size: var(--font-size-lg);
 }
 .management-row h2 + p,
-.management-row dt,
 .management-user-row__identity p {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
@@ -132,10 +124,6 @@
 .management-row dl {
   display: flex;
   gap: var(--space-6);
-}
-.management-row dd {
-  margin: var(--space-1) 0 0;
-  font-weight: var(--font-weight-semibold);
 }
 .management-status {
   display: inline-flex;
@@ -157,30 +145,8 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
-.management-pagination {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: var(--space-4);
-  margin-top: var(--space-8);
-}
-.management-pagination > .ui-button {
-  width: min(100%, 10rem);
-  justify-self: start;
-  white-space: nowrap;
-}
-.management-pagination > :last-child {
-  justify-self: end;
-}
 .management-user-row {
-  display: grid;
   grid-template-columns: minmax(15rem, 1fr) minmax(18rem, 1fr) auto auto;
-  align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-5);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
 }
 .management-user-row__identity p {
   margin-top: var(--space-1);
@@ -255,17 +221,6 @@
   }
   .management-row__actions .ui-button {
     flex: 1 1 auto;
-  }
-  .management-pagination {
-    grid-template-columns: 1fr 1fr;
-  }
-  .management-pagination > span:nth-child(2) {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    justify-self: center;
-  }
-  .management-pagination > :last-child {
-    grid-column: 2;
   }
 }
 @media (max-width: 24rem) {

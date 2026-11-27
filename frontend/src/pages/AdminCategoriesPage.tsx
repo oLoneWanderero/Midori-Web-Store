@@ -165,7 +165,7 @@ function CategoryRows({
       {nodes.map((item) => (
         <div key={item.id} className="management-tree__branch">
           <article
-            className="management-row management-category-row"
+            className="ui-list-row management-row management-category-row"
             style={{ '--category-depth': depth } as CSSProperties}
           >
             <div>

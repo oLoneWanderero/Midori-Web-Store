@@ -65,4 +65,5 @@
   --border-width: 1px;
   --focus-width: 3px;
   --focus-offset: 3px;
+  --focus-gap-shadow: 0 0 0 var(--focus-offset) var(--color-focus-gap);
 }

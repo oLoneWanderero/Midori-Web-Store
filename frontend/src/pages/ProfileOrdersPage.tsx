@@ -8,7 +8,7 @@ import {
 } from '../entities/order/presentation'
 import { OrderSyncNotice } from '../features/orders/OrderSyncNotice'
 import { ApiError } from '../shared/api'
-import { Breadcrumbs, EmptyState, ErrorState, LoadingState } from '../shared/ui'
+import { Breadcrumbs, EmptyState, ErrorState, LoadingState, PaginationLinks } from '../shared/ui'
 import './profile-orders.css'
 
 const pageSize = 10
@@ -75,7 +75,7 @@ export function ProfileOrdersPage() {
             {orders.data.items.map((order) => {
               const status = orderStatusPresentation[order.status]
               return (
-                <article className="profile-order-row" key={order.id}>
+                <article className="ui-list-row profile-order-row" key={order.id}>
                   <div className="profile-order-row__main">
                     <p className="eyebrow">ЗАКАЗ №{order.id}</p>
                     <h2>
@@ -100,23 +100,12 @@ export function ProfileOrdersPage() {
               )
             })}
           </section>
-          <nav className="profile-orders-pagination" aria-label="Страницы истории заказов">
-            {page > 1 ? (
-              <Link className="ui-button ui-button--secondary" to={`?page=${page - 1}`}>
-                Предыдущая
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>Страница {page}</span>
-            {page * pageSize < orders.data.total ? (
-              <Link className="ui-button ui-button--secondary" to={`?page=${page + 1}`}>
-                Следующая
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
+          <PaginationLinks
+            label="Страницы истории заказов"
+            page={page}
+            totalPages={Math.ceil(orders.data.total / pageSize)}
+            pageUrl={(nextPage) => `?page=${nextPage}`}
+          />
         </>
       )}
     </div>
