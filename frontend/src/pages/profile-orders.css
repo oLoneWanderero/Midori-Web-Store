@@ -139,11 +139,6 @@
   border-block: var(--border-width) solid var(--color-border);
   list-style: none;
 }
-.profile-order-items li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-5);
-}
 .profile-order-items li h3 {
   font-size: var(--font-size-base);
 }
@@ -153,10 +148,6 @@
   font-size: var(--font-size-sm);
 }
 .profile-order-total {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-5);
   margin-top: var(--space-6);
 }
 .profile-order-total strong {

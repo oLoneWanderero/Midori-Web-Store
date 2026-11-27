@@ -72,12 +72,6 @@
   border-block: var(--border-width) solid var(--color-border);
   list-style: none;
 }
-.order-items li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--space-5);
-}
 .order-items li h3 {
   font-size: var(--font-size-base);
 }
@@ -86,14 +80,7 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
-.order-items li > strong {
-  min-width: max-content;
-}
 .order-total {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-5);
   margin-top: var(--space-6);
 }
 .order-total strong {
@@ -144,7 +131,7 @@
     width: min(100%, 24rem);
   }
   .order-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -154,8 +141,5 @@
   }
   .order-card {
     padding: var(--space-5);
-  }
-  .order-items li {
-    gap: var(--space-3);
   }
 }

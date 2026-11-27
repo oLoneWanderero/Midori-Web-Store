@@ -1,0 +1,20 @@
+.order-line,
+.order-total-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.order-line > div {
+  flex: 1 1 12ch;
+  min-width: 0;
+}
+
+.order-line > :last-child,
+.order-total-line > strong {
+  min-width: 0;
+  margin-inline-start: auto;
+  text-align: end;
+}

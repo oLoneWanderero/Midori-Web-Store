@@ -35,6 +35,7 @@ import {
   Textarea,
 } from '../shared/ui'
 import './checkout.css'
+import '../entities/order/order-line.css'
 
 const currency = new Intl.NumberFormat('ru-RU', {
   style: 'currency',
@@ -269,7 +270,7 @@ function CheckoutSummary({ cart, locked = false }: { cart: Cart; locked?: boolea
       </div>
       <ul aria-label="Состав заказа">
         {cart.items.map((item) => (
-          <li key={item.sku_id}>
+          <li className="order-line" key={item.sku_id}>
             <div>
               <Link to={`/products/${item.product_slug}`}>{item.name}</Link>
               <p>
@@ -280,7 +281,7 @@ function CheckoutSummary({ cart, locked = false }: { cart: Cart; locked?: boolea
           </li>
         ))}
       </ul>
-      <div className="checkout-summary__total">
+      <div className="order-total-line checkout-summary__total">
         <span>Итого</span>
         <strong>{currency.format(Number(cart.total))}</strong>
       </div>
