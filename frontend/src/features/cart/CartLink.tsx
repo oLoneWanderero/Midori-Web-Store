@@ -32,7 +32,7 @@ export function CartLink({ className = '', leading, trailing, onClick }: CartLin
   return (
     <NavLink className={className} to="/cart" aria-label={label} onClick={onClick}>
       {leading}
-      <span>
+      <span className="cart-link__label">
         Корзина
         {count > 0 && (
           <span className="cart-count" aria-hidden="true">
