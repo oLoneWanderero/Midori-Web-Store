@@ -39,7 +39,7 @@
   gap: var(--space-4);
 }
 .staff-inventory-row {
-  grid-template-columns: 5rem minmax(14rem, 1.35fr) minmax(18rem, 1fr) minmax(12rem, 0.7fr) auto;
+  grid-template-columns: 5rem minmax(0, 1.35fr) minmax(16rem, 1fr) minmax(0, 0.7fr) auto;
 }
 .staff-inventory-row > img {
   width: 5rem;

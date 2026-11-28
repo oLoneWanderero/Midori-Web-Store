@@ -55,7 +55,7 @@ function ReviewFilters({
   )
   return (
     <form
-      className="management-filters admin-review-filters"
+      className="management-form admin-review-filters"
       noValidate
       onSubmit={(event) => {
         void apply(event)

@@ -82,9 +82,10 @@ describe('catalog and user management', () => {
     await userEvent.click(within(anna).getByRole('button', { name: 'Сменить роль' }))
     await waitFor(() => expect(within(anna).getByLabelText('Системная роль')).toHaveValue('STAFF'))
     await userEvent.click(within(anna).getByRole('button', { name: 'Заблокировать' }))
-    await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Заблокировать' }),
-    )
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveAccessibleDescription(/Анна Соколова \(customer@example\.com\)/)
+    expect(within(dialog).getByRole('button', { name: 'Отмена' })).toHaveFocus()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Заблокировать' }))
     const updatedAnna = (
       await screen.findByRole('heading', { level: 2, name: 'Анна Соколова' })
     ).closest('article')!

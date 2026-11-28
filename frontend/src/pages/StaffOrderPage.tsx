@@ -12,6 +12,7 @@ import { StaffOrderActions } from '../features/staff/StaffOrderActions'
 import { ApiError } from '../shared/api'
 import { Breadcrumbs, ErrorState, LoadingState } from '../shared/ui'
 import './staff-order.css'
+import '../entities/order/order-line.css'
 
 const staffStatusDescription: Record<StaffOrder['status'], string> = {
   NEW: 'Заказ ожидает начала сборки.',
@@ -87,7 +88,7 @@ function Details({
             </div>
             <ul>
               {order.items.map((item) => (
-                <li key={item.sku_id}>
+                <li className="order-line" key={item.sku_id}>
                   <div>
                     <h3>{item.name}</h3>
                     <p>
@@ -101,7 +102,7 @@ function Details({
                 </li>
               ))}
             </ul>
-            <div className="staff-order-total">
+            <div className="order-total-line staff-order-total">
               <span>Итого</span>
               <strong>{formatOrderMoney(order.total)}</strong>
             </div>

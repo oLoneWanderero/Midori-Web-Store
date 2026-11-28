@@ -37,7 +37,7 @@
   gap: var(--space-4);
 }
 .staff-order-row {
-  grid-template-columns: minmax(14rem, 1fr) minmax(25rem, 1.6fr) minmax(12rem, 16rem) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr) auto;
   gap: var(--space-6);
   padding: var(--space-6);
 }
@@ -55,7 +55,7 @@
 }
 .staff-order-row__facts {
   display: grid;
-  grid-template-columns: 0.65fr 0.85fr 1.5fr;
+  grid-template-columns: minmax(0, 0.65fr) minmax(0, 0.85fr) minmax(0, 1.5fr);
   gap: var(--space-5);
 }
 .staff-order-row__status span {
@@ -67,6 +67,7 @@
   padding: var(--space-3) var(--space-4);
   border-left: 3px solid var(--color-brand);
   background: var(--color-surface-muted);
+  overflow-wrap: anywhere;
 }
 .staff-order-row__status--cancelled,
 .staff-order-row__status--expired {

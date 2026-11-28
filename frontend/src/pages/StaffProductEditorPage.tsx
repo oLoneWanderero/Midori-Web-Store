@@ -544,7 +544,7 @@ export function StaffProductEditorPage() {
           className="staff-product-panel staff-product-publication"
           aria-labelledby="product-publication-title"
         >
-          <div>
+          <div className="staff-product-publication__summary">
             <h2 id="product-publication-title">
               {current.status === 'ARCHIVED' ? 'Архив' : 'Публикация'}
             </h2>
@@ -556,7 +556,7 @@ export function StaffProductEditorPage() {
                   : 'Опубликованный товар доступен покупателям в каталоге.'}
             </p>
           </div>
-          <div>
+          <div className="staff-product-publication__actions">
             {current.status === 'DRAFT' && (
               <Button
                 loading={status.isPending}
