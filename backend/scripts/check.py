@@ -1,5 +1,3 @@
-"""Run local backend checks with the current Python interpreter."""
-
 import subprocess
 import sys
 from pathlib import Path

@@ -1,5 +1,3 @@
-"""Session secrets are opaque and only deterministic digests are persisted."""
-
 import base64
 import hashlib
 import re

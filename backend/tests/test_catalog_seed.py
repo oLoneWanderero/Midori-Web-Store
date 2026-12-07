@@ -1,5 +1,3 @@
-"""Local fixtures are repeatable, transactional and preserve previously edited data."""
-
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier

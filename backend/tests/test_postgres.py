@@ -1,5 +1,3 @@
-"""Database and migration acceptance checks using a real PostgreSQL database."""
-
 import json
 import os
 import subprocess

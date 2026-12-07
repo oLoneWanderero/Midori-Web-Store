@@ -1,5 +1,3 @@
-"""Constraint migrations preserve data and reject invalid legacy catalog rows."""
-
 from pathlib import Path
 
 import pytest

@@ -1,5 +1,3 @@
-"""Role-protected product, brand and warehouse endpoints."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, Request, Response

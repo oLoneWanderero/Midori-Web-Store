@@ -1,5 +1,3 @@
-"""Public category fields used to reconstruct the visible catalog tree."""
-
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field

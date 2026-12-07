@@ -1,5 +1,3 @@
-"""Public error envelope shared by all API failures."""
-
 from uuid import UUID
 
 from pydantic import BaseModel, JsonValue

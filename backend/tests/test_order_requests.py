@@ -1,5 +1,3 @@
-"""Canonical normalization, strict input bounds and owner-safe idempotency."""
-
 from uuid import uuid4
 
 import pytest

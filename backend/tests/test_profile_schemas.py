@@ -1,5 +1,3 @@
-"""Profile validation uses the same identity rules as registration and login."""
-
 import pytest
 from pydantic import ValidationError
 

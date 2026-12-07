@@ -1,5 +1,3 @@
-"""Anonymous lookup quotas persist across requests and cannot race past the limit."""
-
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier

@@ -1,5 +1,3 @@
-"""Anonymous product search and catalog pagination."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query

@@ -1,5 +1,3 @@
-"""Account cleanup and catalog deletion serialize with live review operations."""
-
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier, Event

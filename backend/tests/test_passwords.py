@@ -1,5 +1,3 @@
-"""Password hashing preserves input and rejects mismatches and invalid hashes."""
-
 import pytest
 from argon2 import PasswordHasher, Type, extract_parameters
 from argon2.profiles import RFC_9106_LOW_MEMORY

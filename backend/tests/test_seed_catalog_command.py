@@ -1,5 +1,3 @@
-"""Seed arguments and configuration fail without exposing secrets or connecting early."""
-
 from unittest.mock import MagicMock
 
 import pytest

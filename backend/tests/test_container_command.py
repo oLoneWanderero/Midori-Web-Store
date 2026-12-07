@@ -1,5 +1,3 @@
-"""Container startup encodes credentials and dispatches explicit commands."""
-
 import os
 import sys
 

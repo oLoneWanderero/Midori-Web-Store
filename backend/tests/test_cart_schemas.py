@@ -1,5 +1,3 @@
-"""Strict cart inputs reject owner, price and quantity coercion."""
-
 import pytest
 from pydantic import ValidationError
 

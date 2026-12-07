@@ -1,5 +1,3 @@
-"""Versioned router for the implemented API endpoints."""
-
 from fastapi import APIRouter
 
 from app.api.v1.account_orders import router as account_orders_router

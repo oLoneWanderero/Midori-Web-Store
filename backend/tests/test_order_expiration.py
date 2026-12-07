@@ -1,5 +1,3 @@
-"""Worker batches, locked orders, interruption, retries and transaction failures."""
-
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier, Event

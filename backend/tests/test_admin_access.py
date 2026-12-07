@@ -1,5 +1,3 @@
-"""Check role and browser boundaries against every implemented private endpoint."""
-
 from datetime import UTC, datetime, timedelta
 from typing import Any
 

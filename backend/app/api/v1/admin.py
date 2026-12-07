@@ -1,5 +1,3 @@
-"""Administrator-only category tree and user access commands."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response

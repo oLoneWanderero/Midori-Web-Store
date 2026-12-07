@@ -1,5 +1,3 @@
-"""Cart migrations match ORM metadata and preserve existing account/catalog data."""
-
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 

@@ -1,5 +1,3 @@
-"""Authenticated reads and cancellation of the current account's own orders."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query

@@ -1,5 +1,3 @@
-"""Review inputs and separate public, author and administrator representations."""
-
 from typing import Annotated, Self
 
 from pydantic import (

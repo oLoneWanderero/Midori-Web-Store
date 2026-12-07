@@ -1,5 +1,3 @@
-"""Independent process liveness and PostgreSQL readiness checks."""
-
 import logging
 from typing import Annotated
 

@@ -22,7 +22,6 @@ def update_profile(
         session.commit()
     except IntegrityError as error:
         session.rollback()
-        # The database also arbitrates simultaneous claims of the same email.
         if isinstance(error.orig, UniqueViolation) and error.orig.diag.constraint_name == (
             "uq_users_email"
         ):

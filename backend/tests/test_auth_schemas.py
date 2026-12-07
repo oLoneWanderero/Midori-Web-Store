@@ -1,5 +1,3 @@
-"""Account input validation canonicalizes identity without changing passwords."""
-
 import pytest
 from pydantic import ValidationError
 

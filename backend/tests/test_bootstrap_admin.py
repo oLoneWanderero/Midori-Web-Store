@@ -1,5 +1,3 @@
-"""Environment bootstrap creates one administrator and preserves existing accounts."""
-
 from collections.abc import Iterator
 from pathlib import Path
 

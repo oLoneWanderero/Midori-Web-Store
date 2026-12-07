@@ -1,5 +1,3 @@
-"""The review migration is reversible and preserves all pre-existing store data."""
-
 from pathlib import Path
 
 import pytest

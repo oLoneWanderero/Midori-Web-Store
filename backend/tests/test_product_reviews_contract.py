@@ -1,5 +1,3 @@
-"""Review input validation and Swagger expose exactly the implemented operations."""
-
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, ValidationError

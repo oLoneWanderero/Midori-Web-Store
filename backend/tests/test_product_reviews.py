@@ -1,5 +1,3 @@
-"""Review reads preserve visibility, ownership, privacy and a consistent SQL snapshot."""
-
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime

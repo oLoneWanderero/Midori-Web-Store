@@ -1,5 +1,3 @@
-"""Public failures remain consistent, correlated and free of private input."""
-
 import asyncio
 import json
 import logging

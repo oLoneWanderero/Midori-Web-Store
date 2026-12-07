@@ -1,5 +1,3 @@
-"""Account and session invariants are enforced by the migrated PostgreSQL schema."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest

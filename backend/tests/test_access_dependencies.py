@@ -1,5 +1,3 @@
-"""Exercise access dependencies through FastAPI with migrated PostgreSQL sessions."""
-
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 
@@ -91,7 +89,6 @@ def client(migrated_database: Database) -> Iterator[TestClient]:
 
     @probe.post("/staff")
     def mutate_staff(user: StaffUser, session: DatabaseSession) -> dict[str, int]:
-        # A forbidden handler must never reach its write or commit.
         user.name = "Изменено сотрудником"
         session.commit()
         app.state.protected_calls += 1

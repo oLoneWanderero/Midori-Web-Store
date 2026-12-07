@@ -1,5 +1,3 @@
-"""Role-protected queue and explicit staff workflow endpoints."""
-
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, Request

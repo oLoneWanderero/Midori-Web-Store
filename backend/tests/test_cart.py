@@ -1,5 +1,3 @@
-"""Cart CRUD, cookie ownership and rollback on real PostgreSQL."""
-
 import hashlib
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor

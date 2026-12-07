@@ -1160,7 +1160,6 @@ it('keeps author review actions on a product archived by another browser and rec
   await waitFor(() => expect(screen.getByRole('button', { name: 'Оставить отзыв' })).toBeEnabled())
   expect(await reviewApi.getOwnReview(product.id)).toBeNull()
   view.unmount()
-  // A direct numeric address can also resolve the private review after public detail returns 404.
   const replacement = await reviewApi.createReview(product.id, { rating: 3 })
   activate(adminCookies)
   await changeStaffProductStatus(product.id, 'archive')

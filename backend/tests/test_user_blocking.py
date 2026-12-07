@@ -1,5 +1,3 @@
-"""Account blocking is atomic and serializes with login and profile changes."""
-
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager

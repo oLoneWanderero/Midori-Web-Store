@@ -1,5 +1,3 @@
-"""The category contract describes the anonymous flat tree and numeric ID boundary."""
-
 from app.core.config import Settings
 from app.main import create_app
 

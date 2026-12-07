@@ -1,5 +1,3 @@
-"""Draft inputs keep prices exact and cannot set status or initial stock."""
-
 from typing import Any
 
 import pytest

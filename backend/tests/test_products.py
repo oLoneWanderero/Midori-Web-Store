@@ -1,5 +1,3 @@
-"""Public product queries filter, count and paginate real PostgreSQL rows."""
-
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal

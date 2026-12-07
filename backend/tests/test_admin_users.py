@@ -1,5 +1,3 @@
-"""Account administration without exposing credentials or losing revocation atomicity."""
-
 from datetime import UTC, datetime, timedelta
 
 import pytest

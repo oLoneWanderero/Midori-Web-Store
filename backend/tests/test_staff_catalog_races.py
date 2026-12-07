@@ -1,5 +1,3 @@
-"""Independent PostgreSQL transactions competing over catalog and warehouse locks."""
-
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier, Event

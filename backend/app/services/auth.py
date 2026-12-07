@@ -1,5 +1,3 @@
-"""Create accounts and manage independently revocable database-backed sessions."""
-
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 

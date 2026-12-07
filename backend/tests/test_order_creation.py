@@ -1,5 +1,3 @@
-"""Atomic creation, live prices, immutable snapshots and owner-safe retries."""
-
 import json
 import logging
 from collections.abc import Iterator

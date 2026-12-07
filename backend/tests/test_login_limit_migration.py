@@ -1,5 +1,3 @@
-"""Login quota migrations preserve accounts and enforce their PostgreSQL schema."""
-
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 

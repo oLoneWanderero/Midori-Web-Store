@@ -1,5 +1,3 @@
-"""Real PostgreSQL races: last units, retries and catalog writers."""
-
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier, Event

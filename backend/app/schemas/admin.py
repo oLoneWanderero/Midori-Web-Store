@@ -1,5 +1,3 @@
-"""Explicit administration inputs and safe category and account representations."""
-
 from datetime import datetime
 from typing import Annotated, Literal
 

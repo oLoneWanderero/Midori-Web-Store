@@ -1,5 +1,3 @@
-"""SMTP connection security, configuration and safe operational failures."""
-
 import logging
 import smtplib
 import ssl

@@ -1,5 +1,3 @@
-"""Bound streamed request bodies before any multipart parser creates temporary files."""
-
 from typing import Any
 
 import pytest

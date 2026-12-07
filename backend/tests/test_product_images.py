@@ -1,5 +1,3 @@
-"""Real image decoding, bounded uploads, ordering and filesystem compensation."""
-
 from io import BytesIO
 from pathlib import Path
 from typing import BinaryIO

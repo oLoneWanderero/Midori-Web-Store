@@ -1,5 +1,3 @@
-"""Atomic login/cart merging, ownership and real PostgreSQL lock races."""
-
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal

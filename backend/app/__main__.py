@@ -1,5 +1,3 @@
-"""Start the API with the validated settings and safe logging configuration."""
-
 import sys
 
 import uvicorn
