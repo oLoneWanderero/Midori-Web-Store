@@ -12,7 +12,7 @@ from app.schemas.auth import LoginResponse
 from app.services.cart import CartOwner, cart_change, read_cart
 from app.services.cart_merge import merge_guest_cart
 
-# Unknown accounts still perform a real Argon2 verification. This is not an account credential.
+
 _DUMMY_PASSWORD_HASH = hash_password(generate_session_token())
 
 
@@ -40,7 +40,7 @@ def authenticate_for_login(session: Session, *, email: str, password: str) -> Us
     if user is None or not valid_password:
         raise invalid_credentials()
 
-    # All session creation and logout-all serialize on the account, not on individual devices.
+
     user = session.scalar(
         select(User)
         .where(User.id == user.id)

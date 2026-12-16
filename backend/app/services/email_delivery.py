@@ -50,7 +50,7 @@ EmailSender = Annotated[MailSender, Depends(get_mail_sender)]
 
 
 def deliver_email(sender: MailSender, message: EmailMessage) -> None:
-    # Runs after the transaction and response. A failed delivery is retried explicitly by the user.
+
     try:
         sender.send(message)
     except Exception as error:

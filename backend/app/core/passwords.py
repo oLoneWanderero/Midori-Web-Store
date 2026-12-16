@@ -23,5 +23,4 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 
 def password_needs_rehash(password_hash: str) -> bool:
-    # Call only after successful verification, while the password is available.
     return _hasher.check_needs_rehash(password_hash)
