@@ -1,5 +1,3 @@
-"""The checkout preview contract reuses the cart DTO and accepts no order inputs."""
-
 from app.core.config import Settings
 from app.main import create_app
 

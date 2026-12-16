@@ -1,5 +1,3 @@
-"""Administrator bootstrapping is interactive, atomic and cannot promote accounts."""
-
 import os
 import subprocess
 import sys

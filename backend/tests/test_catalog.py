@@ -1,5 +1,3 @@
-"""Catalog creation persists a complete draft and never leaves partial stock data."""
-
 from decimal import Decimal
 from typing import Any
 

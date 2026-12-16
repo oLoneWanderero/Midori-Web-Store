@@ -30,79 +30,83 @@ function CartItemRow({ item }: { item: CartItem }) {
 
   return (
     <li className={`cart-item${item.available ? '' : ' cart-item--unavailable'}`}>
-      <Link
-        className="cart-item__image"
-        to={`/products/${item.product_slug}`}
-        aria-label={`Открыть товар «${item.name}»`}
-      >
-        <img
-          src={!item.image_url || imageFailed ? productPlaceholderUrl : item.image_url}
-          alt=""
-          width="160"
-          height="160"
-          onError={() => setImageFailed(true)}
-        />
-      </Link>
-      <div className="cart-item__details">
-        <h2>
-          <Link to={`/products/${item.product_slug}`}>{item.name}</Link>
-        </h2>
-        <p className="cart-item__unit-price">{currency.format(Number(item.unit_price))} за шт.</p>
+      <div className="cart-item__product">
+        <Link
+          className="cart-item__image"
+          to={`/products/${item.product_slug}`}
+          aria-label={`Открыть товар «${item.name}»`}
+        >
+          <img
+            src={!item.image_url || imageFailed ? productPlaceholderUrl : item.image_url}
+            alt=""
+            width="160"
+            height="160"
+            onError={() => setImageFailed(true)}
+          />
+        </Link>
+        <div className="cart-item__details">
+          <h2>
+            <Link to={`/products/${item.product_slug}`}>{item.name}</Link>
+          </h2>
+          <p className="cart-item__unit-price">{currency.format(Number(item.unit_price))} за шт.</p>
+          <p
+            className={`cart-item__availability${item.available ? '' : ' cart-item__availability--unavailable'}`}
+          >
+            {item.available ? 'В наличии' : 'Нет в наличии'}
+          </p>
+          {failed && (
+            <p className="cart-item__error" role="alert">
+              {quantityConflict
+                ? 'Выбранное количество недоступно. Корзина обновлена по данным магазина.'
+                : networkFailure
+                  ? 'Не удалось подтвердить изменение. Проверьте актуальное состояние корзины перед повторной попыткой.'
+                  : 'Не удалось изменить корзину. Попробуйте ещё раз.'}
+            </p>
+          )}
+          {update.isSuccess && (
+            <p className="visually-hidden" role="status">
+              Количество товара «{item.name}» обновлено.
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="cart-item__actions">
+        <div className="cart-quantity" aria-label={`Количество товара «${item.name}»`}>
+          <Button
+            variant="secondary"
+            aria-label={`Уменьшить количество товара «${item.name}»`}
+            disabled={busy || !item.available || item.quantity === 1}
+            onClick={() => update.mutate(item.quantity - 1)}
+          >
+            −
+          </Button>
+          <output aria-label="Текущее количество">{item.quantity}</output>
+          <Button
+            variant="secondary"
+            aria-label={`Увеличить количество товара «${item.name}»`}
+            disabled={busy || !item.available || item.quantity === 99}
+            onClick={() => update.mutate(item.quantity + 1)}
+          >
+            +
+          </Button>
+        </div>
         <p
-          className={`cart-item__availability${item.available ? '' : ' cart-item__availability--unavailable'}`}
+          className="cart-item__sum"
+          aria-label={`Сумма по товару ${currency.format(Number(item.line_total))}`}
         >
-          {item.available ? 'В наличии' : 'Нет в наличии'}
+          {currency.format(Number(item.line_total))}
         </p>
-        {failed && (
-          <p className="cart-item__error" role="alert">
-            {quantityConflict
-              ? 'Выбранное количество недоступно. Корзина обновлена по данным магазина.'
-              : networkFailure
-                ? 'Не удалось подтвердить изменение. Проверьте актуальное состояние корзины перед повторной попыткой.'
-                : 'Не удалось изменить корзину. Попробуйте ещё раз.'}
-          </p>
-        )}
-        {update.isSuccess && (
-          <p className="visually-hidden" role="status">
-            Количество товара «{item.name}» обновлено.
-          </p>
-        )}
-      </div>
-      <div className="cart-quantity" aria-label={`Количество товара «${item.name}»`}>
         <Button
-          variant="secondary"
-          aria-label={`Уменьшить количество товара «${item.name}»`}
-          disabled={busy || !item.available || item.quantity === 1}
-          onClick={() => update.mutate(item.quantity - 1)}
+          variant="ghost"
+          className="cart-item__remove"
+          aria-label={`Удалить товар «${item.name}» из корзины`}
+          loading={remove.isPending}
+          disabled={update.isPending}
+          onClick={() => remove.mutate()}
         >
-          −
-        </Button>
-        <output aria-label="Текущее количество">{item.quantity}</output>
-        <Button
-          variant="secondary"
-          aria-label={`Увеличить количество товара «${item.name}»`}
-          disabled={busy || !item.available || item.quantity === 99}
-          onClick={() => update.mutate(item.quantity + 1)}
-        >
-          +
+          Удалить
         </Button>
       </div>
-      <p
-        className="cart-item__sum"
-        aria-label={`Сумма по товару ${currency.format(Number(item.line_total))}`}
-      >
-        {currency.format(Number(item.line_total))}
-      </p>
-      <Button
-        variant="ghost"
-        className="cart-item__remove"
-        aria-label={`Удалить товар «${item.name}» из корзины`}
-        loading={remove.isPending}
-        disabled={update.isPending}
-        onClick={() => remove.mutate()}
-      >
-        Удалить
-      </Button>
     </li>
   )
 }

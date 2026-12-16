@@ -1,5 +1,3 @@
-"""Profile ownership, atomic updates and session races on real PostgreSQL."""
-
 import logging
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor

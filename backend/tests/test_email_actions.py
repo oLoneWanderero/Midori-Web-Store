@@ -1,5 +1,3 @@
-"""Mailbox confirmation, recovery, throttling and concurrent single-use consumption."""
-
 import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor

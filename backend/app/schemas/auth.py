@@ -1,5 +1,3 @@
-"""Explicit authentication inputs and the public account representation."""
-
 from typing import Annotated, Literal
 
 from email_validator import EmailNotValidError, validate_email

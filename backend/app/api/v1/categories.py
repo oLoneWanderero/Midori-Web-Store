@@ -1,5 +1,3 @@
-"""Anonymous access to the public category tree."""
-
 from fastapi import APIRouter
 
 from app.api.dependencies import DatabaseSession

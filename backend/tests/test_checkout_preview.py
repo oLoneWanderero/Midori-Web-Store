@@ -1,5 +1,3 @@
-"""Current checkout calculations stay private, consistent and free of business writes."""
-
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta

@@ -1,5 +1,3 @@
-"""Validated catalog filters and public product summaries."""
-
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self

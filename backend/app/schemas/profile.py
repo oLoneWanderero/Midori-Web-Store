@@ -1,5 +1,3 @@
-"""Partial updates accept only the owner's name and email."""
-
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator

@@ -1,5 +1,3 @@
-"""Health checks remain safe and useful when PostgreSQL is unavailable."""
-
 import json
 import logging
 import socket

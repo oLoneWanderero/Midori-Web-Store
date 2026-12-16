@@ -1,5 +1,3 @@
-"""Ledger migration, sale uniqueness, direction and historical references."""
-
 from pathlib import Path
 
 import pytest

@@ -28,8 +28,6 @@ def create_product_draft(session: Session, data: StaffProductInput) -> Product:
         )
         product.sku = Sku(sku=generate_article(), **data.sku.model_dump(), is_active=True)
         try:
-            # The unique constraints also protect simultaneous creators. A collision
-            # rolls back only this attempt, keeping staff and reference locks held.
             with session.begin_nested():
                 session.add(product)
                 session.flush()

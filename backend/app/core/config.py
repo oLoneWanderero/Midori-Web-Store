@@ -1,5 +1,3 @@
-"""Validated settings loaded from the process environment and local .env."""
-
 import re
 from functools import lru_cache
 from ipaddress import IPv4Address, IPv6Address

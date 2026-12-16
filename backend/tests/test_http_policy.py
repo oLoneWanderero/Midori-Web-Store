@@ -1,5 +1,3 @@
-"""Browser policy, host validation and error responses share the same request boundary."""
-
 import json
 import logging
 from uuid import UUID

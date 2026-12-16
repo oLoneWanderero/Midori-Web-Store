@@ -1,5 +1,3 @@
-"""Exercise session-bound CSRF, browser source checks and middleware before side effects."""
-
 import json
 import logging
 from collections.abc import Iterator

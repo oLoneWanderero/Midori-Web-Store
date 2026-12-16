@@ -1,5 +1,3 @@
-"""Expired-session maintenance preserves active accounts and bounded transactions."""
-
 import argparse
 import os
 import subprocess
@@ -146,7 +144,6 @@ def test_failed_batch_rolls_back_without_reverting_completed_batches(
         with pytest.raises(SQLAlchemyError):
             cleanup_expired_sessions(session, batch_size=2)
         assert not session.in_transaction()
-        # The same session can be used after the failed transaction was rolled back.
         assert set(session.scalars(select(UserSession.id))) == set(ids[2 * (failing_commit - 1) :])
     assert session_ids(migrated_database) == set(ids[2 * (failing_commit - 1) :])
 

@@ -1,5 +1,3 @@
-"""Drafts, single SKU, publication, references, brands and private staff access."""
-
 import re
 from typing import Any
 

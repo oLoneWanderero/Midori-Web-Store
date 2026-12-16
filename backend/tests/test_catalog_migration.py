@@ -1,5 +1,3 @@
-"""The initial catalog migration preserves authentication data."""
-
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 

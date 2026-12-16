@@ -1,5 +1,3 @@
-"""Staff queue, historical details and a fixed set of workflow commands."""
-
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal

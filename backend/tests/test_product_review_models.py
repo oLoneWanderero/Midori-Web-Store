@@ -1,5 +1,3 @@
-"""Review constraints hold in PostgreSQL, including direct SQL and concurrent inserts."""
-
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -32,7 +30,6 @@ def password_hash() -> str:
 
 @pytest.fixture
 def references(migrated_database: Database, password_hash: str) -> ReviewReferences:
-    # Only referenced rows are needed here; product creation and SKU rules have separate tests.
     with migrated_database.sessions.begin() as session:
         category = Category(name="Напитки", slug="drinks")
         brand = Brand(name="Мидори", slug="midori")

@@ -5,7 +5,7 @@ import { useLocation, useSearchParams } from 'react-router'
 import { productReviewsKey, reviewQueries } from '../../entities/review/queries'
 import { ReviewCard } from '../../entities/review/ReviewCard'
 import { ApiError } from '../../shared/api/errors'
-import { Button, EmptyState, ErrorState, LoadingState } from '../../shared/ui'
+import { Button, EmptyState, ErrorState, LoadingState, Pagination } from '../../shared/ui'
 import './product-reviews.css'
 import { ReviewAvailability } from './availability'
 
@@ -130,27 +130,32 @@ export function ProductReviews({
             ))}
           </ul>
           {totalPages > 1 && (
-            <nav className="product-reviews__pagination" aria-label="Страницы отзывов">
-              <Button
-                variant="secondary"
-                disabled={page === 1 || reviews.isFetching}
-                onClick={() => goToPage(page - 1)}
-                aria-label="Предыдущая страница отзывов"
-              >
-                Предыдущая
-              </Button>
-              <p aria-current="page">
-                Страница {page} из {totalPages}
-              </p>
-              <Button
-                variant="secondary"
-                disabled={page === totalPages || reviews.isFetching}
-                onClick={() => goToPage(page + 1)}
-                aria-label="Следующая страница отзывов"
-              >
-                Следующая
-              </Button>
-            </nav>
+            <Pagination
+              label="Страницы отзывов"
+              className="product-reviews__pagination"
+              page={page}
+              totalPages={totalPages}
+              previous={
+                <Button
+                  variant="secondary"
+                  disabled={page === 1 || reviews.isFetching}
+                  onClick={() => goToPage(page - 1)}
+                  aria-label="Предыдущая страница отзывов"
+                >
+                  Предыдущая
+                </Button>
+              }
+              next={
+                <Button
+                  variant="secondary"
+                  disabled={page === totalPages || reviews.isFetching}
+                  onClick={() => goToPage(page + 1)}
+                  aria-label="Следующая страница отзывов"
+                >
+                  Следующая
+                </Button>
+              }
+            />
           )}
         </>
       )}

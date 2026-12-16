@@ -1,5 +1,3 @@
-"""Category administration, dependency checks and failed-command atomicity."""
-
 from typing import Any
 
 import pytest

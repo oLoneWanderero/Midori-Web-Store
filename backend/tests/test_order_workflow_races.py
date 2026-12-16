@@ -1,5 +1,3 @@
-"""Actual staff commands competing with customer cancellation and worker expiration."""
-
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier, Event

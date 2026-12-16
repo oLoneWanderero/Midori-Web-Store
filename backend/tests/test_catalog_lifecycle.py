@@ -1,5 +1,3 @@
-"""Restore catalog cards and delete unused records without losing business history."""
-
 import pytest
 from catalog_test_helpers import CatalogContext
 from order_helpers import saved_order

@@ -1,5 +1,3 @@
-"""Private order lists, historical snapshots, authorization and atomic cancellation."""
-
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal

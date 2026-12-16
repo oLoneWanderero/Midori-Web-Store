@@ -29,7 +29,7 @@ def get_optional_user(
 ) -> User | None:
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "Cookie"
-    # Only an absent cookie means a guest. Invalid sessions must not silently become guests.
+
     return None if token is None else current_user(session, token)
 
 

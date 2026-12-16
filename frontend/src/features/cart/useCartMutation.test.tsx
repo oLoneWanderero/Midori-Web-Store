@@ -210,7 +210,7 @@ describe('cart changes across session transitions', () => {
     expect(nextSend).not.toHaveBeenCalled()
     act(() => reply.reject(new ApiError('NETWORK_ERROR', 'Connection lost')))
     await waitFor(() => expect(result.current.next.isSuccess).toBe(true))
-    expect(firstSend).toHaveBeenCalledTimes(1) // Never replay the POST, even with global retries.
+    expect(firstSend).toHaveBeenCalledTimes(1)
     expect(invalidate).toHaveBeenCalledTimes(1)
     expect(nextSend).toHaveBeenCalledTimes(1)
     expect(client.getQueryData(cartQueryKey)).toEqual(accountCart)

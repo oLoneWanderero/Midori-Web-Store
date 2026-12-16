@@ -1,5 +1,3 @@
-"""Live cart calculations and catalog races on real PostgreSQL."""
-
 import hashlib
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -402,7 +400,6 @@ def test_catalog_locks_remain_held_until_the_mutation_commits(
     with migrated_database.sessions() as session:
         response = cart.add_item(session, cart_owner, sku.id, 2)
     assert checked.is_set() and response.total_quantity == 2
-    # After commit a catalog update can proceed normally.
     with migrated_database.sessions.begin() as session:
         session.execute(text("SET LOCAL lock_timeout = '1s'"))
         session.execute(update(Sku).where(Sku.id == sku.id).values(price=Decimal("0.20")))

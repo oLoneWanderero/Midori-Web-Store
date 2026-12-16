@@ -1,5 +1,3 @@
-"""Plan fixtures are representative and the standalone runner refuses populated databases."""
-
 import pytest
 from sqlalchemy import func, select
 

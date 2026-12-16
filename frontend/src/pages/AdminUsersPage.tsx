@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import {
   adminUserRoles,
   adminUsersKey,
@@ -21,6 +21,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  PaginationLinks,
   Select,
 } from '../shared/ui'
 import './management.css'
@@ -69,13 +70,16 @@ function UserRow({
   })
   const own = ownId === user.id
   return (
-    <article className="management-user-row">
+    <article className="ui-list-row management-user-row">
       <div className="management-user-row__identity">
         <h2>{user.name}</h2>
         <p>{user.email}</p>
         <p>Создан: {formatOrderDateTime(user.created_at)}</p>
+        <span className={`management-status ${user.is_blocked ? '' : 'management-status--active'}`}>
+          {user.is_blocked ? 'Заблокирован' : 'Активен'}
+        </span>
       </div>
-      <div className="management-user-row__role">
+      <div className="management-user-row__controls">
         <Select
           label="Системная роль"
           value={role}
@@ -88,29 +92,26 @@ function UserRow({
             </option>
           ))}
         </Select>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setError(undefined)
-            roleMutation.mutate()
-          }}
-          loading={roleMutation.isPending}
-          disabled={own || user.is_blocked || role === user.role}
-        >
-          Сменить роль
-        </Button>
-      </div>
-      <span className={`management-status ${user.is_blocked ? '' : 'management-status--active'}`}>
-        {user.is_blocked ? 'Заблокирован' : 'Активен'}
-      </span>
-      <div className="management-row__actions">
-        <Button
-          variant="ghost"
-          disabled={own}
-          onClick={() => onBlock(user, user.is_blocked ? 'unblock' : 'block')}
-        >
-          {user.is_blocked ? 'Разблокировать' : 'Заблокировать'}
-        </Button>
+        <div className="management-user-row__actions">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setError(undefined)
+              roleMutation.mutate()
+            }}
+            loading={roleMutation.isPending}
+            disabled={own || user.is_blocked || role === user.role}
+          >
+            Сменить роль
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={own}
+            onClick={() => onBlock(user, user.is_blocked ? 'unblock' : 'block')}
+          >
+            {user.is_blocked ? 'Разблокировать' : 'Заблокировать'}
+          </Button>
+        </div>
       </div>
       {own && (
         <p className="management-user-row__note">Собственную роль и доступ изменять нельзя.</p>
@@ -138,7 +139,7 @@ export function AdminUsersPage() {
   const queryClient = useQueryClient()
   const [pending, setPending] = useState<{ user: AdminUser; command: 'block' | 'unblock' }>()
   const [commandError, setCommandError] = useState<string>()
-  const confirmRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const outOfRange = Boolean(
     users.data && users.data.total > 0 && users.data.items.length === 0 && page > 1,
   )
@@ -164,6 +165,15 @@ export function AdminUsersPage() {
   })
   const updateFilters = (nextRole = role, nextStatus = status, nextQuery = query) =>
     setParams(usersUrl(1, nextQuery, nextRole, nextStatus).replace(/^\?/, ''))
+  const confirmationDescription = pending
+    ? [
+        `${pending.user.name} (${pending.user.email}).`,
+        pending.command === 'block'
+          ? 'Все активные сеансы пользователя будут завершены. Войти снова он сможет только после разблокировки.'
+          : 'Пользователь сможет снова войти в аккаунт.',
+      ].join(' ')
+    : ''
+
   return (
     <div className="container management-page">
       <Breadcrumbs
@@ -254,29 +264,12 @@ export function AdminUsersPage() {
               />
             ))}
           </section>
-          <nav className="management-pagination" aria-label="Страницы пользователей">
-            {page > 1 ? (
-              <Link
-                className="ui-button ui-button--secondary"
-                to={usersUrl(page - 1, query, role, status)}
-              >
-                Предыдущая
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>Страница {page}</span>
-            {page * pageSize < users.data.total ? (
-              <Link
-                className="ui-button ui-button--secondary"
-                to={usersUrl(page + 1, query, role, status)}
-              >
-                Следующая
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
+          <PaginationLinks
+            label="Страницы пользователей"
+            page={page}
+            totalPages={Math.ceil(users.data.total / pageSize)}
+            pageUrl={(nextPage) => usersUrl(nextPage, query, role, status)}
+          />
         </>
       )}
       <Dialog
@@ -289,16 +282,11 @@ export function AdminUsersPage() {
             ? 'Заблокировать пользователя?'
             : 'Разблокировать пользователя?'
         }
-        description={
-          pending?.command === 'block'
-            ? 'Все активные сеансы пользователя будут завершены. Войти снова он сможет только после разблокировки.'
-            : 'Пользователь сможет снова войти в аккаунт.'
-        }
-        initialFocusRef={confirmRef}
+        description={confirmationDescription}
+        initialFocusRef={cancelRef}
       >
         <div className="management-dialog-actions">
           <Button
-            ref={confirmRef}
             loading={blockMutation.isPending}
             onClick={() => {
               if (pending) blockMutation.mutate(pending)
@@ -307,6 +295,7 @@ export function AdminUsersPage() {
             {pending?.command === 'block' ? 'Заблокировать' : 'Разблокировать'}
           </Button>
           <Button
+            ref={cancelRef}
             variant="ghost"
             onClick={() => setPending(undefined)}
             disabled={blockMutation.isPending}

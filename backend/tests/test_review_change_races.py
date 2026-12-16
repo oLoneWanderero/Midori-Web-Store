@@ -1,5 +1,3 @@
-"""Independent PostgreSQL transactions cannot silently overwrite review versions."""
-
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta

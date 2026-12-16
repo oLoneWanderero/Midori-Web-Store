@@ -1,5 +1,3 @@
-"""Public product HTTP responses expose consistent aggregates without extra reads."""
-
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import cast

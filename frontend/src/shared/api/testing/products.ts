@@ -150,7 +150,6 @@ type FixtureCategorySource = readonly {
   description: string | null
 }[]
 
-// Deterministic read-only fixtures. No stock, reservation, or checkout logic.
 export const productFixtures: FixtureProduct[] = Array.from({ length: 30 }, (_, index) => {
   const template = templates[index % templates.length]!
   const brand = filterReferences.brands[index % 3]!

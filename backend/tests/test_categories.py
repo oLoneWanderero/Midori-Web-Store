@@ -1,5 +1,3 @@
-"""Public category responses remain ordered, complete and independent of authentication."""
-
 from collections.abc import Iterator
 from typing import Any
 

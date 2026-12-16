@@ -1,4 +1,3 @@
-// Development fixtures, not a production assortment or API contract.
 export const categoryFixture = {
   items: [
     {

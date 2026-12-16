@@ -1,5 +1,3 @@
-"""Query validation rejects invalid requests before any database connection."""
-
 from decimal import Decimal
 
 import pytest

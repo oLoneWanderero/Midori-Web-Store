@@ -1,5 +1,3 @@
-"""Cookie authentication acceptance tests on migrated PostgreSQL, including revocation races."""
-
 import logging
 import re
 from collections.abc import Iterator
@@ -494,7 +492,6 @@ def test_commit_failure_never_issues_cookies_or_confirms_a_change(
 
     with monkeypatch.context() as patch:
         patch.setattr(Session, "commit", fail_commit)
-        # Unhandled errors are intentionally converted into safe 500 responses.
         payload: dict[str, object] = {"email": EMAIL, "password": PASSWORD}
         if operation == "register":
             payload.update(name="Другой", email="new@example.com", documents_accepted=True)

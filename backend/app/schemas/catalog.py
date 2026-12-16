@@ -1,5 +1,3 @@
-"""Validated input for atomic product draft creation."""
-
 from decimal import Decimal
 from typing import Annotated
 

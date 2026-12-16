@@ -121,7 +121,6 @@ describe('modal lifecycle', () => {
     vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
       {} as DOMRect,
     ] as unknown as DOMRectList)
-    // jsdom does not implement native dialog lifecycle or focus management.
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
       configurable: true,
       value: function (this: HTMLDialogElement) {

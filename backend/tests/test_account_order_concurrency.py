@@ -1,5 +1,3 @@
-"""Cancellation races against another device, staff work and session revocation."""
-
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier, Event

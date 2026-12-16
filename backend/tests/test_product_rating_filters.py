@@ -1,5 +1,3 @@
-"""Rating conditions and ordering operate on the whole matching PostgreSQL catalog."""
-
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, cast

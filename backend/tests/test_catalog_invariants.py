@@ -1,5 +1,3 @@
-"""Catalog rules hold for direct SQL and competing PostgreSQL transactions."""
-
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier, Event
 

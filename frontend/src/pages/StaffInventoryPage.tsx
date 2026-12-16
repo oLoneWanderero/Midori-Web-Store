@@ -4,7 +4,14 @@ import { Link, useSearchParams } from 'react-router'
 import { staffInventoryQuery } from '../entities/inventory/staff'
 import { formatOrderDateTime } from '../entities/order/presentation'
 import { productPlaceholderUrl } from '../entities/product/image'
-import { Breadcrumbs, EmptyState, ErrorState, Input, LoadingState } from '../shared/ui'
+import {
+  Breadcrumbs,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  PaginationLinks,
+} from '../shared/ui'
 import './staff-inventory.css'
 
 const pageSize = 10
@@ -90,7 +97,7 @@ export function StaffInventoryPage() {
         <>
           <section className="staff-inventory-list" aria-label="Складские позиции">
             {inventory.data.items.map((entry) => (
-              <article className="staff-inventory-row" key={entry.sku_id}>
+              <article className="ui-list-row staff-inventory-row" key={entry.sku_id}>
                 <img
                   src={entry.image_url ?? productPlaceholderUrl}
                   alt=""
@@ -131,23 +138,12 @@ export function StaffInventoryPage() {
               </article>
             ))}
           </section>
-          <nav className="staff-inventory-pagination" aria-label="Страницы склада">
-            {page > 1 ? (
-              <Link className="ui-button ui-button--secondary" to={inventoryUrl(page - 1, query)}>
-                Предыдущая
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>Страница {page}</span>
-            {page * pageSize < inventory.data.total ? (
-              <Link className="ui-button ui-button--secondary" to={inventoryUrl(page + 1, query)}>
-                Следующая
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
+          <PaginationLinks
+            label="Страницы склада"
+            page={page}
+            totalPages={Math.ceil(inventory.data.total / pageSize)}
+            pageUrl={(nextPage) => inventoryUrl(nextPage, query)}
+          />
         </>
       )}
     </div>

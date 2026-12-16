@@ -72,7 +72,7 @@ h3 {
 :focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: var(--focus-offset);
-  box-shadow: 0 0 0 var(--focus-offset) var(--color-focus-gap);
+  box-shadow: var(--focus-gap-shadow);
 }
 
 @media (forced-colors: active) {

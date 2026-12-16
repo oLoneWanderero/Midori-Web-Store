@@ -1,5 +1,3 @@
-"""Real PostgreSQL aggregates follow review eligibility and committed changes."""
-
 from datetime import UTC, datetime
 from decimal import Decimal, localcontext
 

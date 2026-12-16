@@ -1,5 +1,3 @@
-"""Order storage constraints, historical snapshots and reversible empty migrations."""
-
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path

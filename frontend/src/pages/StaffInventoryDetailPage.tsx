@@ -33,6 +33,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  PaginationLinks,
   Textarea,
 } from '../shared/ui'
 import './staff-inventory-detail.css'
@@ -377,19 +378,14 @@ export function StaffInventoryDetailPage() {
               ))}
             </ol>
             {totalHistoryPages > 1 && (
-              <nav className="staff-inventory-history__pagination" aria-label="Страницы журнала">
-                {historyPage > 1 ? (
-                  <Link to={historyUrl(historyPage - 1)}>← Предыдущая</Link>
-                ) : (
-                  <span />
-                )}
-                <span>Страница {historyPage}</span>
-                {historyPage < totalHistoryPages ? (
-                  <Link to={historyUrl(historyPage + 1)}>Следующая →</Link>
-                ) : (
-                  <span />
-                )}
-              </nav>
+              <PaginationLinks
+                label="Страницы журнала"
+                className="staff-inventory-history__pagination"
+                page={historyPage}
+                totalPages={totalHistoryPages}
+                pageUrl={historyUrl}
+                textLinks
+              />
             )}
           </>
         )}

@@ -1,5 +1,3 @@
-"""Staff catalog inputs and explicit product and brand representations."""
-
 from datetime import datetime
 from typing import Annotated
 

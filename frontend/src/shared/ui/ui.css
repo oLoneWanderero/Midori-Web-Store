@@ -11,6 +11,7 @@
   line-height: 1.4;
   cursor: pointer;
   text-decoration: none;
+  text-align: center;
   overflow-wrap: anywhere;
 }
 .ui-button--primary {
@@ -54,6 +55,7 @@
 }
 .ui-field {
   display: grid;
+  align-content: start;
   gap: var(--space-2);
   min-width: 0;
 }
@@ -79,8 +81,12 @@
   cursor: not-allowed;
 }
 .ui-control[aria-invalid='true'] {
+  --control-error-shadow: inset 0 0 0 var(--border-width) var(--color-accent);
   border-color: var(--color-accent);
-  border-width: 2px;
+  box-shadow: var(--control-error-shadow);
+}
+.ui-control[aria-invalid='true']:focus-visible {
+  box-shadow: var(--control-error-shadow), var(--focus-gap-shadow);
 }
 .ui-textarea {
   min-height: 7rem;
@@ -95,6 +101,80 @@
 }
 .ui-field__error {
   color: var(--color-accent);
+}
+.ui-list-row {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.ui-list-row > dl {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ui-list-row > dl dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.ui-list-row > dl dd {
+  margin: var(--space-1) 0 0;
+  font-weight: var(--font-weight-semibold);
+}
+.ui-pagination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+}
+.ui-pagination__page {
+  grid-area: 1 / 2;
+  align-self: center;
+  text-align: center;
+}
+.ui-pagination__previous,
+.ui-pagination__next {
+  display: grid;
+  width: min(100%, 10rem);
+}
+.ui-pagination__previous {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+.ui-pagination__next {
+  grid-area: 1 / 3;
+  justify-self: end;
+}
+.ui-pagination__text-link {
+  display: flex;
+  min-height: var(--control-min-size);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.ui-pagination__placeholder {
+  visibility: hidden;
+}
+@media (max-width: 47.999rem) {
+  .ui-pagination {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ui-pagination__page {
+    grid-column: 1 / -1;
+  }
+  .ui-pagination__previous {
+    grid-area: 2 / 1;
+  }
+  .ui-pagination__next {
+    grid-area: 2 / 2;
+  }
+  .ui-pagination .ui-button {
+    padding-inline: var(--space-3);
+  }
 }
 .ui-modal {
   padding: 0;

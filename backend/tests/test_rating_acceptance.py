@@ -1,5 +1,3 @@
-"""Final rating acceptance follows real HTTP commands through catalog reads."""
-
 from collections.abc import Mapping
 from typing import Any
 

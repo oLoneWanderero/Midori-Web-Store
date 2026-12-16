@@ -1,5 +1,3 @@
-"""Public review reads, versioned author operations and ADMIN-only moderation."""
-
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response

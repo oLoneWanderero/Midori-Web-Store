@@ -1,5 +1,3 @@
-"""Self-service deletion revokes credentials without erasing store records."""
-
 import logging
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor

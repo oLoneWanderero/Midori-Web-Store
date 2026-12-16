@@ -1,5 +1,3 @@
-"""Current-cart ownership and item invariants are enforced by PostgreSQL."""
-
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import timedelta

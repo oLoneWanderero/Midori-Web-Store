@@ -1,7 +1,6 @@
 :root {
   color-scheme: light;
 
-  /* Semantic colors */
   --color-background: #f3f4f5;
   --color-surface: #ffffff;
   --color-surface-muted: #e3e6e8;
@@ -37,7 +36,6 @@
   --letter-spacing-heading: -0.04em;
   --letter-spacing-label: 0.14em;
 
-  /* Spacing: 4px base at the default root font size */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -50,7 +48,6 @@
   --space-16: 4rem;
   --space-24: 6rem;
 
-  /* Layout and shape */
   --container-max: 80rem;
   --container-narrow: 48rem;
   --measure-text: 52ch;
@@ -65,4 +62,5 @@
   --border-width: 1px;
   --focus-width: 3px;
   --focus-offset: 3px;
+  --focus-gap-shadow: 0 0 0 var(--focus-offset) var(--color-focus-gap);
 }

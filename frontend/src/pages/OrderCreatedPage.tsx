@@ -11,6 +11,7 @@ import { OrderSyncNotice } from '../features/orders/OrderSyncNotice'
 import { ApiError } from '../shared/api'
 import { Breadcrumbs, ErrorState, LoadingState } from '../shared/ui'
 import './order.css'
+import '../entities/order/order-line.css'
 
 function OrderNotFound() {
   return (
@@ -63,7 +64,7 @@ function OrderDetails({
           </div>
           <ul>
             {order.items.map((item, index) => (
-              <li key={`${item.name}-${index}`}>
+              <li className="order-line" key={`${item.name}-${index}`}>
                 <div>
                   <h3>{item.name}</h3>
                   <p>
@@ -74,7 +75,7 @@ function OrderDetails({
               </li>
             ))}
           </ul>
-          <div className="order-total">
+          <div className="order-total-line order-total">
             <span>Итого</span>
             <strong>{formatOrderMoney(order.total)}</strong>
           </div>

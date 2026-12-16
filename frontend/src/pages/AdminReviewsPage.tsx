@@ -23,6 +23,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  PaginationLinks,
   Select,
 } from '../shared/ui'
 import './management.css'
@@ -54,7 +55,7 @@ function ReviewFilters({
   )
   return (
     <form
-      className="management-filters admin-review-filters"
+      className="management-form admin-review-filters"
       noValidate
       onSubmit={(event) => {
         void apply(event)
@@ -186,27 +187,13 @@ export function AdminReviewsPage() {
             fallbackFocusRef={title}
           />
           {pages > 1 && (
-            <nav className="management-pagination" aria-label="Страницы модерации отзывов">
-              {page > 1 && (
-                <Link
-                  className="ui-button ui-button--secondary"
-                  to={`?${writeAdminReviewParams({ ...filters, page: page - 1 })}`}
-                >
-                  Предыдущая
-                </Link>
-              )}
-              <span>
-                Страница {page} из {pages}
-              </span>
-              {page < pages && (
-                <Link
-                  className="ui-button ui-button--secondary"
-                  to={`?${writeAdminReviewParams({ ...filters, page: page + 1 })}`}
-                >
-                  Следующая
-                </Link>
-              )}
-            </nav>
+            <PaginationLinks
+              label="Страницы модерации отзывов"
+              page={page}
+              totalPages={pages}
+              pageUrl={(nextPage) => `?${writeAdminReviewParams({ ...filters, page: nextPage })}`}
+              showTotal
+            />
           )}
         </>
       )}

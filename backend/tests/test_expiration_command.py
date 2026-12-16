@@ -1,5 +1,3 @@
-"""Safe CLI parsing, bounded one-shot runs, failure logs and clean shutdown."""
-
 import json
 import logging
 import signal

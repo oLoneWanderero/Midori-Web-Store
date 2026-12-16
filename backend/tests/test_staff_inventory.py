@@ -1,5 +1,3 @@
-"""Physical-stock commands, audit snapshots, reservation guards and rollback."""
-
 from typing import Any
 
 import pytest

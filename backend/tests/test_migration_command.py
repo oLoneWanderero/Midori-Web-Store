@@ -1,5 +1,3 @@
-"""Migration failures must not expose configuration or database error details."""
-
 import os
 import subprocess
 import sys

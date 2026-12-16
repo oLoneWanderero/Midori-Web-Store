@@ -15,7 +15,14 @@ import {
   staffOrdersSearch,
 } from '../features/staff/order-list-params'
 import { ApiError } from '../shared/api'
-import { Breadcrumbs, EmptyState, ErrorState, LoadingState, Select } from '../shared/ui'
+import {
+  Breadcrumbs,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PaginationLinks,
+  Select,
+} from '../shared/ui'
 import './staff-orders.css'
 
 const pageSize = 10
@@ -123,7 +130,7 @@ export function StaffOrdersPage() {
             {orders.data.items.map((order) => {
               const status = orderStatusPresentation[order.status]
               return (
-                <article className="staff-order-row" key={order.id}>
+                <article className="ui-list-row staff-order-row" key={order.id}>
                   <div className="staff-order-row__identity">
                     <p className="eyebrow">ЗАКАЗ №{order.id}</p>
                     <h2>
@@ -163,29 +170,12 @@ export function StaffOrdersPage() {
               )
             })}
           </section>
-          <nav className="staff-orders-pagination" aria-label="Страницы заказов магазина">
-            {page > 1 ? (
-              <Link
-                className="ui-button ui-button--secondary"
-                to={staffOrdersSearch(page - 1, statusFilter)}
-              >
-                Предыдущая
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span>Страница {page}</span>
-            {page * pageSize < orders.data.total ? (
-              <Link
-                className="ui-button ui-button--secondary"
-                to={staffOrdersSearch(page + 1, statusFilter)}
-              >
-                Следующая
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
+          <PaginationLinks
+            label="Страницы заказов магазина"
+            page={page}
+            totalPages={Math.ceil(orders.data.total / pageSize)}
+            pageUrl={(nextPage) => staffOrdersSearch(nextPage, statusFilter)}
+          />
         </>
       )}
     </div>

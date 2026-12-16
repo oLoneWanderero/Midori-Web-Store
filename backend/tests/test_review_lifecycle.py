@@ -1,5 +1,3 @@
-"""Reviews follow actual account and catalog operations without erasing store history."""
-
 import pytest
 from order_helpers import saved_order
 from review_test_helpers import (

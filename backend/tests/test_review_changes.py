@@ -1,5 +1,3 @@
-"""Author ownership, version conflicts, moderation and failure recovery through HTTP."""
-
 from datetime import UTC, datetime, timedelta
 from typing import Any
 

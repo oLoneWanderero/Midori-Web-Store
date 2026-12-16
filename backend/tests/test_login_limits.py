@@ -1,5 +1,3 @@
-"""Database-backed login quotas, browser responses and concurrent reservation checks."""
-
 import hashlib
 import logging
 from collections.abc import Iterator

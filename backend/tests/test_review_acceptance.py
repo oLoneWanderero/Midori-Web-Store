@@ -1,5 +1,3 @@
-"""Final review acceptance uses HTTP, isolated clients and persisted PostgreSQL state."""
-
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from threading import Barrier

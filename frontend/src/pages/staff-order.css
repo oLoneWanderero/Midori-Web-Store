@@ -47,6 +47,7 @@
 .staff-order-layout__main,
 .staff-order-layout__side {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 .staff-order-card {
@@ -73,11 +74,6 @@
   border-block: var(--border-width) solid var(--color-border);
   list-style: none;
 }
-.staff-order-items li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-5);
-}
 .staff-order-items li h3 {
   font-size: var(--font-size-base);
 }
@@ -87,10 +83,6 @@
   font-size: var(--font-size-sm);
 }
 .staff-order-total {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-5);
   margin-top: var(--space-6);
 }
 .staff-order-total strong {
@@ -212,7 +204,7 @@
 
 @media (max-width: 63.999rem) {
   .staff-order-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .staff-order-layout__side {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -231,13 +223,10 @@
     min-width: 0;
   }
   .staff-order-layout__side {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .staff-order-layout__side > :last-child {
     grid-column: auto;
-  }
-  .staff-order-items li {
-    grid-template-columns: 1fr;
   }
   .staff-order-history li {
     grid-template-columns: 1rem minmax(0, 1fr);

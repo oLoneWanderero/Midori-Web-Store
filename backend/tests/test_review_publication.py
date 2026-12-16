@@ -1,5 +1,3 @@
-"""Review publication through HTTP and real PostgreSQL transactions."""
-
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta

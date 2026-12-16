@@ -1,5 +1,3 @@
-"""Real PostgreSQL races over category dependencies, roles and session revocation."""
-
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier, Event
