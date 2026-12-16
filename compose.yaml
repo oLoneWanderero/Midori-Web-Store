@@ -1,0 +1,163 @@
+name: midori-local
+
+x-backend-environment: &backend-environment
+  ENVIRONMENT: development
+  APP_HOST: 0.0.0.0
+  APP_PORT: "8000"
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  POSTGRES_USER: ${POSTGRES_USER:-midori}
+  POSTGRES_DB: ${POSTGRES_DB:-midori}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env}
+  CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173","http://localhost:8000","http://127.0.0.1:8000"]}'
+  TRUSTED_HOSTS: '${TRUSTED_HOSTS:-["localhost","127.0.0.1","[::1]"]}'
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+  DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-5}
+  DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-10}
+  DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-5}
+  CSRF_SECRET_KEY: ${CSRF_SECRET_KEY:?Set a random CSRF_SECRET_KEY in the root .env}
+  SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-midori_session}
+  SESSION_EXPIRE_HOURS: ${SESSION_EXPIRE_HOURS:-24}
+  LOGIN_ACCOUNT_LIMIT: ${LOGIN_ACCOUNT_LIMIT:-5}
+  LOGIN_IP_LIMIT: ${LOGIN_IP_LIMIT:-30}
+  LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-900}
+  GUEST_SESSION_COOKIE_NAME: ${GUEST_SESSION_COOKIE_NAME:-midori_guest_session}
+  GUEST_SESSION_EXPIRE_HOURS: ${GUEST_SESSION_EXPIRE_HOURS:-720}
+  CSRF_COOKIE_NAME: ${CSRF_COOKIE_NAME:-csrf_token}
+  ORDER_INITIAL_RESERVATION_HOURS: ${ORDER_INITIAL_RESERVATION_HOURS:-24}
+  ORDER_PICKUP_RESERVATION_HOURS: ${ORDER_PICKUP_RESERVATION_HOURS:-48}
+  ORDER_LOOKUP_LIMIT: ${ORDER_LOOKUP_LIMIT:-60}
+  ORDER_LOOKUP_WINDOW_SECONDS: ${ORDER_LOOKUP_WINDOW_SECONDS:-60}
+  ORDER_EXPIRATION_INTERVAL_SECONDS: ${ORDER_EXPIRATION_INTERVAL_SECONDS:-60}
+  ORDER_EXPIRATION_BATCH_SIZE: ${ORDER_EXPIRATION_BATCH_SIZE:-100}
+  UPLOAD_DIR: /app/uploads
+  MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-5242880}
+  MAX_UPLOAD_PIXELS: ${MAX_UPLOAD_PIXELS:-16000000}
+
+x-backend-build: &backend-build
+  context: ./backend
+  target: runtime
+
+services:
+  postgres:
+    image: postgres:18.6-bookworm@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-midori}
+      POSTGRES_DB: ${POSTGRES_DB:-midori}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  migrate:
+    build: *backend-build
+    environment: *backend-environment
+    command: ["python", "-m", "app.management.container", "migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bootstrap-admin:
+    build: *backend-build
+    environment:
+      <<: *backend-environment
+      ADMIN_NAME: ${ADMIN_NAME:-Администратор}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    command: ["python", "-m", "app.management.container", "bootstrap-admin"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backend:
+    build: *backend-build
+    environment:
+      <<: *backend-environment
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://127.0.0.1:5173}
+      SMTP_ENABLED: ${SMTP_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-smtp.yandex.ru}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-10}
+      EMAIL_VERIFICATION_HOURS: ${EMAIL_VERIFICATION_HOURS:-24}
+      PASSWORD_RESET_MINUTES: ${PASSWORD_RESET_MINUTES:-30}
+      EMAIL_COOLDOWN_SECONDS: ${EMAIL_COOLDOWN_SECONDS:-60}
+      EMAIL_IP_LIMIT: ${EMAIL_IP_LIMIT:-30}
+      EMAIL_WINDOW_SECONDS: ${EMAIL_WINDOW_SECONDS:-900}
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      bootstrap-admin:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  order-expiration:
+    build: *backend-build
+    environment: *backend-environment
+    command: ["python", "-m", "app.management.container", "expire-orders"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build: ./frontend
+    environment:
+      API_PROXY_TARGET: http://backend:8000
+      VITE_API_BASE_URL: /api/v1
+      VITE_CSRF_COOKIE_NAME: ${CSRF_COOKIE_NAME:-csrf_token}
+      VITE_USE_MOCK_API: ${VITE_USE_MOCK_API:-false}
+      WATCH_USE_POLLING: "true"
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+      - ./frontend/index.html:/app/index.html:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  checks:
+    profiles: ["checks"]
+    build:
+      context: ./backend
+      target: checks
+    environment:
+      <<: *backend-environment
+      ENVIRONMENT: test
+      PYTEST_ADDOPTS: "-o cache_dir=/tmp/pytest-cache"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  uploads:

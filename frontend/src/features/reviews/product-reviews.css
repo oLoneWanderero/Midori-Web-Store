@@ -1,0 +1,34 @@
+.product-reviews {
+  min-width: 0;
+  margin-top: var(--space-12);
+}
+.product-reviews__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+.product-reviews__heading h2 {
+  margin: 0;
+}
+.product-reviews__heading p {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.product-reviews__list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.product-reviews__pagination {
+  max-width: 40rem;
+  margin: var(--space-6) auto 0;
+}
+.product-reviews__pagination .ui-pagination__page {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

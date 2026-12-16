@@ -1,0 +1,105 @@
+.catalog-page {
+  padding-block: var(--space-6) var(--section-space);
+}
+.catalog-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+}
+.catalog-heading > div {
+  min-width: 0;
+}
+.catalog-heading .intro {
+  margin-top: var(--space-3);
+}
+.catalog-page > .breadcrumbs {
+  margin-bottom: var(--space-2);
+}
+.catalog-layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: var(--space-12);
+}
+.catalog-sidebar h2 {
+  font-size: var(--font-size-lg);
+  margin-bottom: var(--space-4);
+}
+.category-navigation ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.category-navigation ul ul {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--color-border);
+  margin-left: var(--space-3);
+}
+.category-navigation a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-min-size);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
+}
+.category-navigation a:hover {
+  background: var(--color-surface-muted);
+  text-decoration: underline;
+}
+.category-navigation a[aria-current='page'] {
+  background: var(--color-surface-muted);
+  font-weight: var(--font-weight-bold);
+  box-shadow: inset 3px 0 var(--color-brand);
+}
+.category-navigation__all {
+  font-weight: var(--font-weight-semibold);
+  margin-bottom: var(--space-3);
+}
+.category-navigation__row {
+  display: flex;
+  align-items: start;
+  gap: var(--space-1);
+}
+.category-navigation__row > a {
+  flex: 1;
+  min-width: 0;
+}
+.category-navigation__toggle {
+  flex: 0 0 var(--control-min-size);
+  padding: 0;
+  color: var(--color-text-muted);
+}
+.category-navigation__toggle[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.catalog-content {
+  min-width: 0;
+}
+.catalog-content:only-child {
+  grid-column: 1 / -1;
+}
+.catalog-heading .catalog-sections-trigger {
+  display: none;
+}
+@media (max-width: 63.999rem) {
+  .catalog-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalog-sidebar {
+    display: none;
+  }
+  .catalog-heading .catalog-sections-trigger {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 39.999rem) {
+  .catalog-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+}

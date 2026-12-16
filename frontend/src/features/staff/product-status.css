@@ -1,0 +1,19 @@
+.staff-product-status {
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+.staff-product-status span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.staff-product-status strong {
+  display: block;
+  margin-top: var(--space-1);
+}
+.staff-product-status--published {
+  border-left-color: var(--color-brand);
+}
+.staff-product-status--archived {
+  border-left-color: var(--color-accent);
+}
